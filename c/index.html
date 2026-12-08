@@ -218,6 +218,25 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="bold"] .links span { font: 500 16px/1.2 var(--d); }
 [data-f="bold"] .share { font: 600 16px/1.2 var(--d); }
 
+/* ------------------------------------------------------------------ the style picker on a sample card
+   Deliberately plain and the same in every theme, so it reads as a tool laid over the card. */
+.pick { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-width: 520px; margin: 0 auto; background: #ffffff; color: #15171c; border-radius: 22px 22px 0 0; box-shadow: 0 -12px 44px rgba(0,0,0,.38); padding: 6px 14px calc(14px + env(safe-area-inset-bottom)); font: 400 15px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: left; }
+.pick button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pick-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; border: 0; background: none; padding: 10px 4px; text-align: left; }
+.pick-head b { display: block; font-weight: 700; font-size: 16px; }
+.pick-head span { display: block; color: #6a6e79; font-size: 14px; }
+.pick-head i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: #eef0f6; display: grid; place-items: center; font-style: normal; font-size: 18px; transition: transform .2s; }
+.pick.closed .pick-head i { transform: rotate(180deg); }
+.pick.closed .pick-body { display: none; }
+.pick-row { display: flex; gap: 8px; overflow-x: auto; padding: 6px 2px 10px; scrollbar-width: none; }
+.pick-row::-webkit-scrollbar { display: none; }
+.pick-fam { flex: none; border: 1.5px solid #dfe1e7; background: #fff; border-radius: 999px; padding: 9px 16px; font-weight: 600; }
+.pick-fam[aria-pressed="true"] { background: #15171c; border-color: #15171c; color: #fff; }
+.pick-col { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px #cfd2d9; padding: 0; }
+.pick-col[aria-pressed="true"] { box-shadow: 0 0 0 3px #2747f5; }
+.pick-cta { display: block; width: 100%; margin-top: 4px; padding: 15px; border: 0; border-radius: 14px; background: #2747f5; color: #fff !important; font-weight: 700 !important; font-size: 16px !important; text-align: center; text-decoration: none; }
+.pick-space { height: 250px; }
+
 /* one entrance: the card settles, then light crosses the foil once */
 @media (prefers-reduced-motion: no-preference) {
   .card { animation: settle .9s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 100%; }
@@ -236,8 +255,64 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 (function () {
   'use strict';
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
-  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme'];
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo'];
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold' };
+  // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
+  var CATALOG = [
+    ['', 'Luxury', [['Onyx and gold', '#0d0d0f', '#c9a24a'], ['Ivory and gold', '#f7f2e8', '#a47a26'], ['Emerald and gold', '#0b3528', '#c9a24a'], ['Burgundy and gold', '#430d1b', '#c9a24a'], ['Midnight and silver', '#0c1730', '#b9c2ce'], ['Blush and rose gold', '#f3e3db', '#b47a66']]],
+    ['m', 'Minimal', [['White', '#ffffff', '#111214'], ['Fog and blue', '#f2f3f5', '#3b5bdb'], ['Sand and clay', '#f3eee6', '#b5532a'], ['Sage', '#eef2ec', '#2f6b4f'], ['Black', '#111214', '#f4f4f2']]],
+    ['i', 'Industrial', [['Safety orange', '#1f2326', '#ff6a13'], ['Caution yellow', '#222420', '#f5c400'], ['Steel blue', '#1b222b', '#3fa9f5'], ['Rust', '#2a211c', '#d2552b'], ['Signal green', '#1c2420', '#39d98a']]],
+    ['d', 'Dark', [['Violet glow', '#07080a', '#8b5cf6'], ['Cyan glow', '#07080a', '#22d3ee'], ['Lime glow', '#07080a', '#a3e635'], ['Ember glow', '#07080a', '#fb923c'], ['Mono', '#07080a', '#f5f6f8']]],
+    ['c', 'Cozy', [['Terracotta', '#fbf5ea', '#c8623a'], ['Moss', '#f6f7ec', '#5e7f3b'], ['Honey', '#fdf7e3', '#c9861a'], ['Berry', '#fcf3f3', '#b0405c'], ['Dusk blue', '#f5f8fb', '#4a6fa5']]],
+    ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]]
+  ];
+  var picker = null;
+  function applyTheme(code, n) {
+    var root = document.documentElement;
+    root.setAttribute('data-f', FAMILY[code] || 'lux');
+    root.setAttribute('data-s', String(n));
+    var meta = document.querySelector('meta[name=theme-color]');
+    if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--page').trim() || '#000000');
+  }
+  // A sample card lets the visitor flip through every theme and colour, then text their pick to the owner.
+  function buildPicker(d, fi, ci) {
+    if (picker) picker.remove();
+    picker = el('div', 'pick');
+    var first = d.name.trim().split(/\s+/)[0];
+    var head = el('button', 'pick-head'); head.type = 'button';
+    var label = el('div'), title = el('b', null, 'Try a style'), now = el('span');
+    label.appendChild(title); label.appendChild(now); head.appendChild(label); head.appendChild(el('i', null, '\u2304'));
+    head.setAttribute('aria-expanded', 'true');
+    head.onclick = function () { var shut = picker.classList.toggle('closed'); head.setAttribute('aria-expanded', String(!shut)); };
+    var body = el('div', 'pick-body'), fams = el('div', 'pick-row'), cols = el('div', 'pick-row'), cta = el('a', 'pick-cta');
+    function paint() {
+      var fam = CATALOG[fi], col = fam[2][ci];
+      applyTheme(fam[0], ci);
+      now.textContent = fam[1] + ', ' + col[0].toLowerCase();
+      Array.prototype.forEach.call(fams.children, function (b, i) { b.setAttribute('aria-pressed', String(i === fi)); });
+      cols.textContent = '';
+      fam[2].forEach(function (c, i) {
+        var b = el('button', 'pick-col'); b.type = 'button'; b.title = c[0]; b.setAttribute('aria-label', c[0]); b.setAttribute('aria-pressed', String(i === ci));
+        b.style.background = 'linear-gradient(135deg, ' + c[1] + ' 50%, ' + c[2] + ' 50%)';
+        b.onclick = function () { ci = i; paint(); };
+        cols.appendChild(b);
+      });
+      var msg = 'Hi ' + first + ', I would like a card like yours. Theme: ' + fam[1] + '. Colour: ' + col[0] + '.';
+      if (tel(d.phone)) { cta.href = 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent(msg); cta.style.display = ''; }
+      else if (/^[^\s@]+@[^\s@]+$/.test(d.email)) { cta.href = 'mailto:' + d.email + '?subject=' + encodeURIComponent('A card like yours') + '&body=' + encodeURIComponent(msg); cta.style.display = ''; }
+      else cta.style.display = 'none';
+      cta.textContent = 'Send ' + first + ' this choice';
+    }
+    CATALOG.forEach(function (fam, i) {
+      var b = el('button', 'pick-fam', fam[1]); b.type = 'button';
+      b.onclick = function () { fi = i; ci = 0; paint(); };
+      fams.appendChild(b);
+    });
+    body.appendChild(fams); body.appendChild(cols); body.appendChild(cta);
+    picker.appendChild(head); picker.appendChild(body);
+    document.body.appendChild(picker);
+    paint();
+  }
   var ICON = {
     call: '<path d="M6.500 3.500h3.200l1.300 4.300-2 1.500a11.500 11.500 0 0 0 5.700 5.700l1.500-2 4.300 1.300v3.200a1.500 1.500 0 0 1-1.500 1.500A15.500 15.500 0 0 1 5 5a1.500 1.500 0 0 1 1.500-1.500z"/>',
     text: '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>',
@@ -274,13 +349,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     var raw = location.hash.replace(/^#/, '');
     var parts = raw.split('~'), d = {};
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
-    if (!raw || !d.name) { app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
+    if (!raw || !d.name) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
-    var root = document.documentElement;
-    root.setAttribute('data-f', FAMILY[th[1]] || 'lux');
-    root.setAttribute('data-s', FAMILY[th[1]] ? th[2] : '0');
-    var meta = document.querySelector('meta[name=theme-color]');
-    if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--page').trim() || '#000000');
+    if (!FAMILY[th[1]]) th = ['', '', '0'];
+    var famIndex = 0;
+    CATALOG.forEach(function (f, i) { if (f[0] === th[1]) famIndex = i; });
+    var colIndex = Math.min(+th[2], CATALOG[famIndex][2].length - 1);
+    applyTheme(th[1], colIndex);
     document.title = d.name;
 
     var card = el('div', 'card');
@@ -329,7 +404,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, function () {});
     };
     rest.appendChild(share);
+    if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
     app.appendChild(rest);
+    if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
   }
   // Tilting the phone moves the light across the foil, like turning a real card in your hand.
   function onTilt(e) {
