@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Loading…</title>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: ui-monospace, "Roboto Mono", Menlo, Consolas, monospace; -webkit-text-size-adjust: 100%; }
+#stage { position: fixed; inset: 0; }
+/* phase 0: an ordinary-looking page that tears apart */
+#calm { position: absolute; inset: 0; background: #fff; color: #222; display: grid; place-items: center; font: 17px system-ui, sans-serif; }
+#calm i { width: 30px; height: 30px; border: 3px solid #ddd; border-top-color: #4a7dff; border-radius: 50%; display: block; margin: 0 auto 14px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.glitch #calm { animation: tear .16s steps(2) infinite; filter: invert(1) hue-rotate(120deg) contrast(1.6); }
+@keyframes tear { 0% { transform: translate(-9px, 3px) skewX(6deg); clip-path: inset(8% 0 55% 0); } 50% { transform: translate(11px, -4px) skewX(-9deg); clip-path: inset(48% 0 12% 0); } 100% { transform: translate(-4px, 6px); clip-path: inset(22% 0 30% 0); } }
+#noise { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; pointer-events: none; }
+.glitch #noise { opacity: .32; mix-blend-mode: screen; }
+.bars { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(0deg, rgba(0,255,90,.16) 0 2px, transparent 2px 5px); }
+.glitch .bars, .hack .bars { opacity: 1; }
+/* phase 1: the fake break-in */
+#term { position: absolute; inset: 0; padding: 22px 16px; color: #24ff6a; font-size: 14.5px; line-height: 1.55; display: none; text-shadow: 0 0 6px rgba(36,255,106,.55); white-space: pre-wrap; word-break: break-word; }
+.hack #term { display: block; }
+.hack #calm { display: none; }
+#term .red { color: #ff3b3b; text-shadow: 0 0 8px rgba(255,59,59,.7); }
+#term .dim { opacity: .65; }
+#alert { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; color: #ff3b3b; font-weight: 800; font-size: 30px; letter-spacing: .04em; display: none; text-shadow: 0 0 14px rgba(255,59,59,.8); animation: pulse .7s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.shake { animation: shake .3s linear 2; }
+@keyframes shake { 25% { transform: translate(5px, -3px); } 50% { transform: translate(-6px, 4px); } 75% { transform: translate(4px, 2px); } }
+/* phase 2: the reveal */
+#jk { position: absolute; inset: 0; background: #fff8ec; color: #1b1d22; display: none; place-items: center; text-align: center; padding: 28px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.done #jk { display: grid; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+.done #term, .done #alert, .done .bars, .done #noise { display: none !important; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+#jk .face { font-size: 76px; line-height: 1; }
+#jk h1 { font-size: 40px; margin: 14px 0 8px; letter-spacing: -.02em; }
+#jk p { font-size: 18px; line-height: 1.45; margin: 0 auto; max-width: 21em; color: #4a4d57; }
+#jk p + p { margin-top: 12px; font-size: 15px; color: #7a7d86; }
+#jk button { margin-top: 24px; font: 700 16px system-ui, sans-serif; padding: 13px 22px; border-radius: 14px; border: 0; background: #2747f5; color: #fff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="calm"><div><i></i>Loading…</div></div>
+  <canvas id="noise" width="96" height="170"></canvas>
+  <div id="term"></div>
+  <div class="bars"></div>
+  <div id="alert">YOU HAVE BEEN HACKED</div>
+  <div id="jk"><div>
+    <div class="face">😜</div>
+    <h1>Just kidding!</h1>
+    <p>You got pranked. Nothing on your phone was touched.</p>
+    <p>That was only a web page playing an animation. It can't see your photos, messages, or anything else.</p>
+    <button id="again">Watch it again</button>
+  </div></div>
+</div>
+<script>
+(function () {
+  var stage = document.getElementById('stage'), term = document.getElementById('term'), alertEl = document.getElementById('alert');
+  var cv = document.getElementById('noise'), cx = cv.getContext('2d'), timers = [], noiseOn = false;
+  function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+  function noise() {
+    if (!noiseOn) return;
+    var img = cx.createImageData(cv.width, cv.height), d = img.data;
+    for (var i = 0; i < d.length; i += 4) { var v = Math.random() * 255; d[i] = v * .3; d[i + 1] = v; d[i + 2] = v * .5; d[i + 3] = 255; }
+    cx.putImageData(img, 0, 0);
+    setTimeout(noise, 60);
+  }
+  function device() {
+    var ua = navigator.userAgent || '';
+    if (/iPhone/.test(ua)) return 'iPhone';
+    if (/iPad/.test(ua)) return 'iPad';
+    if (/Android/.test(ua)) return 'Android phone';
+    return 'this device';
+  }
+  function line(html, cls) { var d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; term.appendChild(d); return d; }
+  function bar(label, ms, at) {
+    later(at, function () {
+      var d = line(''), start = Date.now();
+      (function tick() {
+        var p = Math.min(1, (Date.now() - start) / ms), n = Math.round(p * 10);
+        d.textContent = '> ' + label + ' [' + new Array(n + 1).join('#') + new Array(11 - n).join('.') + '] ' + Math.round(p * 100) + '%';
+        if (p < 1 && stage.className.indexOf('hack') >= 0) setTimeout(tick, 50);
+      })();
+    });
+  }
+  function run() {
+    timers.forEach(clearTimeout); timers = [];
+    stage.className = ''; term.innerHTML = ''; alertEl.style.display = 'none'; document.title = 'Loading…';
+    // 0.7s of normal, then one second of glitch
+    later(700, function () { stage.className = 'glitch'; noiseOn = true; noise(); try { navigator.vibrate && navigator.vibrate([80, 40, 120]); } catch (e) {} });
+    later(1700, function () {
+      noiseOn = false; stage.className = 'hack'; document.title = 'ACCESS GRANTED';
+      line('> connection established', 'dim');
+      line('> target: ' + device());
+    });
+    later(2300, function () { line('> bypassing lock screen ... <span class="red">OK</span>'); });
+    later(2800, function () { line('> root access <span class="red">GRANTED</span>'); stage.classList.add('shake'); });
+    bar('copying photos  ', 1300, 3200);
+    bar('reading messages', 1100, 3700);
+    bar('sending contacts', 900, 4300);
+    later(5300, function () { line('> upload complete', 'red'); alertEl.style.display = 'block'; try { navigator.vibrate && navigator.vibrate(300); } catch (e) {} });
+    later(7000, function () { stage.className = 'done'; document.title = 'Just kidding!'; });
+  }
+  document.getElementById('again').onclick = run;
+  run();
+})();
+</script>
+</body>
+</html>
