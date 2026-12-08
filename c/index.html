@@ -237,7 +237,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .pick-cta { display: block; width: 100%; margin-top: 4px; padding: 15px; border: 0; border-radius: 14px; background: #2747f5; color: #fff !important; font-weight: 700 !important; font-size: 16px !important; text-align: center; text-decoration: none; }
 .pick-space { height: 250px; }
 /* a social card's link buttons: the name of the place, with the handle underneath */
-.hub a span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.hub button { width: 100%; cursor: pointer; display: block; }
+.hub button.save { border: 0; }
+.hub a span, .hub button span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .hub .save { margin-top: 24px; }
 
 /* one entrance: the card settles, then light crosses the foil once */
@@ -345,6 +347,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     call: '<path d="M6.500 3.500h3.200l1.300 4.300-2 1.500a11.500 11.500 0 0 0 5.700 5.700l1.500-2 4.300 1.300v3.200a1.500 1.500 0 0 1-1.500 1.500A15.500 15.500 0 0 1 5 5a1.500 1.500 0 0 1 1.500-1.500z"/>',
     text: '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>',
     email: '<rect x="3.500" y="5.500" width="17" height="13" rx="1"/><path d="M4 6.500l8 6.500 8-6.500"/>',
+    map: '<path d="M12 21s6.500-5.800 6.500-11a6.500 6.500 0 0 0-13 0c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
     web: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 2.600 14.600 0 17M12 3.500c-2.600 2.400-2.600 14.600 0 17"/>'
   };
   var app = document.getElementById('app');
@@ -380,6 +383,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
     var social = raw.indexOf('~s~') === 0;
     if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
+    var shop = raw.indexOf('~r~') === 0;
+    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (!raw || !d.name) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -396,7 +402,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     inner.appendChild(el('b', 'foil foil-text', (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase()));
     crest.appendChild(inner); card.appendChild(crest);
     card.appendChild(el('h1', 'foil foil-text', d.name));
-    if (social && d.bio) {
+    if ((social || shop) && d.bio) {
       var so = el('div', 'orn'); so.appendChild(el('span', 'foil')); so.appendChild(el('em', 'foil')); so.appendChild(el('span', 'foil')); card.appendChild(so);
       card.appendChild(el('div', 'firm', d.bio));
     }
@@ -405,7 +411,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       if (d.title) card.appendChild(el('div', 'role', d.title));
       if (d.company) card.appendChild(el('div', 'firm', d.company));
     }
-    var lines = [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
+    var lines = shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
     app.appendChild(card);
 
@@ -419,24 +425,51 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       });
       rest.appendChild(hub);
     }
-    if (!social && d.bio) rest.appendChild(el('p', 'bio', d.bio));
+    if (shop) {
+      var sh = el('div', 'hub'), first = true;
+      var add = function (label, shown, href) {
+        var a = el('a', first ? 'save foil' : 'ghost', label); a.href = href; a.rel = 'noopener';
+        if (shown) a.appendChild(el('span', null, shown));
+        sh.appendChild(a); first = false; return a;
+      };
+      if (webUrl(d.review)) add('Leave us a review', 'It takes a minute and helps a lot', webUrl(d.review));
+      if (webUrl(d.menu)) add('See the menu', '', webUrl(d.menu));
+      if (webUrl(d.web)) add('Visit our website', d.web.replace(/^https?:\/\//i, '').replace(/\/$/, ''), webUrl(d.web));
+      if (d.wifi) {
+        // not a link: shows the network, and one tap copies the password
+        var wf = el('button', first ? 'save foil' : 'ghost', 'Guest Wi-Fi'); wf.type = 'button'; first = false;
+        var note = el('span', null, d.wifi + (d.wifipass ? '  ·  tap to copy the password' : '  ·  no password needed'));
+        wf.appendChild(note);
+        wf.onclick = function () {
+          if (!d.wifipass) return;
+          var show = function () { note.textContent = d.wifi + '  ·  password: ' + d.wifipass; };
+          if (navigator.clipboard) navigator.clipboard.writeText(d.wifipass).then(function () { note.textContent = 'Password copied: ' + d.wifipass; }, show); else show();
+        };
+        sh.appendChild(wf);
+      }
+      if (webUrl(d.tip)) add('Leave a tip', '', webUrl(d.tip));
+      if (d.ig) add('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig));
+      rest.appendChild(sh);
+    }
+    if (!social && !shop && d.bio) rest.appendChild(el('p', 'bio', d.bio));
     var save = el('a', 'save foil', 'Save contact');
     save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' }));
     save.download = d.name.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '_') + '.vcf';
-    if (!social) rest.appendChild(save);
+    if (!social && !shop) rest.appendChild(save);
     var tiles = el('div', 'tiles');
-    if (tel(d.phone)) { tiles.appendChild(tile('Call', 'call', 'tel:' + tel(d.phone))); tiles.appendChild(tile('Text', 'text', 'sms:' + tel(d.phone))); }
+    if (tel(d.phone)) { tiles.appendChild(tile('Call', 'call', 'tel:' + tel(d.phone))); if (!shop) tiles.appendChild(tile('Text', 'text', 'sms:' + tel(d.phone))); }
+    if (shop && d.place) tiles.appendChild(tile('Directions', 'map', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.place)));
     if (/^[^\s@]+@[^\s@]+$/.test(d.email)) tiles.appendChild(tile('Email', 'email', 'mailto:' + d.email));
-    if (webUrl(d.web)) tiles.appendChild(tile('Website', 'web', webUrl(d.web)));
+    if (!shop && webUrl(d.web)) tiles.appendChild(tile('Website', 'web', webUrl(d.web)));
     if (tiles.children.length) rest.appendChild(tiles);
     // the two-way swap: the visitor texts their own details straight back to the card's owner
-    if (tel(d.phone)) {
+    if (tel(d.phone) && !shop) {
       var back = el('a', 'ghost', 'Send ' + words[0] + ' your details');
       back.href = 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi ' + words[0] + ', we just met. Here are my details: ');
       rest.appendChild(back);
     }
     var links = el('div', 'links');
-    if (d.ig) links.appendChild(row('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig)));
+    if (d.ig && !shop) links.appendChild(row('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig)));
     if (d.tt) links.appendChild(row('TikTok', '@' + d.tt.replace(/^@/, ''), 'https://tiktok.com/@' + handle(d.tt)));
     if (d.li) links.appendChild(row('LinkedIn', d.li, 'https://linkedin.com/in/' + handle(d.li)));
     if (links.children.length) rest.appendChild(links);
