@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Contact card</title>
+<style>
+:root { --a: #2747F5; }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: #f4f2ec; color: #17191e; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+.top { background: var(--a); color: #fff; text-align: center; padding: 40px 22px 60px; }
+.av { width: 92px; height: 92px; border-radius: 50%; background: rgba(255,255,255,.18); border: 3px solid rgba(255,255,255,.6); display: grid; place-items: center; margin: 0 auto 14px; font-size: 34px; font-weight: 800; }
+h1 { margin: 0; font-size: 27px; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.sub { opacity: .92; margin-top: 5px; overflow-wrap: anywhere; }
+.body { max-width: 460px; margin: -36px auto 0; padding: 0 16px 36px; }
+.card { background: #fff; border-radius: 20px; padding: 18px; box-shadow: 0 8px 26px rgba(20,24,40,.09); }
+.card + .card { margin-top: 12px; }
+.bio { color: #4b4f59; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
+.btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 54px; padding: 12px 16px; border-radius: 14px; border: 0; font: 700 16px system-ui, sans-serif; text-decoration: none; background: #eef0f6; color: #17191e; margin-top: 9px; cursor: pointer; text-align: left; }
+.btn:first-child { margin-top: 0; }
+.btn span { font-weight: 500; color: #666b76; overflow-wrap: anywhere; text-align: right; min-width: 0; }
+.btn.p { background: var(--a); color: #fff; justify-content: center; }
+.empty { text-align: center; padding: 80px 24px; color: #666b76; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  'use strict';
+  // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme'];
+  var THEMES = ['#2747F5', '#0E8A5F', '#C5283D', '#C77A0A', '#6D3BD9', '#2B2F38'];
+  var app = document.getElementById('app');
+  function dec(s) { try { return decodeURIComponent(s.replace(/_/g, '%20')); } catch (e) { return s.replace(/_/g, ' '); } }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function webUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[a-z][a-z0-9+.-]*:\/*/i, ''); return /^https?:\/\/[^\s]+$/i.test(u) ? u : ''; }
+  function handle(h) { return encodeURIComponent(String(h || '').trim().replace(/^@/, '')); }
+  function tel(p) { return String(p || '').replace(/[^0-9+*#]/g, ''); }
+  function button(label, value, href, primary) {
+    var a = el('a', 'btn' + (primary ? ' p' : ''));
+    a.href = href; a.rel = 'noopener';
+    a.appendChild(el('b', null, label));
+    if (value) a.appendChild(el('span', null, value));
+    return a;
+  }
+  function vcard(d) {
+    var e = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\;'); };
+    var name = d.name.trim(), cut = name.lastIndexOf(' ');
+    var L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + e(cut > 0 ? name.slice(cut + 1) : '') + ';' + e(cut > 0 ? name.slice(0, cut) : name) + ';;;', 'FN:' + e(name)];
+    if (d.company) L.push('ORG:' + e(d.company));
+    if (d.title) L.push('TITLE:' + e(d.title));
+    if (d.phone) L.push('TEL;TYPE=CELL:' + tel(d.phone));
+    if (d.email) L.push('EMAIL:' + d.email.trim());
+    if (webUrl(d.web)) L.push('URL:' + webUrl(d.web));
+    L.push('END:VCARD');
+    return L.join('\r\n') + '\r\n';
+  }
+  function draw() {
+    app.textContent = '';
+    var raw = location.hash.replace(/^#/, '');
+    var parts = raw.split('~'), d = {};
+    FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
+    if (!raw || !d.name) { app.appendChild(el('div', 'empty', 'This card has nothing on it yet.')); return; }
+    document.documentElement.style.setProperty('--a', THEMES[parseInt(d.theme, 10) || 0] || THEMES[0]);
+    document.title = d.name;
+
+    var top = el('div', 'top');
+    var words = d.name.trim().split(/\s+/);
+    top.appendChild(el('div', 'av', (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase()));
+    top.appendChild(el('h1', null, d.name));
+    var sub = [d.title, d.company].filter(Boolean).join(' · ');
+    if (sub) top.appendChild(el('div', 'sub', sub));
+    app.appendChild(top);
+
+    var body = el('div', 'body');
+    if (d.bio) { var b = el('div', 'card'); b.appendChild(el('div', 'bio', d.bio)); body.appendChild(b); }
+    var c = el('div', 'card');
+    var save = el('a', 'btn p'); save.appendChild(el('b', null, 'Save contact'));
+    save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' }));
+    save.download = d.name.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '_') + '.vcf';
+    c.appendChild(save);
+    if (tel(d.phone)) { c.appendChild(button('Call', d.phone, 'tel:' + tel(d.phone))); c.appendChild(button('Text', '', 'sms:' + tel(d.phone))); }
+    if (/^[^\s@]+@[^\s@]+$/.test(d.email)) c.appendChild(button('Email', d.email, 'mailto:' + d.email));
+    if (webUrl(d.web)) c.appendChild(button('Website', d.web.replace(/^https?:\/\//i, ''), webUrl(d.web)));
+    body.appendChild(c);
+    var s = el('div', 'card'), any = false;
+    if (d.ig) { s.appendChild(button('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig))); any = true; }
+    if (d.tt) { s.appendChild(button('TikTok', '@' + d.tt.replace(/^@/, ''), 'https://tiktok.com/@' + handle(d.tt))); any = true; }
+    if (d.li) { s.appendChild(button('LinkedIn', d.li, 'https://linkedin.com/in/' + handle(d.li))); any = true; }
+    if (any) body.appendChild(s);
+    app.appendChild(body);
+  }
+  window.addEventListener('hashchange', draw);
+  draw();
+})();
+</script>
+</body>
+</html>
