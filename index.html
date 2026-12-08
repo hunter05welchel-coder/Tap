@@ -7,33 +7,27 @@
 <title>Loading…</title>
 <style>
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: ui-monospace, "Roboto Mono", Menlo, Consolas, monospace; -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-text-size-adjust: 100%; }
 #stage { position: fixed; inset: 0; }
 /* phase 0: an ordinary-looking page that tears apart */
 #calm { position: absolute; inset: 0; background: #fff; color: #222; display: grid; place-items: center; font: 17px system-ui, sans-serif; }
 #calm i { width: 30px; height: 30px; border: 3px solid #ddd; border-top-color: #4a7dff; border-radius: 50%; display: block; margin: 0 auto 14px; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.glitch #calm { animation: tear .16s steps(2) infinite; filter: invert(1) hue-rotate(120deg) contrast(1.6); }
+.glitch #calm { animation: tear .16s steps(2) infinite; filter: invert(1) contrast(1.5); }
 @keyframes tear { 0% { transform: translate(-9px, 3px) skewX(6deg); clip-path: inset(8% 0 55% 0); } 50% { transform: translate(11px, -4px) skewX(-9deg); clip-path: inset(48% 0 12% 0); } 100% { transform: translate(-4px, 6px); clip-path: inset(22% 0 30% 0); } }
-#noise { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; pointer-events: none; }
-.glitch #noise { opacity: .32; mix-blend-mode: screen; }
-.bars { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: repeating-linear-gradient(0deg, rgba(0,255,90,.16) 0 2px, transparent 2px 5px); }
-.glitch .bars, .hack .bars { opacity: 1; }
-/* phase 1: the fake break-in */
-#term { position: absolute; inset: 0; padding: 22px 16px; color: #24ff6a; font-size: 14.5px; line-height: 1.55; display: none; text-shadow: 0 0 6px rgba(36,255,106,.55); white-space: pre-wrap; word-break: break-word; }
-.hack #term { display: block; }
-.hack #calm { display: none; }
-.hack.glitch #term { animation: tear .16s steps(2) infinite; }
-#term .red { color: #ff3b3b; text-shadow: 0 0 8px rgba(255,59,59,.7); }
-#term .dim { opacity: .65; }
-#alert { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; color: #ff3b3b; font-weight: 800; font-size: 30px; letter-spacing: .04em; display: none; text-shadow: 0 0 14px rgba(255,59,59,.8); animation: pulse .7s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .35; } }
-.shake { animation: shake .3s linear 2; }
-@keyframes shake { 25% { transform: translate(5px, -3px); } 50% { transform: translate(-6px, 4px); } 75% { transform: translate(4px, 2px); } }
+#noise { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; image-rendering: pixelated; pointer-events: none; mix-blend-mode: screen; }
+.glitch #noise { opacity: .3; }
+/* phase 1: a plain remote shell, the way real tooling looks */
+#term { position: absolute; inset: 0; padding: 14px 12px 40px; background: #0c0c0c; color: #c9c9c9; font: 12px/1.5 ui-monospace, "Roboto Mono", "SF Mono", Menlo, Consolas, monospace; display: none; overflow: hidden; white-space: pre-wrap; word-break: break-all; }
+.shell #term { display: block; }
+.shell #calm, .shell #noise { display: none; }
+#term .g { color: #6cc66c; } #term .y { color: #d7b25a; } #term .r { color: #e0605a; } #term .d { color: #777; } #term .w { color: #f1f1f1; }
+#cur { display: inline-block; width: 7px; height: 13px; background: #c9c9c9; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
 /* phase 2: the reveal */
 #jk { position: absolute; inset: 0; background: #fff8ec; color: #1b1d22; display: none; place-items: center; text-align: center; padding: 28px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .done #jk { display: grid; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
-.done #term, .done #alert, .done .bars, .done #noise { display: none !important; }
+.done #term { display: none; }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } }
 #jk .face { font-size: 76px; line-height: 1; }
 #jk h1 { font-size: 40px; margin: 14px 0 8px; letter-spacing: -.02em; }
@@ -47,74 +41,138 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
   <div id="calm"><div><i></i>Loading…</div></div>
   <canvas id="noise" width="96" height="170"></canvas>
   <div id="term"></div>
-  <div class="bars"></div>
-  <div id="alert">YOU HAVE BEEN HACKED</div>
   <div id="jk"><div>
     <div class="face">😜</div>
     <h1>Just kidding!</h1>
     <p>You got pranked. Nothing on your phone was touched.</p>
-    <p>That was only a web page playing an animation. It can't see your photos, messages, or anything else.</p>
+    <p>That was only a web page playing an animation. The phone details it showed are things every website can see. It can't open your photos, messages or accounts, and nothing was sent anywhere.</p>
     <button id="again">Watch it again</button>
   </div></div>
 </div>
 <script>
 (function () {
-  var stage = document.getElementById('stage'), term = document.getElementById('term'), alertEl = document.getElementById('alert');
+  var stage = document.getElementById('stage'), term = document.getElementById('term');
   var cv = document.getElementById('noise'), cx = cv.getContext('2d'), timers = [], noiseOn = false;
   function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
   function noise() {
     if (!noiseOn) return;
     var img = cx.createImageData(cv.width, cv.height), d = img.data;
-    for (var i = 0; i < d.length; i += 4) { var v = Math.random() * 255; d[i] = v * .3; d[i + 1] = v; d[i + 2] = v * .5; d[i + 3] = 255; }
+    for (var i = 0; i < d.length; i += 4) { var v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
     cx.putImageData(img, 0, 0);
     setTimeout(noise, 60);
   }
-  function device() {
-    var ua = navigator.userAgent || '';
-    if (/iPhone/.test(ua)) return 'iPhone';
-    if (/iPad/.test(ua)) return 'iPad';
-    if (/Android/.test(ua)) return 'Android phone';
-    return 'this device';
-  }
   function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
-  function shake() { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
-  function burst() { stage.className = 'glitch'; noiseOn = true; noise(); buzz([80, 40, 120]); }
-  function line(html, cls) { var d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; term.appendChild(d); return d; }
-  function bar(label, ms, at) {
-    later(at, function () {
-      var d = line(''), start = Date.now();
-      (function tick() {
-        var p = Math.min(1, (Date.now() - start) / ms), n = Math.round(p * 10);
-        d.textContent = '> ' + label + ' [' + new Array(n + 1).join('#') + new Array(11 - n).join('.') + '] ' + Math.round(p * 100) + '%';
-        if (p < 1 && stage.className.indexOf('hack') >= 0) setTimeout(tick, 50);
-      })();
-    });
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function esc(s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); }
+
+  /* Real details about this phone that any web page is allowed to see. Shown on screen only. */
+  var info = { model: '', os: '', browser: '', battery: '', net: '' };
+  (function gather() {
+    var ua = navigator.userAgent || '', m;
+    if ((m = /Android ([\d.]+)/.exec(ua))) info.os = 'Android ' + m[1];
+    else if ((m = /(iPhone|iPad).*? OS ([\d_]+)/.exec(ua))) { info.os = 'iOS ' + m[2].replace(/_/g, '.'); info.model = m[1]; }
+    else info.os = navigator.platform || 'unknown';
+    if ((m = /(CriOS|Chrome|SamsungBrowser|Firefox|FxiOS)\/([\d.]+)/.exec(ua))) info.browser = m[1].replace('CriOS', 'Chrome').replace('FxiOS', 'Firefox') + ' ' + m[2].split('.')[0];
+    else if (/Safari/.test(ua) && (m = /Version\/([\d.]+)/.exec(ua))) info.browser = 'Safari ' + m[1];
+    try {
+      if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+        navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']).then(function (h) {
+          if (h.model) info.model = h.model;
+          if (h.platformVersion && /Android/.test(info.os)) info.os = 'Android ' + h.platformVersion.split('.')[0];
+        }).catch(function () {});
+      }
+    } catch (e) {}
+    try { if (navigator.getBattery) navigator.getBattery().then(function (b) { info.battery = Math.round(b.level * 100) + '%' + (b.charging ? ' (charging)' : ''); }).catch(function () {}); } catch (e) {}
+    try { var c = navigator.connection; if (c) info.net = (c.type && c.type !== 'unknown' ? c.type : c.effectiveType) || ''; } catch (e) {}
+  })();
+
+  function line(html, cls) {
+    var d = document.createElement('div');
+    if (cls) d.className = cls;
+    d.innerHTML = html;
+    var cur = document.getElementById('cur');
+    if (cur) cur.parentNode.removeChild(cur);
+    term.appendChild(d);
+    var c = document.createElement('span'); c.id = 'cur'; term.appendChild(c);
+    // keep the newest output on screen, like a real terminal
+    while (term.scrollHeight > term.clientHeight && term.children.length > 3) term.removeChild(term.firstChild);
+    return d;
   }
+  function kv(k, v) { return '    ' + (k + '            ').slice(0, 11) + ': <span class="w">' + esc(v) + '</span>'; }
+  function size(b) { return b > 1024 ? (b / 1024).toFixed(1) + ' GB' : b + ' MB'; }
+
+  function script() {
+    var now = new Date(), tz = '', photos = rnd(1900, 6400), threads = rnd(240, 1900), contacts = rnd(120, 640), total = rnd(2100, 9800);
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    var ip = '203.0.113.' + rnd(11, 240), uid = 'u0_a' + rnd(180, 360), t = 0, S = [];
+    var ios = /^iOS/.test(info.os), dir = ios ? '/var/mobile/Media/DCIM/100APPLE' : '/sdcard/DCIM/Camera', seq = rnd(2400, 8800), when = now.getTime();
+    function at(gap, html, cls) { t += gap; S.push([t, html, cls]); }
+
+    at(0, '<span class="d">[' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ']</span> session opened ' + ip + ':443');
+    at(500, '<span class="y">[*]</span> fingerprinting target');
+    at(450, function () { return info.model ? kv('model', info.model) : null; });
+    at(110, function () { return kv('os', info.os); });
+    at(110, function () { return kv('browser', info.browser || 'unknown'); });
+    at(110, kv('display', screen.width + 'x' + screen.height + ' @' + (window.devicePixelRatio || 1) + 'x'));
+    at(110, kv('locale', (navigator.language || '') + (tz ? '  ' + tz : '')));
+    at(110, function () { return info.battery ? kv('battery', info.battery) : null; });
+    at(110, function () { return info.net ? kv('network', info.net) : null; });
+    at(110, kv('cpu / mem', (navigator.hardwareConcurrency || '?') + ' cores' + (navigator.deviceMemory ? ' / ' + navigator.deviceMemory + ' GB' : '')));
+    at(700, '<span class="y">[*]</span> renderer: staging payload (' + rnd(41, 96) + '.' + rnd(1, 9) + ' kB)');
+    at(900, '<span class="g">[+]</span> sandbox: escaped');
+    at(600, '<span class="g">[+]</span> privilege: ' + (ios ? 'mobile' : uid) + ' -> <span class="w">root</span>');
+    if (!ios) at(500, '<span class="d">$ mount -o rw,remount /data</span>');
+    at(500, '<span class="d">$ ls ' + dir + ' | wc -l</span>');
+    at(350, '' + photos);
+    at(400, '<span class="y">[*]</span> pulling ' + dir);
+    for (var i = 0; i < 22; i++) {
+      when -= rnd(1, 26) * 3600e3 + rnd(0, 3600e3); // newest first, each one older than the last
+      var d = new Date(when);
+      var name = ios ? 'IMG_' + (seq - i) + (i % 7 === 5 ? '.MOV' : '.HEIC')
+        : (i % 7 === 5 ? 'VID_' : 'IMG_') + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + (i % 7 === 5 ? '.mp4' : '.jpg');
+      at(i < 4 ? 170 : 70, '    ' + name + '  <span class="d">' + (i % 7 === 5 ? rnd(18, 240) + '.' + rnd(0, 9) + ' MB' : rnd(1, 6) + '.' + rnd(0, 9) + ' MB') + '</span>');
+    }
+    at(120, '    <span class="d">... ' + (photos - 22) + ' more</span>');
+    at(600, '<span class="y">[*]</span> dumping ' + (ios ? 'sms.db   ' : 'mmssms.db') + '        <span class="w">' + threads + '</span> threads');
+    at(700, '<span class="y">[*]</span> dumping ' + (ios ? 'AddressBook ' : 'contacts2.db') + '     <span class="w">' + contacts + '</span> entries');
+    at(700, '<span class="y">[*]</span> dumping ' + (ios ? 'keychain   ' : 'accounts.db') + '      <span class="w">' + rnd(4, 11) + '</span> tokens');
+    at(600, '<span class="y">[*]</span> packing archive  ' + size(total));
+    at(700, '<span class="y">[*]</span> uploading -> ' + ip + ':443');
+    var steps = 9;
+    for (var k = 1; k <= steps; k++) (function (k) {
+      at(330, function (prev) {
+        var p = Math.round(k / steps * 100), n = Math.round(p / 5);
+        return ['    [' + new Array(n + 1).join('=') + (k < steps ? '>' : '') + new Array(Math.max(0, 20 - n) + (k < steps ? 0 : 1)).join(' ') + '] ' + p + '%  <span class="d">' + rnd(9, 14) + '.' + rnd(0, 9) + ' MB/s</span>', 'bar'];
+      });
+    })(k);
+    at(500, '<span class="g">[+]</span> transfer complete');
+    at(500, '<span class="d">$ ' + (ios ? 'rm -rf /var/tmp/.s' : 'logcat -c && rm -rf /data/local/tmp/.s') + '</span>');
+    at(700, '<span class="y">[*]</span> session closed');
+    return { steps: S, end: t };
+  }
+
   function run() {
     timers.forEach(clearTimeout); timers = [];
-    stage.className = ''; term.innerHTML = ''; alertEl.style.display = 'none'; document.title = 'Loading…';
-    // 0.7s of normal, then one second of glitch
-    later(700, function () { burst(true); });
+    stage.className = ''; term.innerHTML = ''; document.title = 'Loading…';
+    // under a second of normal, then one second of glitch
+    later(700, function () { stage.className = 'glitch'; noiseOn = true; noise(); buzz([70, 40, 110]); });
     later(1700, function () {
-      noiseOn = false; stage.className = 'hack'; document.title = 'ACCESS GRANTED';
-      line('> connection established', 'dim');
-      line('> target: ' + device());
+      noiseOn = false; stage.className = 'shell'; document.title = '\u200b';
+      var s = script(), barEl = null;
+      s.steps.forEach(function (st) {
+        later(st[0], function () {
+          var out = typeof st[1] === 'function' ? st[1]() : st[1];
+          if (out === null) return;
+          if (out instanceof Array) { // progress redraws in place
+            if (barEl && barEl.parentNode) barEl.innerHTML = out[0]; else barEl = line(out[0]);
+            return;
+          }
+          line(out, st[2]);
+        });
+      });
+      later(s.end + 1900, function () { stage.className = 'done'; document.title = 'Just kidding!'; });
     });
-    later(2400, function () { line('> bypassing lock screen ... <span class="red">OK</span>'); });
-    later(3100, function () { line('> root access <span class="red">GRANTED</span>'); shake(); });
-    bar('copying photos  ', 1700, 3700);
-    bar('reading messages', 1500, 4700);
-    bar('sending contacts', 1300, 5700);
-    bar('saved passwords ', 1500, 6700);
-    later(8400, function () { line('> tracking location ... <span class="red">FOUND</span>'); });
-    later(9100, function () { line('> front camera ... <span class="red">ON</span>'); shake(); });
-    // a second, shorter glitch in the middle
-    later(9800, function () { stage.classList.add('glitch'); noiseOn = true; noise(); buzz([60, 30, 60]); });
-    later(10400, function () { noiseOn = false; stage.classList.remove('glitch'); });
-    bar('uploading to server', 1800, 10500);
-    later(12500, function () { line('> upload complete', 'red'); alertEl.style.display = 'block'; buzz(300); });
-    later(13400, function () { var d = line('', 'red'), n = 3; (function tick() { d.textContent = '> erasing this device in ' + n + ' ...'; if (n-- > 1) later(900, tick); })(); });
-    later(16400, function () { stage.className = 'done'; document.title = 'Just kidding!'; });
   }
   document.getElementById('again').onclick = run;
   run();
