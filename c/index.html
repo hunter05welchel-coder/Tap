@@ -242,6 +242,27 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .hub a span, .hub button span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .hub .save { margin-top: 24px; }
 
+/* ------------------------------------------------------------------ emergency info card
+   One fixed look, built to be read fast by a stranger: system type, high contrast, big call buttons. */
+[data-f="med"] { --page: #f4f5f7; }
+[data-f="med"] body { background: #f4f5f7; color: #14161a; font: 400 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+[data-f="med"] .wrap { padding: 0 0 calc(30px + env(safe-area-inset-bottom)); max-width: 520px; }
+.med-top { background: #c62828; color: #fff; padding: max(18px, env(safe-area-inset-top)) 20px 18px; }
+.med-top small { display: block; font-size: 14px; font-weight: 700; letter-spacing: .04em; opacity: .95; }
+.med-top h1 { margin: 6px 0 0; font: 800 31px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -.01em; color: #fff; overflow-wrap: anywhere; }
+.med-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.med-facts span { background: rgba(255,255,255,.18); border-radius: 8px; padding: 5px 10px; font-size: 15px; font-weight: 600; }
+.med-sec { background: #fff; margin: 12px 14px 0; border-radius: 14px; padding: 15px 16px; border: 1px solid #e3e5ea; }
+.med-sec h2 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: #5d626c; }
+.med-sec p { margin: 0; font-size: 18px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.med-sec.alert { border-color: #c62828; border-width: 2px; }
+.med-sec.alert h2 { color: #c62828; }
+.med-call { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 14px 0; padding: 15px 16px; border-radius: 14px; background: #14161a; color: #fff; text-decoration: none; }
+.med-call b { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.med-call span { display: block; font-size: 15px; opacity: .8; overflow-wrap: anywhere; }
+.med-call i { flex: none; font-style: normal; font-weight: 700; background: #2e7d32; border-radius: 10px; padding: 10px 16px; }
+.med-note { margin: 18px 20px 0; font-size: 14px; color: #5d626c; }
+
 /* one entrance: the card settles, then light crosses the foil once */
 @media (prefers-reduced-motion: no-preference) {
   .card { animation: settle .9s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 100%; }
@@ -386,7 +407,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
     if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
-    if (!raw || !d.name) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
+    if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
     var famIndex = 0;
@@ -395,6 +416,36 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     applyTheme(th[1], colIndex);
     document.title = d.name;
 
+    // An emergency info card starts with "~m~" and has its own plain layout.
+    if (raw.indexOf('~m~') === 0) {
+      var mk = ['name', 'born', 'blood', 'conditions', 'allergies', 'meds', 'notes', 'c1n', 'c1r', 'c1p', 'c2n', 'c2r', 'c2p'], md = {};
+      mk.forEach(function (k, i) { md[k] = dec(parts[i + 2] || ''); });
+      if (!md.name) { app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
+      if (picker) { picker.remove(); picker = null; }
+      document.documentElement.setAttribute('data-f', 'med'); document.documentElement.setAttribute('data-s', '0');
+      var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#c62828');
+      document.title = 'Emergency info: ' + md.name;
+      var top = el('div', 'med-top'); top.appendChild(el('small', null, 'Emergency information')); top.appendChild(el('h1', null, md.name));
+      var facts = el('div', 'med-facts');
+      if (md.born) facts.appendChild(el('span', null, 'Born ' + md.born));
+      if (md.blood) facts.appendChild(el('span', null, 'Blood type ' + md.blood));
+      if (facts.children.length) top.appendChild(facts);
+      app.appendChild(top);
+      var sec = function (title, text, alert) { if (!text) return; var x = el('div', 'med-sec' + (alert ? ' alert' : '')); x.appendChild(el('h2', null, title)); x.appendChild(el('p', null, text)); app.appendChild(x); };
+      sec('Allergies', md.allergies, true);
+      sec('Medical conditions', md.conditions);
+      sec('Medications', md.meds);
+      sec('Other notes', md.notes);
+      [[md.c1n, md.c1r, md.c1p], [md.c2n, md.c2r, md.c2p]].forEach(function (c) {
+        if (!tel(c[2])) return;
+        var a = el('a', 'med-call'); a.href = 'tel:' + tel(c[2]);
+        var who = el('div'); who.appendChild(el('b', null, c[0] || 'Emergency contact')); who.appendChild(el('span', null, [c[1], c[2]].filter(Boolean).join(' · ')));
+        a.appendChild(who); a.appendChild(el('i', null, 'Call'));
+        app.appendChild(a);
+      });
+      app.appendChild(el('p', 'med-note', 'This information was entered by the card holder. In an emergency, call your local emergency number.'));
+      return;
+    }
     var card = el('div', 'card');
     card.appendChild(el('div', 'frame foil'));
     var words = d.name.trim().split(/\s+/);
