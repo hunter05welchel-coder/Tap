@@ -23,6 +23,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
 #term { position: absolute; inset: 0; padding: 22px 16px; color: #24ff6a; font-size: 14.5px; line-height: 1.55; display: none; text-shadow: 0 0 6px rgba(36,255,106,.55); white-space: pre-wrap; word-break: break-word; }
 .hack #term { display: block; }
 .hack #calm { display: none; }
+.hack.glitch #term { animation: tear .16s steps(2) infinite; }
 #term .red { color: #ff3b3b; text-shadow: 0 0 8px rgba(255,59,59,.7); }
 #term .dim { opacity: .65; }
 #alert { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; color: #ff3b3b; font-weight: 800; font-size: 30px; letter-spacing: .04em; display: none; text-shadow: 0 0 14px rgba(255,59,59,.8); animation: pulse .7s ease-in-out infinite; }
@@ -75,6 +76,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
     if (/Android/.test(ua)) return 'Android phone';
     return 'this device';
   }
+  function buzz(p) { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} }
+  function shake() { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+  function burst() { stage.className = 'glitch'; noiseOn = true; noise(); buzz([80, 40, 120]); }
   function line(html, cls) { var d = document.createElement('div'); if (cls) d.className = cls; d.innerHTML = html; term.appendChild(d); return d; }
   function bar(label, ms, at) {
     later(at, function () {
@@ -90,19 +94,27 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-f
     timers.forEach(clearTimeout); timers = [];
     stage.className = ''; term.innerHTML = ''; alertEl.style.display = 'none'; document.title = 'Loading…';
     // 0.7s of normal, then one second of glitch
-    later(700, function () { stage.className = 'glitch'; noiseOn = true; noise(); try { navigator.vibrate && navigator.vibrate([80, 40, 120]); } catch (e) {} });
+    later(700, function () { burst(true); });
     later(1700, function () {
       noiseOn = false; stage.className = 'hack'; document.title = 'ACCESS GRANTED';
       line('> connection established', 'dim');
       line('> target: ' + device());
     });
-    later(2300, function () { line('> bypassing lock screen ... <span class="red">OK</span>'); });
-    later(2800, function () { line('> root access <span class="red">GRANTED</span>'); stage.classList.add('shake'); });
-    bar('copying photos  ', 1300, 3200);
-    bar('reading messages', 1100, 3700);
-    bar('sending contacts', 900, 4300);
-    later(5300, function () { line('> upload complete', 'red'); alertEl.style.display = 'block'; try { navigator.vibrate && navigator.vibrate(300); } catch (e) {} });
-    later(7000, function () { stage.className = 'done'; document.title = 'Just kidding!'; });
+    later(2400, function () { line('> bypassing lock screen ... <span class="red">OK</span>'); });
+    later(3100, function () { line('> root access <span class="red">GRANTED</span>'); shake(); });
+    bar('copying photos  ', 1700, 3700);
+    bar('reading messages', 1500, 4700);
+    bar('sending contacts', 1300, 5700);
+    bar('saved passwords ', 1500, 6700);
+    later(8400, function () { line('> tracking location ... <span class="red">FOUND</span>'); });
+    later(9100, function () { line('> front camera ... <span class="red">ON</span>'); shake(); });
+    // a second, shorter glitch in the middle
+    later(9800, function () { stage.classList.add('glitch'); noiseOn = true; noise(); buzz([60, 30, 60]); });
+    later(10400, function () { noiseOn = false; stage.classList.remove('glitch'); });
+    bar('uploading to server', 1800, 10500);
+    later(12500, function () { line('> upload complete', 'red'); alertEl.style.display = 'block'; buzz(300); });
+    later(13400, function () { var d = line('', 'red'), n = 3; (function tick() { d.textContent = '> erasing this device in ' + n + ' ...'; if (n-- > 1) later(900, tick); })(); });
+    later(16400, function () { stage.className = 'done'; document.title = 'Just kidding!'; });
   }
   document.getElementById('again').onclick = run;
   run();
