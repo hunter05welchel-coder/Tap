@@ -236,6 +236,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .pick-col[aria-pressed="true"] { box-shadow: 0 0 0 3px #2747f5; }
 .pick-cta { display: block; width: 100%; margin-top: 4px; padding: 15px; border: 0; border-radius: 14px; background: #2747f5; color: #fff !important; font-weight: 700 !important; font-size: 16px !important; text-align: center; text-decoration: none; }
 .pick-space { height: 250px; }
+/* a social card's link buttons: the name of the place, with the handle underneath */
+.hub a span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.hub .save { margin-top: 24px; }
 
 /* one entrance: the card settles, then light crosses the foil once */
 @media (prefers-reduced-motion: no-preference) {
@@ -266,6 +269,31 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     ['c', 'Cozy', [['Terracotta', '#fbf5ea', '#c8623a'], ['Moss', '#f6f7ec', '#5e7f3b'], ['Honey', '#fdf7e3', '#c9861a'], ['Berry', '#fcf3f3', '#b0405c'], ['Dusk blue', '#f5f8fb', '#4a6fa5']]],
     ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]]
   ];
+  // Where each kind of social link goes: [button label, address before the username]
+  var NETS = {
+    ig: ['Instagram', 'https://instagram.com/'], tt: ['TikTok', 'https://tiktok.com/@'], yt: ['YouTube', 'https://youtube.com/@'],
+    x: ['X', 'https://x.com/'], fb: ['Facebook', 'https://facebook.com/'], li: ['LinkedIn', 'https://linkedin.com/in/'],
+    sc: ['Snapchat', 'https://snapchat.com/add/'], tw: ['Twitch', 'https://twitch.tv/'], th: ['Threads', 'https://threads.net/@'],
+    dc: ['Discord', 'https://discord.gg/'], gh: ['GitHub', 'https://github.com/'], sp: ['Spotify', ''], wa: ['WhatsApp', 'https://wa.me/'],
+    w: ['Website', ''], l: ['', '']
+  };
+  // "ig:name|w:example.com|l:My shop=example.com/shop" -> [{ label, shown, href }]
+  function socialLinks(packed) {
+    var out = [];
+    String(packed || '').split('|').forEach(function (part) {
+      var i = part.indexOf(':'); if (i < 1) return;
+      var code = part.slice(0, i), val = part.slice(i + 1).trim(), net = NETS[code];
+      if (!net || !val) return;
+      var label = net[0], href, shown;
+      if (code === 'l') { var eq = val.indexOf('='); if (eq < 1) return; label = val.slice(0, eq).trim(); val = val.slice(eq + 1).trim(); }
+      var looksLikeAddress = /^https?:\/\//i.test(val) || (val.indexOf('.') > 0 && val.indexOf('/') > 0);
+      if (code === 'w' || code === 'l' || code === 'sp' || looksLikeAddress) { href = webUrl(val); shown = val.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''); }
+      else if (code === 'wa') { href = val.replace(/[^0-9]/g, '') ? net[1] + val.replace(/[^0-9]/g, '') : ''; shown = val; }
+      else { href = net[1] + handle(val); shown = (code === 'dc' || code === 'li' || code === 'fb' ? '' : '@') + val.replace(/^@/, ''); }
+      if (href && label) out.push({ label: label, shown: shown, href: href });
+    });
+    return out;
+  }
   var picker = null;
   function applyTheme(code, n) {
     var root = document.documentElement;
@@ -349,6 +377,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     var raw = location.hash.replace(/^#/, '');
     var parts = raw.split('~'), d = {};
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
+    // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
+    var social = raw.indexOf('~s~') === 0;
+    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (!raw || !d.name) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -365,6 +396,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     inner.appendChild(el('b', 'foil foil-text', (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase()));
     crest.appendChild(inner); card.appendChild(crest);
     card.appendChild(el('h1', 'foil foil-text', d.name));
+    if (social && d.bio) {
+      var so = el('div', 'orn'); so.appendChild(el('span', 'foil')); so.appendChild(el('em', 'foil')); so.appendChild(el('span', 'foil')); card.appendChild(so);
+      card.appendChild(el('div', 'firm', d.bio));
+    }
     if (d.title || d.company) {
       var orn = el('div', 'orn'); orn.appendChild(el('span', 'foil')); orn.appendChild(el('em', 'foil')); orn.appendChild(el('span', 'foil')); card.appendChild(orn);
       if (d.title) card.appendChild(el('div', 'role', d.title));
@@ -375,11 +410,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     app.appendChild(card);
 
     var rest = el('div', 'rest');
-    if (d.bio) rest.appendChild(el('p', 'bio', d.bio));
+    if (social) {
+      var hub = el('div', 'hub');
+      socialLinks(d.links).forEach(function (l, i) {
+        var a = el('a', i === 0 ? 'save foil' : 'ghost', l.label); a.href = l.href; a.rel = 'noopener';
+        if (l.shown) a.appendChild(el('span', null, l.shown));
+        hub.appendChild(a);
+      });
+      rest.appendChild(hub);
+    }
+    if (!social && d.bio) rest.appendChild(el('p', 'bio', d.bio));
     var save = el('a', 'save foil', 'Save contact');
     save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' }));
     save.download = d.name.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '_') + '.vcf';
-    rest.appendChild(save);
+    if (!social) rest.appendChild(save);
     var tiles = el('div', 'tiles');
     if (tel(d.phone)) { tiles.appendChild(tile('Call', 'call', 'tel:' + tel(d.phone))); tiles.appendChild(tile('Text', 'text', 'sms:' + tel(d.phone))); }
     if (/^[^\s@]+@[^\s@]+$/.test(d.email)) tiles.appendChild(tile('Email', 'email', 'mailto:' + d.email));
