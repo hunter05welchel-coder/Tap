@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0a0b">
 <title>Contact card</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2315171c'/%3E%3Crect x='7' y='10' width='18' height='12' rx='2' fill='none' stroke='%23e9d08a' stroke-width='2'/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: "Cormorant"; src: url(cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
 @font-face { font-family: "Jost"; src: url(jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -263,6 +264,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .med-call i { flex: none; font-style: normal; font-weight: 700; background: #2e7d32; border-radius: 10px; padding: 10px 16px; }
 .med-note { margin: 18px 20px 0; font-size: 14px; color: #5d626c; }
 
+/* ------------------------------------------------------------------ a photo or logo in place of the initials */
+.crest i { position: relative; overflow: hidden; }
+.crest i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.has-img .crest b { visibility: hidden; }
+[data-f="min"] .has-img .crest { width: 88px; height: 88px; background: none; margin-bottom: 26px; }
+[data-f="min"] .has-img .crest i { display: block; border-radius: 50%; box-shadow: none; }
+[data-f="bold"] .has-img .crest { display: block; width: 96px; height: 96px; margin: 0 0 24px; padding: 0; border-radius: 26px; background: none; }
+[data-f="bold"] .has-img .crest i { display: block; border-radius: 26px; box-shadow: none; }
+
+/* ------------------------------------------------------------------ QR code panel: for phones that can't tap */
+.qr { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 22px; background: rgba(8, 9, 12, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.qr-box { width: 100%; max-width: 360px; background: #ffffff; color: #15171c; border-radius: 22px; padding: 22px 22px 18px; text-align: center; font: 400 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.qr-box svg { display: block; width: 100%; height: auto; }
+.qr-box p { margin: 14px 0 0; font-weight: 600; }
+.qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
+.share + .share { margin-top: 4px; }
+
 /* one entrance: the card settles, then light crosses the foil once */
 @media (prefers-reduced-motion: no-preference) {
   .card { animation: settle .9s cubic-bezier(.2, .8, .2, 1) both; transform-origin: 50% 100%; }
@@ -281,7 +299,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 (function () {
   'use strict';
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
-  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo'];
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img'];
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [
@@ -375,6 +393,31 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
   function dec(s) { try { return decodeURIComponent(s.replace(/_/g, '%20')); } catch (e) { return s.replace(/_/g, ' '); } }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function webUrl(u) { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u.replace(/^[a-z][a-z0-9+.-]*:\/*/i, ''); return /^https?:\/\/[^\s]+$/i.test(u) ? u : ''; }
+  // A picture is either a file name in this site's img folder ("rosa.jpg") or a full https link.
+  function picUrl(v) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    if (/^[\w][\w.\- ]*\.(png|jpe?g|webp|gif|svg|avif)$/i.test(v)) return 'img/' + encodeURIComponent(v);
+    return webUrl(v);
+  }
+  var qrLoading = null;
+  function showQr() {
+    var open = function () {
+      var old = document.querySelector('.qr'); if (old) old.remove();
+      var code = window.qrcode(0, 'M'); code.addData(location.href); code.make();
+      var wrap = el('div', 'qr'), box = el('div', 'qr-box'), pic = el('div');
+      pic.innerHTML = code.createSvgTag({ cellSize: 4, margin: 8, scalable: true }); // drawn by the library from the address only
+      var shut = el('button', null, 'Close'); shut.type = 'button';
+      box.appendChild(pic); box.appendChild(el('p', null, 'Scan with a phone camera to open this card')); box.appendChild(shut);
+      wrap.appendChild(box); document.body.appendChild(wrap);
+      shut.onclick = function () { wrap.remove(); };
+      wrap.onclick = function (e) { if (e.target === wrap) wrap.remove(); };
+      shut.focus();
+    };
+    if (window.qrcode) return open();
+    if (!qrLoading) { qrLoading = document.createElement('script'); qrLoading.src = 'qr.js'; document.head.appendChild(qrLoading); }
+    qrLoading.addEventListener('load', open);
+  }
   function handle(h) { return encodeURIComponent(String(h || '').trim().replace(/^@/, '')); }
   function tel(p) { return String(p || '').replace(/[^0-9+*#]/g, ''); }
   function tile(label, icon, href) {
@@ -403,10 +446,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
     var social = raw.indexOf('~s~') === 0;
-    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
-    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -451,6 +494,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     var words = d.name.trim().split(/\s+/);
     var crest = el('div', 'crest foil'), inner = el('i');
     inner.appendChild(el('b', 'foil foil-text', (words[0].charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase()));
+    if (picUrl(d.img)) {
+      var pic = document.createElement('img'); pic.alt = ''; pic.decoding = 'async';
+      pic.onload = function () { card.classList.add('has-img'); };
+      pic.onerror = function () { pic.remove(); card.classList.remove('has-img'); }; // no picture: the initials stay
+      pic.src = picUrl(d.img);
+      inner.appendChild(pic);
+    }
     crest.appendChild(inner); card.appendChild(crest);
     card.appendChild(el('h1', 'foil foil-text', d.name));
     if ((social || shop) && d.bio) {
@@ -532,6 +582,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, function () {});
     };
     rest.appendChild(share);
+    var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
+    rest.appendChild(qrb);
     if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
     app.appendChild(rest);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
