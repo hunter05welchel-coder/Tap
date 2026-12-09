@@ -280,6 +280,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box p { margin: 14px 0 0; font-weight: 600; }
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
+.bio.msg { white-space: pre-line; }
+.bio.note-h { margin-bottom: 4px; font-weight: 600; opacity: .8; }
+.bio.note-h + .bio { margin-top: 0; }
 .credit { display: block; width: max-content; max-width: 100%; margin: 22px auto 0; padding: 10px 6px; font-size: 13px; line-height: 1.3; letter-spacing: .02em; color: var(--pmute); text-decoration: none; }
 .credit:active { opacity: .6; }
 [data-f="min"] .credit { margin-left: 0; padding-left: 4px; }
@@ -462,6 +465,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
     if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    // Tags for fobs, bands and keychains: "~p~" pet tag, "~f~" if-found tag, "~t~" tip band, "~g~" gift tag.
+    var KINDS = { p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes'], f: ['name', 'bio', 'owner', 'phone', 'email'], t: ['name', 'bio', 'links'], g: ['name', 'from', 'msg', 'link', 'linklabel'] };
+    var kind = (/^~([pftg])~/.exec(raw) || [])[1] || '';
+    if (kind) { FIELDS.forEach(function (k) { d[k] = ''; }); KINDS[kind].concat(['theme', 'demo', 'img', 'nc']).forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (kind === 't') social = true;                      // a tip band is a links page with a thank-you line
+    var simple = kind === 'p' || kind === 'f' || kind === 'g';
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -514,8 +523,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       inner.appendChild(pic);
     }
     crest.appendChild(inner); card.appendChild(crest);
+    if (kind === 'g') card.appendChild(el('div', 'role', 'For'));
     card.appendChild(el('h1', 'foil foil-text', d.name));
-    if ((social || shop) && d.bio) {
+    if (kind === 'g') d.bio = d.from ? 'From ' + d.from : '';
+    if (kind === 'f') d.sub = 'Lost and found';
+    if (kind === 'f' && d.sub) { var fo = el('div', 'orn'); fo.appendChild(el('span', 'foil')); fo.appendChild(el('em', 'foil')); fo.appendChild(el('span', 'foil')); card.appendChild(fo); card.appendChild(el('div', 'firm', d.sub)); }
+    if ((social || shop || kind === 'p' || kind === 'g') && d.bio) {
       var so = el('div', 'orn'); so.appendChild(el('span', 'foil')); so.appendChild(el('em', 'foil')); so.appendChild(el('span', 'foil')); card.appendChild(so);
       card.appendChild(el('div', 'firm', d.bio));
     }
@@ -524,11 +537,34 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       if (d.title) card.appendChild(el('div', 'role', d.title));
       if (d.company) card.appendChild(el('div', 'firm', d.company));
     }
-    var lines = shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
+    var lines = simple ? [] : shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
     app.appendChild(card);
 
     var rest = el('div', 'rest');
+    if (simple) {
+      var say = function (t, cls) { if (t) rest.appendChild(el('p', 'bio' + (cls ? ' ' + cls : ''), t)); };
+      var btns = el('div', 'hub'), n = 0;
+      var btn = function (label, shown, href) { var a = el('a', n++ === 0 ? 'save foil' : 'ghost', label); a.href = href; a.rel = 'noopener'; if (shown) a.appendChild(el('span', null, shown)); btns.appendChild(a); };
+      if (kind === 'p') {
+        say('If you have found me, please call my family. They will be so glad to hear from you.');
+        var fam = d.owner ? d.owner.trim().split(/\s+/)[0] : 'my family';
+        if (tel(d.phone)) { btn('Call ' + fam, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I have found ' + d.name + '. ')); }
+        if (tel(d.phone2)) btn('Call a second number', d.phone2, 'tel:' + tel(d.phone2));
+        rest.appendChild(btns);
+        if (d.notes) { rest.appendChild(el('p', 'bio note-h', 'Good to know')); say(d.notes, 'msg'); }
+      } else if (kind === 'f') {
+        say(d.bio || 'If you have found this, please get in touch so it can find its way home. Thank you.', 'msg');
+        var who = d.owner ? d.owner.trim().split(/\s+/)[0] : 'the owner';
+        if (tel(d.phone)) { btn('Call ' + who, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I found ' + d.name + '. ')); }
+        if (/^[^\s@]+@[^\s@]+$/.test(d.email)) btn('Send an email', d.email, 'mailto:' + d.email + '?subject=' + encodeURIComponent('Found: ' + d.name));
+        rest.appendChild(btns);
+      } else {
+        say(d.msg, 'msg');
+        if (webUrl(d.link)) { btn(d.linklabel || 'Open your surprise', '', webUrl(d.link)); rest.appendChild(btns); }
+      }
+    }
+    if (kind === 't') rest.appendChild(el('p', 'bio', 'Tips are never expected and always appreciated. Thank you.'));
     if (social) {
       var hub = el('div', 'hub');
       socialLinks(d.links).forEach(function (l, i) {
@@ -564,19 +600,19 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       if (d.ig) add('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig));
       rest.appendChild(sh);
     }
-    if (!social && !shop && d.bio) rest.appendChild(el('p', 'bio', d.bio));
+    if (!social && !shop && !simple && d.bio) rest.appendChild(el('p', 'bio', d.bio));
     var save = el('a', 'save foil', 'Save contact');
     save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' }));
     save.download = d.name.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '_') + '.vcf';
-    if (!social && !shop) rest.appendChild(save);
+    if (!social && !shop && !simple) rest.appendChild(save);
     var tiles = el('div', 'tiles');
     if (tel(d.phone)) { tiles.appendChild(tile('Call', 'call', 'tel:' + tel(d.phone))); if (!shop) tiles.appendChild(tile('Text', 'text', 'sms:' + tel(d.phone))); }
     if (shop && d.place) tiles.appendChild(tile('Directions', 'map', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.place)));
     if (/^[^\s@]+@[^\s@]+$/.test(d.email)) tiles.appendChild(tile('Email', 'email', 'mailto:' + d.email));
     if (!shop && webUrl(d.web)) tiles.appendChild(tile('Website', 'web', webUrl(d.web)));
-    if (tiles.children.length) rest.appendChild(tiles);
+    if (tiles.children.length && !simple) rest.appendChild(tiles);
     // the two-way swap: the visitor texts their own details straight back to the card's owner
-    if (tel(d.phone) && !shop) {
+    if (tel(d.phone) && !shop && !simple) {
       var back = el('a', 'ghost', 'Send ' + words[0] + ' your details');
       back.href = 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi ' + words[0] + ', we just met. Here are my details: ');
       rest.appendChild(back);
@@ -594,9 +630,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       if (navigator.share) navigator.share({ title: d.name, url: location.href }).catch(function () {});
       else if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, function () {});
     };
-    rest.appendChild(share);
+    if (!simple) rest.appendChild(share);
     var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
-    rest.appendChild(qrb);
+    if (!simple) rest.appendChild(qrb);
     if (d.demo !== '1' && d.nc !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
       var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
       credit.href = '../s/'; rest.appendChild(credit);
