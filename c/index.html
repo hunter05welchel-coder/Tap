@@ -637,6 +637,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
       credit.href = '../s/'; rest.appendChild(credit);
     }
+    if (d.demo === '1') { var all = el('a', 'credit', 'See everything Etchwell makes'); all.href = '../shop/'; rest.appendChild(all); }   // the sample card leads on to the full range
     if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
     app.appendChild(rest);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
