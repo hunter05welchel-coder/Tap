@@ -280,6 +280,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box p { margin: 14px 0 0; font-weight: 600; }
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
+.credit { display: block; width: max-content; max-width: 100%; margin: 22px auto 0; padding: 10px 6px; font-size: 13px; line-height: 1.3; letter-spacing: .02em; color: var(--pmute); text-decoration: none; }
+.credit:active { opacity: .6; }
+[data-f="min"] .credit { margin-left: 0; padding-left: 4px; }
 
 /* one entrance: the card settles, then light crosses the foil once */
 @media (prefers-reduced-motion: no-preference) {
@@ -584,6 +587,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     rest.appendChild(share);
     var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
     rest.appendChild(qrb);
+    if (d.demo !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
+      var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
+      credit.href = '../s/'; rest.appendChild(credit);
+    }
     if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
     app.appendChild(rest);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
