@@ -302,7 +302,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 (function () {
   'use strict';
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
-  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links'];
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc'];
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [
@@ -441,6 +441,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     if (d.phone) L.push('TEL;TYPE=CELL:' + tel(d.phone));
     if (d.email) L.push('EMAIL:' + d.email.trim());
     if (webUrl(d.web)) L.push('URL:' + webUrl(d.web));
+    // Their socials go into the saved contact too. iPhones show the app's name beside each one; Android keeps them as websites.
+    var socials = [];
+    if (d.ig) socials.push(['Instagram', 'https://instagram.com/' + handle(d.ig)]);
+    if (d.tt) socials.push(['TikTok', 'https://tiktok.com/@' + handle(d.tt)]);
+    if (d.li) socials.push(['LinkedIn', 'https://linkedin.com/in/' + handle(d.li)]);
+    socialLinks(d.links).forEach(function (l) { socials.push([l.label, l.href]); });
+    socials.forEach(function (x, i) { L.push('item' + (i + 1) + '.URL:' + x[1]); L.push('item' + (i + 1) + '.X-ABLabel:' + e(x[0])); });
     L.push('END:VCARD');
     return L.join('\r\n') + '\r\n';
   }
@@ -451,10 +458,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
     var social = raw.indexOf('~s~') === 0;
-    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
-    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -590,7 +597,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     rest.appendChild(share);
     var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
     rest.appendChild(qrb);
-    if (d.demo !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
+    if (d.demo !== '1' && d.nc !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
       var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
       credit.href = '../s/'; rest.appendChild(credit);
     }
