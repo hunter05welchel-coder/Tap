@@ -302,7 +302,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 (function () {
   'use strict';
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
-  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img'];
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links'];
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [
@@ -319,6 +319,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     x: ['X', 'https://x.com/'], fb: ['Facebook', 'https://facebook.com/'], li: ['LinkedIn', 'https://linkedin.com/in/'],
     sc: ['Snapchat', 'https://snapchat.com/add/'], tw: ['Twitch', 'https://twitch.tv/'], th: ['Threads', 'https://threads.net/@'],
     dc: ['Discord', 'https://discord.gg/'], gh: ['GitHub', 'https://github.com/'], sp: ['Spotify', ''], wa: ['WhatsApp', 'https://wa.me/'],
+    ca: ['Cash App', 'https://cash.app/$'], vm: ['Venmo', 'https://venmo.com/u/'], pp: ['PayPal', 'https://paypal.me/'], tg: ['Telegram', 'https://t.me/'],
+    rd: ['Reddit', 'https://reddit.com/user/'], pn: ['Pinterest', 'https://pinterest.com/'], sd: ['SoundCloud', 'https://soundcloud.com/'],
     w: ['Website', ''], l: ['', '']
   };
   // "ig:name|w:example.com|l:My shop=example.com/shop" -> [{ label, shown, href }]
@@ -333,7 +335,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       var looksLikeAddress = /^https?:\/\//i.test(val) || (val.indexOf('.') > 0 && val.indexOf('/') > 0);
       if (code === 'w' || code === 'l' || code === 'sp' || looksLikeAddress) { href = webUrl(val); shown = val.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''); }
       else if (code === 'wa') { href = val.replace(/[^0-9]/g, '') ? net[1] + val.replace(/[^0-9]/g, '') : ''; shown = val; }
-      else { href = net[1] + handle(val); shown = (code === 'dc' || code === 'li' || code === 'fb' ? '' : '@') + val.replace(/^@/, ''); }
+      else { val = val.replace(/^[@$]/, ''); href = net[1] + handle(val); shown = (code === 'ca' ? '$' : code === 'rd' ? 'u/' : code === 'dc' || code === 'li' || code === 'fb' || code === 'pp' ? '' : '@') + val; }
       if (href && label) out.push({ label: label, shown: shown, href: href });
     });
     return out;
@@ -452,7 +454,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
-    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -576,6 +578,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     if (d.ig && !shop) links.appendChild(row('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig)));
     if (d.tt) links.appendChild(row('TikTok', '@' + d.tt.replace(/^@/, ''), 'https://tiktok.com/@' + handle(d.tt)));
     if (d.li) links.appendChild(row('LinkedIn', d.li, 'https://linkedin.com/in/' + handle(d.li)));
+    if (!social) socialLinks(d.links).forEach(function (l) { links.appendChild(row(l.label, l.shown || l.label, l.href)); }); // every social they gave, each one opening their profile
     if (links.children.length) rest.appendChild(links);
     var share = el('button', 'share', 'Share this card');
     share.type = 'button';
