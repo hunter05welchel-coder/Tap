@@ -1,0 +1,11 @@
+{
+  // Cloudflare hosting for etchwelltap.com: the files in this repo are served as they are, no build step.
+  "name": "etchwelltap",
+  "compatibility_date": "2026-12-11",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}

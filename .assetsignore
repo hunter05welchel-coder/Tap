@@ -1,0 +1,9 @@
+# Files kept in the repo but never served on etchwelltap.com
+.git
+.github
+node_modules
+README.md
+.nojekyll
+wrangler.jsonc
+shop/build.js
+prank/
