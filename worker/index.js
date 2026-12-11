@@ -16,7 +16,7 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 const fail = (status, error) => json({ error }, status);
 
 // Card kinds and the first digit of their card number. A new kind only needs a line here.
-const TYPE_DIGIT = { b: 1, s: 2, r: 3, m: 4, p: 5, f: 6, t: 7, g: 8 };
+const TYPE_DIGIT = { b: 1, s: 2, r: 3, m: 4, p: 5, f: 6, t: 7, g: 8, u: 0 }; // u = fun tag (numbers 0-0001 on); 9 is for orders with no card
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L, so a code read aloud can't be misheard
 const MAX_PAYLOAD = 16000, MAX_NAME = 120, MAX_PHOTO = 1500000;
 const PHOTO_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
@@ -26,8 +26,23 @@ const DEFAULT_PRODUCTS = [
   { id: 'pettag', name: 'Pet tag', price: 1500 }, { id: 'tipband', name: 'Tip band', price: 2000 }, { id: 'iffound', name: 'If-found fob', price: 1200 },
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
-  { id: 'change', name: 'Card change', price: 500 },
+  { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 },
 ];
+// What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
+const DEFAULT_FUN = { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: [] };
+// A link a fun tag may send someone to: web addresses only, nothing that could run code.
+function safeUrl(v) {
+  let s = String(v || '').trim();
+  if (!s || s.length > 800 || /\s/.test(s)) return '';
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+  try { const u = new URL(s); return (u.protocol === 'https:' || u.protocol === 'http:') && /\.[a-z]{2,}$/i.test(u.hostname) ? u.href : ''; } catch (e) { return ''; }
+}
+// The fields of a fun tag, packed the same way Tagsmith and the website pack them: ~u~name~on~mode~link~msg~from...
+function funFields(payload) {
+  const dec = v => { try { return decodeURIComponent(String(v || '').replace(/_/g, '%20')); } catch (e) { return String(v || ''); } };
+  const parts = String(payload || '').replace(/^~u~/, '').split('~');
+  return { name: dec(parts[0]), on: dec(parts[1]), mode: dec(parts[2]), link: dec(parts[3]) };
+}
 const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
 const METHODS = ['cash', 'cashapp', 'other', ''];
 const SALE_STATUS = ['todo', 'made', 'done'];
@@ -48,7 +63,7 @@ export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const path = new URL(request.url).pathname;
-    if (path.startsWith('/api/') || path.startsWith('/p/')) {
+    if (path.startsWith('/api/') || path.startsWith('/p/') || path.startsWith('/go/')) {
       const store = env.STORE.get(env.STORE.idFromName('main'));
       return store.fetch(request);
     }
@@ -83,7 +98,8 @@ export class Store extends DurableObject {
   personName(id) { return id ? (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '' : ''; }
   settings() {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
-    return { share: get('share') ?? DEFAULT_SHARE, products: get('products') || DEFAULT_PRODUCTS };
+    const saved = get('products'), products = saved ? saved.concat(DEFAULT_PRODUCTS.filter(p => !saved.some(x => x.id === p.id))) : DEFAULT_PRODUCTS;
+    return { share: get('share') ?? DEFAULT_SHARE, products, fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
   }
   // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
   saleOut(x) {
@@ -167,6 +183,21 @@ export class Store extends DurableObject {
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website', 'R' + id);
         return json({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
+      }
+
+      // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
+      if (method === 'GET' && path === '/api/fun') { const f = this.settings().fun; return json({ rick: !!f.rick, random: f.random.length > 0 }); }
+      m = /^\/go\/([^/]*)$/.exec(path);
+      if (m && method === 'GET') {
+        const code = m[1], to = loc => new Response(null, { status: 302, headers: { location: loc, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+        const c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, payload, off_at FROM cards WHERE code = ?', code) : null;
+        if (!c) return to('/c/?k=' + encodeURIComponent(code));
+        if (c.off_at || c.type !== 'u') return to('/c/?k=' + code);                     // switched off, or a normal card: its page says what to do
+        const f = funFields(c.payload), fun = this.settings().fun;
+        if (f.mode === 'link' && safeUrl(f.link)) return to(safeUrl(f.link));
+        if (f.mode === 'rick' && fun.rick) return to(fun.rick);
+        if (f.mode === 'random' && fun.random.length) return to(fun.random[Math.floor(Math.random() * fun.random.length)]);
+        return to('/c/?k=' + code + (f.mode === 'msg' ? '' : '&wait=1'));               // a surprise message, or a pick that isn't set up yet
       }
 
       // ---- first run: the very first person to set up becomes the owner, and setup closes for good
@@ -266,6 +297,13 @@ export class Store extends DurableObject {
           const clean = products.map(x => Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }, x.hidden ? { hidden: true } : {}));
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'share', JSON.stringify(share));
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(clean));
+          if (body.fun && typeof body.fun === 'object') {
+            const rick = String(body.fun.rick || '').trim(), list = Array.isArray(body.fun.random) ? body.fun.random.map(x => String(x || '').trim()).filter(Boolean) : [];
+            if (rick && !safeUrl(rick)) return fail(400, 'The Rickroll link doesn\'t look like a web link');
+            if (list.length > 50) return fail(400, 'Keep the random prank list to 50 links or fewer');
+            const bad = list.find(x => !safeUrl(x)); if (bad) return fail(400, 'This prank link doesn\'t look like a web link: ' + bad.slice(0, 80));
+            this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'fun', JSON.stringify({ rick: rick ? safeUrl(rick) : '', random: list.map(safeUrl) }));
+          }
           this.log(me.id, 'settings', 'Changed prices and the split (you get ' + share + '% of team sales)');
           return json(this.settings());
         }

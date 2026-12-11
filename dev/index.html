@@ -209,7 +209,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   // ---------------------------------------------------------------- requests from Build your card
   function lookName(type, payload) {
     if (!K.KINDS[type] || !K.KINDS[type].themes) return '';
-    var t = /^([a-z]?)(\d)$/.exec(K.decode(type, payload).theme || '0') || ['', '', '0'], fam = K.LOOKS.filter(function (f) { return f[0] === t[1]; })[0] || K.LOOKS[0];
+    var dd = K.decode(type, payload); if (type === 'u' && dd.mode !== 'msg') return '';
+    var t = /^([a-z]?)(\d)$/.exec(dd.theme || '0') || ['', '', '0'], fam = K.LOOKS.filter(function (f) { return f[0] === t[1]; })[0] || K.LOOKS[0];
     var col = fam[2][Math.min(+t[2], fam[2].length - 1)];
     return fam[1] + ', ' + col[0].toLowerCase();
   }
@@ -391,12 +392,15 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   // ---------------------------------------------------------------- settings
   function settingsView() {
     var st = S.d.settings;
-    return '<h1>Settings</h1><p class="sub">Prices fill in when a sale is recorded, and can still be changed on each sale for deals like three for $25. A new split only applies to sales from now on.</p>'
+    return '<h1>Settings</h1><p class="sub">Prices fill in when a sale is recorded, and can still be changed on each sale for deals like three for $25. A new split only applies to sales from now on. Fun picks are at the bottom.</p>'
       + '<form class="form" data-form="settings" novalidate><label for="s-share">Your share of what your team sells <small>(%)</small></label><input type="text" id="s-share" name="share" inputmode="numeric" value="' + esc(st.share) + '" style="max-width:120px">'
       + '<p class="small" id="s-split">They keep ' + (100 - st.share) + '%. A ' + money(2500) + ' card: they keep ' + money(Math.round(2500 * (100 - st.share) / 100)) + ', you get ' + money(Math.round(2500 * st.share / 100)) + '.</p>'
       + '<label>Products and prices</label><div id="s-products">' + st.products.map(prodRow).join('') + '</div>'
       + '<div class="acts"><button class="btn line" type="button" data-act="addProduct">Add a product</button></div>'
-      + '<div class="err" id="s-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Save prices and split</button></div></form>'
+      + '<h3>Fun picks</h3><p class="small">What the ready-made fun tags open. Every fun tag looks these up when it is tapped, so a change here reaches every tag already sold. Leave one empty to stop offering it on Build your card.</p>'
+      + '<label for="s-rick">Rickroll link</label><input type="text" id="s-rick" name="rick" value="' + esc(st.fun.rick) + '" placeholder="Paste a YouTube link" autocapitalize="off" spellcheck="false" autocomplete="off">'
+      + '<label for="s-random">Random prank links <small>(one per line; each tap picks one)</small></label><textarea id="s-random" name="random" autocapitalize="off" spellcheck="false" placeholder="Paste a link, then press enter for the next one">' + esc(st.fun.random.join('\n')) + '</textarea>'
+      + '<div class="err" id="s-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Save settings</button></div></form>'
       + '<h3>Backup</h3><p class="sub">Everything in the shop in one file: cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">Download a backup</button></div>';
   }
   function prodRow(p) {
@@ -431,8 +435,12 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
       out.push(Object.assign({ id: r.dataset.pid, name: name, price: price }, r.querySelector('[name=psell]').checked ? {} : { hidden: true }));
     }
     if (!out.some(function (p) { return !p.hidden; })) return formErr('s-err', 'Keep at least one product for sale.');
+    var rick = form.elements.rick.value.trim(), random = form.elements.random.value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (rick && !K.webLink(rick)) return formErr('s-err', 'The Rickroll link doesn\'t look like a web link. Copy it with YouTube\'s Share button.');
+    var badLink = random.filter(function (x) { return !K.webLink(x); })[0];
+    if (badLink) return formErr('s-err', 'This prank link doesn\'t look like a web link: ' + badLink);
     form.querySelector('[type=submit]').disabled = true;
-    api('PUT', '/api/settings', { share: +share, products: out }).then(function () { return act(Promise.resolve(), 'Prices and split saved'); })
+    api('PUT', '/api/settings', { share: +share, products: out, fun: { rick: rick, random: random } }).then(function () { return act(Promise.resolve(), 'Settings saved'); })
       .catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('s-err', e.message); });
   }
   document.addEventListener('submit', function (e) {

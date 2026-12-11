@@ -1,8 +1,8 @@
 // Tests for the etchwelltap.com card server, run against `wrangler dev` (a local copy of Cloudflare).
 const assert = require('assert');
 const BASE = process.argv[2] || 'http://127.0.0.1:8787';
-const call = async (method, path, { key, body, raw, type } = {}) => {
-  const headers = {}; if (key) headers.authorization = 'Bearer ' + key;
+const call = async (method, path, { key, body, raw, type, ip } = {}) => {
+  const headers = {}; if (key) headers.authorization = 'Bearer ' + key; if (ip) headers['cf-connecting-ip'] = ip;
   if (body !== undefined) headers['content-type'] = 'application/json'; if (raw) headers['content-type'] = type;
   const r = await fetch(BASE + path, { method, headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined) });
   const ct = r.headers.get('content-type') || ''; const data = ct.includes('json') ? await r.json() : await r.arrayBuffer();
@@ -119,7 +119,7 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
 
   // ---- sales, the 80/20 split, payments, settings and the activity log
-  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 13);
+  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 14);
   const sale = (key, body) => call('POST', '/api/sales', { key, body });
   const eveCode = (await call('GET', '/api/cards', { key: owner })).data.cards.find(c => c.name === 'Eve').code;
   // Dana sells Eve's card for $25 cash: she keeps $20, Hunter is due $5
@@ -176,6 +176,44 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   for (const re of [/Hunter: Hunter set up the shop/, /Hunter: Added Dana to the team/, /Dana: Sold Tap sticker|Dana: Sold 3 × Tap sticker/, /Dana: Order 9-0001 \(Rosa Cafe\) marked paid/, /Hunter: Dana paid you \$6\.00/, /Hunter: Changed prices/, /Dana: Changed card 1-0003/, /Hunter: Switched off card 1-0001/, /Dana: Started request/]) assert.ok(act.some(a => re.test(a)), 'activity has ' + re);
   const danaAct = (await call('GET', '/api/activity', { key: dana2 })).data.activity; assert.ok(danaAct.length > 0 && danaAct.every(a => a.by === 'Dana'));
   r = await call('GET', '/api/export', { key: owner }); assert.ok(r.data.sales.length === 4 && r.data.payments.length === 1 && r.data.activity.length > 10 && r.data.settings.share === 25);
+
+  let st0;
+  // ---- fun tags: each tap goes through /go/CODE and is sent straight on
+  const go = async code => { const res = await fetch(BASE + '/go/' + code, { redirect: 'manual' }); return [res.status, res.headers.get('location'), res.headers.get('cache-control')]; };
+  const fun = async (mode, extra = '') => (await call('POST', '/api/cards', { key: owner, body: { type: 'u', name: 'Jake fob', payload: '~u~Jake_fob~fob~' + mode + extra } })).data.card;
+  r = await call('GET', '/api/fun'); assert.deepStrictEqual(r.data, { rick: true, random: false }, 'the Rickroll comes set; random pranks wait for links');
+  const own = await fun('link', '~https://open.spotify.com/playlist/abc%3Fsi%3D1'); assert.match(own.num, /^0-0001$/, 'fun tags are numbered 0-');
+  assert.deepStrictEqual(await go(own.code), [302, 'https://open.spotify.com/playlist/abc?si=1', 'no-store']);
+  const bare = await fun('link', '~youtu.be/dQw4w9WgXcQ'); assert.strictEqual((await go(bare.code))[1], 'https://youtu.be/dQw4w9WgXcQ', 'a link with no https gets it');
+  const rick = await fun('rick'); assert.strictEqual((await go(rick.code))[1], 'https://youtube.com/shorts/_6HzLIJPH2A');
+  const rnd = await fun('random'); assert.strictEqual((await go(rnd.code))[1], '/c/?k=' + rnd.code + '&wait=1', 'a pick with no links yet says it is almost ready');
+  const msg = await fun('msg', '~~You_have_been_tapped!~Sam'); assert.strictEqual((await go(msg.code))[1], '/c/?k=' + msg.code);
+  for (const bad of ['javascript:alert(1)', 'data:text/html,hi', 'not a link', 'ftp://x.com/file']) {
+    const t = await fun('link', '~' + encodeURIComponent(bad)); assert.strictEqual((await go(t.code))[1], '/c/?k=' + t.code + '&wait=1', 'never sends a tap to ' + bad);
+  }
+  assert.strictEqual((await go(ann.code))[1], '/c/?k=' + ann.code, 'a normal card through /go/ opens its page');
+  assert.strictEqual((await go('nope'))[1], '/c/?k=nope');
+  await call('POST', '/api/cards/' + own.code + '/off', { key: owner }); assert.strictEqual((await go(own.code))[1], '/c/?k=' + own.code, 'switched off: its page says so');
+  await call('POST', '/api/cards/' + own.code + '/on', { key: owner });
+  // the owner sets the picks; every tag follows on its next tap
+  st0 = (await call('GET', '/api/settings', { key: owner })).data;
+  assert.match((await call('PUT', '/api/settings', { key: owner, body: Object.assign({}, st0, { fun: { rick: 'javascript:alert(1)', random: [] } }) })).data.error, /Rickroll link/);
+  assert.match((await call('PUT', '/api/settings', { key: owner, body: Object.assign({}, st0, { fun: { rick: '', random: ['https://youtu.be/a', 'nope'] } }) })).data.error, /prank link.*nope/);
+  assert.strictEqual((await call('PUT', '/api/settings', { key: dana2, body: Object.assign({}, st0, { fun: { rick: '', random: [] } }) })).status, 403);
+  r = await call('PUT', '/api/settings', { key: owner, body: Object.assign({}, st0, { fun: { rick: 'youtube.com/shorts/NEW', random: ['https://youtu.be/one', 'youtu.be/two'] } }) });
+  assert.deepStrictEqual(r.data.fun, { rick: 'https://youtube.com/shorts/NEW', random: ['https://youtu.be/one', 'https://youtu.be/two'] });
+  assert.strictEqual((await go(rick.code))[1], 'https://youtube.com/shorts/NEW');
+  const seen = new Set(); for (let i = 0; i < 30; i++) seen.add((await go(rnd.code))[1]);
+  assert.deepStrictEqual([...seen].sort(), ['https://youtu.be/one', 'https://youtu.be/two'], 'random picks from the list');
+  assert.deepStrictEqual((await call('GET', '/api/fun')).data, { rick: true, random: true });
+  await call('PUT', '/api/settings', { key: owner, body: Object.assign({}, st0, { fun: { rick: '', random: [] } }) });
+  assert.deepStrictEqual((await call('GET', '/api/fun')).data, { rick: false, random: false }, 'an empty pick stops being offered');
+  assert.strictEqual((await go(rick.code))[1], '/c/?k=' + rick.code + '&wait=1');
+  // a fun tag sells as a Fun tag, and the website can send fun tag requests
+  assert.strictEqual((await call('GET', '/api/settings', { key: owner })).data.products.find(x => x.id === 'fun').price, 1500, 'new products appear even after prices were saved');
+  r = await call('POST', '/api/sales', { key: dana2, body: { cardCode: rick.code, product: 'fun', qty: 1, price: 1500, customer: 'Jake', paid: true, method: 'cash' } }); assert.deepStrictEqual([r.status, r.data.sale.num], [201, '0-0003']);
+  r = await call('POST', '/api/requests', { body: { type: 'u', name: 'Gym playlist', payload: '~u~Gym_playlist~band~link~https://open.spotify.com/x', contact: { name: 'Lee', phone: '386 555 0123' } }, ip: '10.9.9.9' });
+  assert.strictEqual(r.status, 201);
   // the phone app's preflight check is answered
   const pre = await fetch(BASE + '/api/cards', { method: 'OPTIONS' }); assert.strictEqual(pre.status, 204); assert.match(pre.headers.get('access-control-allow-headers'), /authorization/);
   // the website itself still works

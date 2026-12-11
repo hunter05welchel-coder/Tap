@@ -1,6 +1,6 @@
 /* Etchwell card kinds, shared by the website's card builder (/build/) and the dev side (/dev/).
    Details are packed exactly the way Tagsmith packs them, so a request opens in Tagsmith as typed.
-   Field: [key, label, input type, placeholder, optional?] */
+   Field: [key, label, input type, placeholder, optional?, shown only when mode is ...]. A 'pick' field's placeholder is its [value, label] choices. */
 (function () {
   var NETS = [
     ['ig', 'Instagram'], ['tt', 'TikTok'], ['yt', 'YouTube'], ['fb', 'Facebook'], ['x', 'X'], ['li', 'LinkedIn'], ['sc', 'Snapchat'],
@@ -17,6 +17,9 @@
     ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]]
   ];
   var TIP_NETS = [['ca', 'Cash App'], ['vm', 'Venmo'], ['pp', 'PayPal'], ['w', 'Other tip link']];
+  // Fun tags: what it goes on, and what a tap does. Rickroll and random prank links are set by Hunter on the dev side.
+  var FORMS = [['fob', 'Fob'], ['band', 'Bracelet'], ['sticker', 'Sticker'], ['card', 'Card']];
+  var MODES = [['link', 'Opens your link'], ['rick', 'Rickroll'], ['random', 'Random prank each tap'], ['msg', 'Surprise message']];
   var LINK_HINT = { ig: 'Username', tt: 'Username', yt: 'Channel name', fb: 'Username or page', x: 'Username', li: 'Profile name from the link', sc: 'Username', th: 'Username', tw: 'Username', dc: 'Invite code', gh: 'Username', sp: 'Paste the Spotify link', sd: 'Username', pn: 'Username', rd: 'Username', tg: 'Username', wa: 'Phone number with country code', ca: '$cashtag', vm: 'Username', pp: 'paypal.me name', w: 'example.com' };
 
   var KINDS = {
@@ -40,7 +43,10 @@
       fields: [['name', 'Your name', 'text', ''], ['bio', 'One line about you', 'text', 'Bartender at The Anchor', 1]],
       links: { label: 'Ways to tip (at least one)', nets: TIP_NETS, required: true } },
     g: { label: 'Gift keychain', group: 'Fobs, bands and keychains', use: 'A tap opens your message, a photo and a song.', img: true, themes: true,
-      fields: [['name', 'Who it is for', 'text', 'Mum'], ['from', 'Who it is from', 'text', '', 1], ['msg', 'Your message', 'area', ''], ['link', 'Song, video or album link', 'url', '', 1], ['linklabel', 'Text on that button', 'text', 'Play our song', 1]] }
+      fields: [['name', 'Who it is for', 'text', 'Mum'], ['from', 'Who it is from', 'text', '', 1], ['msg', 'Your message', 'area', ''], ['link', 'Song, video or album link', 'url', '', 1], ['linklabel', 'Text on that button', 'text', 'Play our song', 1]] },
+    u: { label: 'Fun tag', group: 'Just for fun', use: 'Your song, playlist or any link, a Rickroll, a random prank or a surprise message. On a fob, bracelet, sticker or card.', img: false, themes: 'msg',
+      fields: [['on', 'What it goes on', 'pick', FORMS], ['mode', 'What a tap does', 'pick', MODES], ['name', 'Name it', 'text', 'Like Jake\'s keys or Gym playlist'],
+        ['link', 'Your link', 'url', 'Paste the share link: YouTube, Spotify, TikTok, anything', 0, 'link'], ['msg', 'Your message', 'area', 'You\'ve been tapped!', 0, 'msg'], ['from', 'Signed', 'text', 'Your name', 1, 'msg']] }
   };
   // The order the card page reads the details in, for each kind.
   var ORDER = {
@@ -51,9 +57,10 @@
     p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes', 'theme', 'demo', 'img', 'nc'],
     f: ['name', 'bio', 'owner', 'phone', 'email', 'theme', 'demo', 'img', 'nc'],
     t: ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc'],
-    g: ['name', 'from', 'msg', 'link', 'linklabel', 'theme', 'demo', 'img', 'nc']
+    g: ['name', 'from', 'msg', 'link', 'linklabel', 'theme', 'demo', 'img', 'nc'],
+    u: ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc']
   };
-  var PREFIX = { b: '', s: '~s~', r: '~r~', m: '~m~', p: '~p~', f: '~f~', t: '~t~', g: '~g~' };
+  var PREFIX = { b: '', s: '~s~', r: '~r~', m: '~m~', p: '~p~', f: '~f~', t: '~t~', g: '~g~', u: '~u~' };
   var STRIP = { web: 1, review: 1, menu: 1, tip: 1 };
 
   function enc(v) { return encodeURIComponent(String(v == null ? '' : v).trim()).replace(/_/g, '%5F').replace(/~/g, '%7E').replace(/%20/g, '_').replace(/%(40|3A|2F|2C|2B)/g, function (m) { return decodeURIComponent(m); }); }
@@ -91,8 +98,19 @@
     return d;
   }
   var has = function (d, k) { return String(d[k] || '').trim(); };
+  // A web link a fun tag can open (the same test the server uses).
+  function webLink(v) { var s = String(v || '').trim(); if (!s || /\s/.test(s)) return ''; if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s; return /^https?:\/\/[^\/?#]+\.[a-z]{2,}([\/?#:]|$)/i.test(s) ? s : ''; }
+  var shown = function (f, d) { return !f[5] || d.mode === f[5]; };
   // The same rules Tagsmith uses before it will make a card.
   function check(type, d) {
+    if (type === 'u') {
+      if (!has(d, 'on')) return 'Pick what it goes on.';
+      if (!has(d, 'mode')) return 'Pick what a tap does.';
+      if (!has(d, 'name')) return 'Give it a name, like Jake\'s keys.';
+      if (d.mode === 'link' && !webLink(d.link)) return has(d, 'link') ? 'That link doesn\'t look right. Copy it with the app\'s Share button, then paste it here.' : 'Paste the link you want it to open.';
+      if (d.mode === 'msg' && !has(d, 'msg')) return 'Write your message.';
+      return '';
+    }
     if (!has(d, 'name')) return type === 'p' ? 'Enter your pet\'s name.' : type === 'f' ? 'Say what the tag goes on.' : type === 'g' ? 'Say who the gift is for.' : type === 'r' ? 'Enter the business name.' : 'Enter your name.';
     if (has(d, 'email') && !/^[^\s@]+@[^\s@]+$/.test(has(d, 'email'))) return 'That email doesn\'t look right.';
     if (type === 's' && !packLinks(d.links)) return 'Add at least one link.';
@@ -108,10 +126,15 @@
   function answers(type, payload) {
     var K = KINDS[type]; if (!K) return [];
     var d = decode(type, payload), out = [];
-    K.fields.forEach(function (f) { if (has(d, f[0])) out.push([f[1], d[f[0]]]); });
+    K.fields.forEach(function (f) {
+      if (!has(d, f[0]) || !shown(f, d)) return;
+      var v = d[f[0]];
+      if (f[2] === 'pick') { var o = f[3].filter(function (x) { return x[0] === v; })[0]; v = o ? o[1] : v; }
+      out.push([f[1], v]);
+    });
     var netName = {}; NETS.concat(TIP_NETS).forEach(function (n) { netName[n[0]] = n[1]; });
     (d.links || []).forEach(function (l) { if (String(l[1] || '').trim()) out.push([netName[l[0]] || 'Link', l[1]]); });
     return out;
   }
-  window.EtchwellKinds = { KINDS: KINDS, LOOKS: LOOKS, NETS: NETS, LINK_HINT: LINK_HINT, encode: encode, decode: decode, check: check, answers: answers, packLinks: packLinks };
+  window.EtchwellKinds = { KINDS: KINDS, LOOKS: LOOKS, NETS: NETS, LINK_HINT: LINK_HINT, FORMS: FORMS, MODES: MODES, encode: encode, decode: decode, check: check, answers: answers, packLinks: packLinks, webLink: webLink, shown: shown };
 })();

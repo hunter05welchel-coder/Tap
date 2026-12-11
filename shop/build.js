@@ -26,6 +26,10 @@ const groups = [
     { name: 'Gift keychain', build: 'g', price: '$20', unit: 'one keychain', what: 'A keepsake that opens a message, a photo and a song or video when it is tapped.',
       uses: ['Birthdays, anniversaries and Valentine\'s Day', 'Mother\'s Day or Father\'s Day, with a photo of the kids', 'A message for someone moving away'] }
   ] },
+  { id: 'fun', title: 'Just for fun', intro: 'Any link you like, on whatever you carry. Pick a fob, bracelet, sticker or card.', items: [
+    { name: 'Fun tag', build: 'u', price: '$15', unit: 'fob, bracelet, sticker or card', what: 'Paste a share link and a tap opens it: your song, a playlist, a video, anything. Or pick a Rickroll, a random prank, or a surprise message.',
+      uses: ['Rickroll your friends: the link looks like Etchwell until it plays', 'Your favourite song or playlist on your keys', 'A surprise message stuck under a desk or inside a gift'] }
+  ] },
   { id: 'counter', title: 'For the counter', intro: 'For shops that want customers to tap without being handed anything.', items: [
     { name: 'Tap sticker', price: '$10', unit: 'or three for $25', what: 'A small sticker for a counter, door or table that opens your page.',
       uses: ['By the till for reviews', 'On each table for the menu', 'By the door for the Wi-Fi'] },

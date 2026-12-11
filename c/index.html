@@ -457,6 +457,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     app.textContent = '';
     var raw = typeof fromServer === 'string' ? fromServer : location.hash.replace(/^#/, '');
     var parts = raw.split('~'), d = {};
+    if (raw.indexOf('~u~') === 0) return drawFun(parts, typeof fromServer === 'string');
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
     var social = raw.indexOf('~s~') === 0;
@@ -641,6 +642,46 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     app.appendChild(rest);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
   }
+  // A fun tag ("~u~"). The tag itself goes through /go/CODE, which sends the tap straight on to the link,
+  // Rickroll or prank. This page is the surprise message, or says what the tag does when it is opened directly.
+  function drawFun(parts, live) {
+    var f = {};
+    ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc'].forEach(function (k, i) { f[k] = dec(parts[i + 2] || ''); });
+    if (picker) { picker.remove(); picker = null; }
+    if (!f.name && !f.msg) { app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
+    var th = /^([a-z]?)(\d)$/.exec(f.mode === 'msg' ? f.theme : '') || ['', '', '0'];
+    if (!FAMILY[th[1]]) th = ['', '', '0'];
+    var fi = 0; CATALOG.forEach(function (c, i) { if (c[0] === th[1]) fi = i; });
+    applyTheme(th[1], Math.min(+th[2], CATALOG[fi][2].length - 1));
+    var card = el('div', 'card'), rest = el('div', 'rest'), orn = function () { var o = el('div', 'orn'); o.appendChild(el('span', 'foil')); o.appendChild(el('em', 'foil')); o.appendChild(el('span', 'foil')); card.appendChild(o); };
+    card.appendChild(el('div', 'frame foil'));
+    if (f.mode === 'msg') {
+      var short = f.msg.length <= 60;
+      document.title = 'A message for you';
+      card.appendChild(el('div', 'role', 'A message for you'));
+      card.appendChild(el('h1', 'foil foil-text', short ? f.msg : 'Surprise!'));
+      if (f.from) { orn(); card.appendChild(el('div', 'firm', 'From ' + f.from)); }
+      if (!short) rest.appendChild(el('p', 'bio msg', f.msg));
+    } else {
+      var FORM = { fob: 'Fob', band: 'Bracelet', sticker: 'Sticker', card: 'Card' }, hub = el('div', 'hub');
+      document.title = f.name || 'Fun tag';
+      card.appendChild(el('div', 'role', 'Etchwell fun tag'));
+      card.appendChild(el('h1', 'foil foil-text', f.name || 'Fun tag'));
+      if (FORM[f.on]) { orn(); card.appendChild(el('div', 'firm', FORM[f.on])); }
+      rest.appendChild(el('p', 'bio msg', f.mode === 'rick' ? 'A tap opens a Rickroll.' : f.mode === 'random' ? 'Each tap opens a different prank video.' : 'A tap opens this link straight away.'));
+      if (f.mode === 'link' && webUrl(f.link)) {
+        var a = el('a', 'save foil', 'Open the link'); a.href = webUrl(f.link); a.rel = 'noopener noreferrer';
+        try { a.appendChild(el('span', null, new URL(webUrl(f.link)).hostname.replace(/^www\./, ''))); } catch (e) { }
+        hub.appendChild(a);
+      } else if (live && cardCode && (f.mode === 'rick' || f.mode === 'random')) {
+        var t = el('a', 'save foil', 'Try it'); t.href = '/go/' + cardCode; hub.appendChild(t);
+      }
+      if (hub.children.length) rest.appendChild(hub);
+    }
+    app.appendChild(card);
+    if (f.nc !== '1') { var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card'); credit.href = '../s/'; rest.appendChild(credit); }
+    app.appendChild(rest);
+  }
   // Tilting the phone moves the light across the foil, like turning a real card in your hand.
   function onTilt(e) {
     if (e.gamma == null) return;
@@ -675,7 +716,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     });
   }
   var cardCode = (/[?&]k=([^&#]*)/.exec(location.search) || [])[1];
-  if (cardCode !== undefined) {
+  if (cardCode !== undefined && /[?&]wait=1/.test(location.search)) notice('This fun tag is almost ready', 'Etchwell is still setting up what it opens. Try again a little later.');
+  else if (cardCode !== undefined) {
     if (/^[A-Z0-9]{10}$/.test(cardCode)) loadCard(cardCode);
     else notice('This card has not been set up yet', 'The link on this card looks incomplete. Text Etchwell and it will be sorted.');
   } else {

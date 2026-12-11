@@ -39,6 +39,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   const me = (await call('GET', '/api/me', null, dana)).me;
   await call('POST', '/api/requests', { type: 'p', name: 'Biscuit', payload: '~p~Biscuit~Beagle~Zoe~386_555_0100~~Shy_<b>dog</b>~b3', contact: { name: 'Zoe <script>alert(1)</script>', phone: '386 555 0100', email: 'zoe@petals.com' }, note: 'Needs it by Friday', wantsPhoto: true });
   await call('POST', '/api/requests', { type: 'g', name: 'Mum', payload: '~g~Mum~Kay~Love_you', contact: { name: 'Kay', phone: '', email: 'kay@mail.com' }, note: '' });
+  await fetch(BASE + '/api/requests', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.1.1.1' }, body: JSON.stringify({ type: 'u', name: 'Jake fob', payload: '~u~Jake_fob~fob~rick', contact: { name: 'Jake', phone: '386 555 0199' } }) });
   const ann = (await call('POST', '/api/cards', { type: 'b', name: 'Ann Lee', payload: 'Ann_Lee~Owner' }, owner)).card;
   const eve = (await call('POST', '/api/cards', { type: 'b', name: 'Eve', payload: 'Eve~Chef' }, dana)).card;
   await call('POST', '/api/sales', { cardCode: eve.code, product: 'card', qty: 1, price: 2500, customer: 'Eve', paid: true, method: 'cash' }, dana);
@@ -55,7 +56,8 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   for (const s of ['R-0001', 'Biscuit', 'Pet tag · Bold, mint', 'Wants a photo or logo', 'Needs it by Friday', "Pet's name", 'Beagle', 'Shy <b>dog</b>', 'Zoe <script>alert(1)</script>', 'Ready to make in Tagsmith']) assert.ok(t.includes(s), 'shows ' + s);
   assert.strictEqual(await p.locator('#app script').count(), 0);
   assert.strictEqual(await p.locator('a[href="tel:3865550100"]').count(), 1); assert.strictEqual(await item('Mum').locator('a[href^="tel:"]').count(), 0);
-  assert.match(await p.locator('nav [data-view=requests]').innerText(), /2/);
+  assert.match(await p.locator('nav [data-view=requests]').innerText(), /3/);
+  t = await item('Jake fob').innerText(); assert.ok(/Fun tag/.test(t) && /What it goes on\s+Fob/.test(t) && /What a tap does\s+Rickroll/.test(t) && !/Luxury/.test(t), 'fun tag request\n' + t);
   await item('Biscuit').locator('[data-show]').click();
   await p.waitForFunction(() => { const f = document.querySelector('.phone iframe'); return f && f.contentDocument && f.contentDocument.body && /Biscuit/.test(f.contentDocument.body.innerText); });
   await item('Biscuit').locator('[data-req=doing]').click(); await until(/In progress[\s\S]*by Hunter/);
@@ -133,9 +135,17 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   await p.locator('.prod[data-pid=stand] [name=psell]').uncheck();
   await p.click('[data-act=addProduct]'); await p.locator('.prod').last().locator('[name=pname]').fill('Keyring');
   await p.click('[data-form=settings] [type=submit]'); await until(/Check the price for Keyring/);
-  await p.locator('.prod').last().locator('[name=pprice]').fill('8'); await p.click('[data-form=settings] [type=submit]'); await until(/Prices and split saved/, '#toast');
+  await p.locator('.prod').last().locator('[name=pprice]').fill('8'); await p.click('[data-form=settings] [type=submit]'); await until(/Settings saved/, '#toast');
   let st = await call('GET', '/api/settings', null, owner);
   assert.strictEqual(st.share, 25); assert.strictEqual(st.products.find(x => x.id === 'card').price, 3000); assert.strictEqual(st.products.find(x => x.id === 'stand').hidden, true); assert.deepStrictEqual(st.products.slice(-1).map(x => [x.name, x.price]), [['Keyring', 800]]);
+  // fun picks: what Rickroll and random prank tags open
+  assert.strictEqual(await p.inputValue('#s-rick'), 'https://youtube.com/shorts/_6HzLIJPH2A');
+  await p.fill('#s-rick', 'not a link'); await p.click('[data-form=settings] [type=submit]'); await until(/Rickroll link doesn't look like a web link/);
+  await p.fill('#s-rick', 'https://youtube.com/shorts/_6HzLIJPH2A'); await p.fill('#s-random', 'https://youtu.be/one\n\nyoutu.be/two\nnope');
+  await p.click('[data-form=settings] [type=submit]'); await until(/prank link doesn't look like a web link: nope/);
+  await p.fill('#s-random', 'https://youtu.be/one\nyoutu.be/two'); await p.click('[data-form=settings] [type=submit]'); await until(/Settings saved/, '#toast');
+  st = await call('GET', '/api/settings', null, owner); assert.deepStrictEqual(st.fun, { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: ['https://youtu.be/one', 'https://youtu.be/two'] });
+  await p.waitForFunction(() => document.getElementById('s-random').value === 'https://youtu.be/one\nhttps://youtu.be/two'); // shown as saved
   await tab('orders'); await p.click('[data-act=addOrder]');
   const opts = await p.locator('#o-product option').allInnerTexts(); assert.ok(opts.includes('Keyring ($8)') && !opts.some(o => /Counter stand/.test(o)), 'new and hidden products in the picker');
   await p.click('[data-act=cancelEdit]');

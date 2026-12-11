@@ -116,10 +116,24 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   }
   function payload() { return K.encode(S.type, card()); }
   function showPreview() { if (S.type) pv.src = '/c/#' + payload(); }
-  var stepsOf = function () { return KINDS[S.type] && !KINDS[S.type].themes ? [0, 1, 3] : [0, 1, 2, 3]; };
+  // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
+  var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
+  var stepsOf = function () { return S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; };
+  // Which ready-made fun picks Hunter has set up (Rickroll, random prank). Until we know, only the ones that always work are offered.
+  var FUN = null;
+  fetch('/api/fun', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    FUN = j;
+    var d = S.data.u; if (d && ((d.mode === 'rick' && !j.rick) || (d.mode === 'random' && !j.random))) { d.mode = ''; save(); }
+    if (S.type === 'u' && S.step === 1) render();
+  }).catch(function () { FUN = { rick: false, random: false }; });
+  var funReady = function (v) { return v === 'link' || v === 'msg' || !!(FUN && FUN[v]); };
 
   function field(f, val) {
     var id = 'f-' + f[0], lab = '<label for="' + id + '">' + esc(f[1]) + (f[4] ? ' <span class="opt">(optional)</span>' : '') + '</label>';
+    if (f[2] === 'pick') {
+      var opts = f[0] === 'mode' ? f[3].filter(function (o) { return funReady(o[0]); }) : f[3];
+      return '<label id="' + id + '">' + esc(f[1]) + '</label><div class="fams" role="group" aria-labelledby="' + id + '">' + opts.map(function (o) { return '<button class="fam" type="button" data-pick="' + f[0] + '" data-v="' + o[0] + '" aria-pressed="' + (o[0] === val) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    }
     if (f[2] === 'area') return lab + '<textarea id="' + id + '" data-k="' + f[0] + '" placeholder="' + esc(f[3]) + '">' + esc(val) + '</textarea>';
     var auto = f[2] === 'tel' ? 'tel' : f[2] === 'email' ? 'email' : f[2] === 'url' ? 'url' : 'off';
     return lab + '<input type="' + f[2] + '" id="' + id + '" data-k="' + f[0] + '" placeholder="' + esc(f[3]) + '" value="' + esc(val) + '" autocomplete="' + auto + '"' + (f[2] === 'url' || f[2] === 'email' ? ' autocapitalize="off" spellcheck="false"' : '') + '>';
@@ -142,7 +156,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
     var h = '', K0 = KINDS[S.type];
     if (S.step === 0) {
       h = '<h2>What would you like made?</h2><p class="sub">Pick one. Prices are on the <a href="/shop/">products page</a>.</p>';
-      ['Cards', 'Fobs, bands and keychains'].forEach(function (g) {
+      ['Cards', 'Fobs, bands and keychains', 'Just for fun'].forEach(function (g) {
         h += '<div class="group">' + g + '</div><div class="tiles">';
         Object.keys(KINDS).forEach(function (k) { if (KINDS[k].group === g) h += '<button class="tile" type="button" data-type="' + k + '" aria-pressed="' + (S.type === k) + '"><b>' + esc(KINDS[k].label) + '</b><span>' + esc(KINDS[k].use) + '</span></button>'; });
         h += '</div>';
@@ -150,7 +164,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
     } else if (S.step === 1) {
       var d = card();
       h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>';
-      h += K0.fields.map(function (f) { return field(f, d[f[0]] || ''); }).join('');
+      h += K0.fields.filter(function (f) { return K.shown(f, d); }).map(function (f) { return field(f, d[f[0]] || ''); }).join('');
+      if (S.type === 'u' && d.mode === 'link') h += '<div class="note"><b>Linking your own video or song?</b> If it is ever taken down or made private, your tag will still go to that link, but there will be nothing there to play. Your tag goes through etchwelltap.com, so Hunter can point it to a new link: one change is free in the first 30 days, then $5.</div>';
+      if (S.type === 'u' && d.mode === 'rick') h += '<div class="note">A tap opens the Rickroll through an etchwelltap.com link, so nothing gives it away until it plays.</div>';
+      if (S.type === 'u' && d.mode === 'random') h += '<div class="note">Every tap opens a different classic prank video, picked by Etchwell.</div>';
       if (K0.links) h += '<label>' + esc(K0.links.label) + (K0.links.required ? '' : ' <span class="opt">(optional)</span>') + '</label>' + linkRows(d, K0.links) + '<button class="btn line small" type="button" id="addlink">Add another</button>';
       if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). Hunter will ask you for it.</span></span></label>';
       if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
@@ -207,6 +224,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
     if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; go(1); return; }
     if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
     if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
+    if (b.dataset.pick) { card()[b.dataset.pick] = b.dataset.v; errMsg = ''; save(); render(); var pb = panel.querySelector('[data-pick="' + b.dataset.pick + '"][data-v="' + b.dataset.v + '"]'); if (pb) pb.focus(); return; }
     if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; save(); render(); return; }
     if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; save(); render(); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '' }; go(0); }
