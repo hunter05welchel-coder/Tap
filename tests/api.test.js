@@ -119,7 +119,7 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
 
   // ---- sales, the 80/20 split, payments, settings and the activity log
-  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 12);
+  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 13);
   const sale = (key, body) => call('POST', '/api/sales', { key, body });
   const eveCode = (await call('GET', '/api/cards', { key: owner })).data.cards.find(c => c.name === 'Eve').code;
   // Dana sells Eve's card for $25 cash: she keeps $20, Hunter is due $5
@@ -163,6 +163,13 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   assert.match((await call('PUT', '/api/settings', { key: owner, body: { share: 101, products: [{ id: 'card', name: 'Card', price: 1 }] } })).data.error, /whole number/);
   r = await call('PUT', '/api/settings', { key: owner, body: { share: 25, products: [{ id: 'card', name: 'The Card', price: 3000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }] } }); assert.strictEqual(r.data.share, 25);
   r = await sale(dana2, { product: 'card', qty: 1, price: 3000, customer: 'Gus', paid: true, method: 'cash' }); assert.deepStrictEqual([r.data.sale.share, r.data.sale.ownerPart], [25, 750]);
+  assert.strictEqual((await call('GET', '/api/money', { key: dana2 })).data.ownerName, 'Hunter');
+  // a product taken off sale keeps its name on old orders but can't be picked for new ones
+  r = await call('PUT', '/api/settings', { key: owner, body: { share: 25, products: [{ id: 'card', name: 'The Card', price: 3000 }, { id: 'sticker', name: 'Tap sticker', price: 1000, hidden: true }] } }); assert.strictEqual(r.data.products[1].hidden, true);
+  assert.match((await sale(dana2, { product: 'sticker', qty: 1, price: 1000, customer: 'Z' })).data.error, /Choose a product/);
+  assert.strictEqual((await call('PUT', '/api/sales/' + stickers.id, { key: dana2, body: { note: 'left at the till' } })).data.sale.note, 'left at the till');
+  assert.match((await call('PUT', '/api/settings', { key: owner, body: { share: 25, products: [{ id: 'card', name: 'A', price: 1, hidden: true }] } })).data.error, /at least one/);
+  assert.match((await call('PUT', '/api/settings', { key: owner, body: { share: 25, products: [{ id: 'card', name: 'A', price: 1 }, { id: 'card', name: 'B', price: 1 }] } })).data.error, /same id/);
   assert.strictEqual((await call('GET', '/api/sales', { key: dana2 })).data.sales.find(x => x.id === eveSale.id).share, 20);
   // the activity log: the owner sees everything, staff see what they did
   const act = (await call('GET', '/api/activity', { key: owner })).data.activity.map(a => a.by + ': ' + a.text);

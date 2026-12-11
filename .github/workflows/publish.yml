@@ -24,6 +24,7 @@ jobs:
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: "4.173.1"
           command: deploy
       - name: Check the site is live
         if: env.CLOUDFLARE_API_TOKEN != ''

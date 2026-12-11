@@ -26,6 +26,7 @@ const DEFAULT_PRODUCTS = [
   { id: 'pettag', name: 'Pet tag', price: 1500 }, { id: 'tipband', name: 'Tip band', price: 2000 }, { id: 'iffound', name: 'If-found fob', price: 1200 },
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
+  { id: 'change', name: 'Card change', price: 500 },
 ];
 const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
 const METHODS = ['cash', 'cashapp', 'other', ''];
@@ -260,7 +261,9 @@ export class Store extends DurableObject {
           if (!(share >= 0 && share <= 100 && Number.isInteger(share))) return fail(400, 'The split must be a whole number from 0 to 100');
           const products = Array.isArray(body.products) ? body.products : [];
           if (!products.length || products.length > 60 || !products.every(x => x && /^[a-z0-9-]{1,30}$/.test(x.id) && String(x.name || '').trim() && Number.isInteger(x.price) && x.price >= 0 && x.price <= 10000000)) return fail(400, 'Each product needs a name and a price');
-          const clean = products.map(x => ({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }));
+          if (new Set(products.map(x => x.id)).size !== products.length) return fail(400, 'Two products have the same id');
+          if (!products.some(x => !x.hidden)) return fail(400, 'Keep at least one product for sale');
+          const clean = products.map(x => Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }, x.hidden ? { hidden: true } : {}));
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'share', JSON.stringify(share));
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(clean));
           this.log(me.id, 'settings', 'Changed prices and the split (you get ' + share + '% of team sales)');
@@ -276,7 +279,7 @@ export class Store extends DurableObject {
       const saleFields = (b, old) => {
         const st = this.settings(), str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
         const product = b.product !== undefined ? str(b.product, 30) : old.product;
-        if (!st.products.some(x => x.id === product) && !(old && old.product === product)) return 'Choose a product';
+        if (!st.products.some(x => x.id === product && !x.hidden) && !(old && old.product === product)) return 'Choose a product';
         const qty = b.qty !== undefined ? Number(b.qty) : old.qty, price = b.price !== undefined ? Number(b.price) : old.price;
         if (!(Number.isInteger(qty) && qty >= 1 && qty <= 999)) return 'Enter how many, from 1 to 999';
         if (!(Number.isInteger(price) && price >= 0 && price <= 10000000)) return 'Enter the price';
@@ -335,9 +338,10 @@ export class Store extends DurableObject {
       if (method === 'GET' && path === '/api/money') {
         const mine = this.ledger(this.row('SELECT * FROM people WHERE id = ?', me.id));
         const pay = list => list.map(x => ({ id: x.id, amount: x.amount, note: x.note, at: x.created_at, person: this.personName(x.person), by: this.personName(x.created_by) }));
-        if (!owner) return json({ me: mine, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments WHERE person = ? ORDER BY id DESC', me.id)) });
+        const ownerName = (this.row("SELECT name FROM people WHERE role = 'owner'") || {}).name || '';
+        if (!owner) return json({ me: mine, ownerName, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments WHERE person = ? ORDER BY id DESC', me.id)) });
         const team = this.rows("SELECT * FROM people WHERE role = 'staff' ORDER BY id").map(p => this.ledger(p));
-        return json({ me: mine, team, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments ORDER BY id DESC LIMIT 500')),
+        return json({ me: mine, ownerName, team, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments ORDER BY id DESC LIMIT 500')),
           totals: { yours: mine.collected + team.reduce((n, p) => n + p.yours, 0), owed: team.reduce((n, p) => n + Math.max(0, p.owes), 0), teamKept: team.reduce((n, p) => n + p.theirs, 0) } });
       }
       if (method === 'POST' && path === '/api/payments') {
