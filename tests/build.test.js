@@ -118,9 +118,18 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('.tile[data-type="s"]'); await p.fill('#f-name', 'Kay'); await p.fill('[data-lv="0"]', 'kay'); await p.click('#next'); assert.match(await panel(), /Bold, sunflower/);
   // the products page has Build buttons that open the right form
   await p.goto(BASE + '/shop/'); assert.strictEqual(await p.locator('.cta a[href="../build/"]').innerText(), 'Build your card');
-  assert.ok(await p.locator('#cards a.btn[href="../build/"]').count() === 1);
+  assert.strictEqual(await p.locator('.bar a.btn[href="../build/"]').count(), 1, 'Build yours stays at the top');
   const builds = await p.locator('a.order[href^="../build/"]').count(); assert.strictEqual(builds, 13, 'every product is ordered through the builder');
-  assert.strictEqual(await p.locator('#fun a.order[href="../build/?type=u&item=fun"]').count(), 1); assert.strictEqual(await p.locator('a.order[href="../build/?type=r&item=sticker"]').count(), 1); assert.match(await p.locator('#fun').innerText(), /Fun tag[\s\S]*\$15[\s\S]*Rickroll/);
+  assert.strictEqual(await p.locator('#fun a.order[href="../build/?type=u&item=fun"]').count(), 1); assert.strictEqual(await p.locator('a.order[href="../build/?type=r&item=sticker"]').count(), 1); assert.match(await p.locator('#fun').innerText(), /Fun tag[\s\S]*Rickroll[\s\S]*\$15/);
+  // category chips show one group; tapping a product opens its story with its Build button
+  await p.click('.cats a[data-cat="counter"]'); assert.ok(await p.locator('#counter').isVisible() && !(await p.locator('#cards').isVisible()), 'one group at a time');
+  await p.click('.cats a[data-cat="all"]'); assert.ok(await p.locator('#cards').isVisible() && await p.locator('#counter').isVisible());
+  await p.locator('.item[data-id="pettag"] .hit').click(); await p.waitForFunction(() => document.getElementById('sheet').classList.contains('on'));
+  let sh = await p.locator('#sheet').innerText(); assert.ok(/Pet tag/.test(sh) && /\$15/.test(sh) && /calm them/.test(sh), 'product sheet\n' + sh);
+  assert.strictEqual(await p.locator('#sheet a.btn[href="../build/?type=p&item=pettag"]').count(), 1);
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.getElementById('sheet').classList.contains('on'));
+  await p.locator('.item[data-id="sticker"] .hit').click(); await p.waitForFunction(() => document.getElementById('sheet').classList.contains('on'));
+  await p.click('#scrim', { position: { x: 20, y: 20 } }); await p.waitForFunction(() => !document.getElementById('sheet').classList.contains('on'));
   assert.strictEqual(await p.locator('a[href^="sms:"]').count(), 0, 'nothing asks customers to text their details');
   assert.deepStrictEqual(errs, []);
   console.log('build ok'); await b.close();
