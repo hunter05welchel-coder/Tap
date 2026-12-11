@@ -117,9 +117,61 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   for (let i = 0; i < 3; i++) assert.strictEqual((await send(good)).status, 201);
   r = await send(good); assert.strictEqual(r.status, 429); assert.match(r.data.error, /wait an hour/);
   assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
+
+  // ---- sales, the 80/20 split, payments, settings and the activity log
+  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 12);
+  const sale = (key, body) => call('POST', '/api/sales', { key, body });
+  const eveCode = (await call('GET', '/api/cards', { key: owner })).data.cards.find(c => c.name === 'Eve').code;
+  // Dana sells Eve's card for $25 cash: she keeps $20, Hunter is due $5
+  r = await sale(dana2, { cardCode: eveCode, product: 'card', qty: 1, price: 2500, customer: 'Eve', paid: true, method: 'cash' }); assert.strictEqual(r.status, 201);
+  const eveSale = r.data.sale; assert.deepStrictEqual([eveSale.num, eveSale.status, eveSale.share, eveSale.ownerPart, eveSale.sellerPart, eveSale.sellerName], ['1-0003', 'made', 20, 500, 2000, 'Dana']);
+  // three stickers, not paid yet: an order of its own, numbered in the 9 series
+  r = await sale(dana2, { product: 'sticker', qty: 3, price: 2500, customer: 'Rosa Cafe', paid: false, method: '' }); const stickers = r.data.sale;
+  assert.deepStrictEqual([stickers.num, stickers.status, stickers.ownerPart, stickers.cardCode], ['9-0001', 'todo', 0, '']);
+  // Hunter's own sale is all his
+  r = await sale(owner, { cardCode: ann.code, product: 'card', qty: 1, price: 2500, customer: 'Ann Lee', paid: true, method: 'cashapp' }); assert.deepStrictEqual([r.data.sale.share, r.data.sale.ownerPart, r.data.sale.sellerPart], [100, 2500, 0]);
+  // bad entries are refused with a reason
+  for (const [b, msg] of [[{ product: 'nope', qty: 1, price: 1, customer: 'X' }, /Choose a product/], [{ product: 'card', qty: 0, price: 1, customer: 'X' }, /how many/], [{ product: 'card', qty: 1, price: -5, customer: 'X' }, /price/], [{ product: 'card', qty: 1, price: 1.5, customer: 'X' }, /price/], [{ product: 'card', qty: 1, price: 100, customer: 'X', method: 'gold' }, /payment method/], [{ product: 'card', qty: 1, price: 100, customer: ' ' }, /customer/]])
+    assert.match((await sale(dana2, b)).data.error, msg);
+  assert.strictEqual((await sale(dana2, { cardCode: 'ZZZZZZZZZZ', product: 'card', qty: 1, price: 1, customer: 'X' })).status, 404);
+  assert.strictEqual((await sale(undefined, { product: 'card', qty: 1, price: 1, customer: 'X' })).status, 401);
+  // everyone sees their own orders; the owner sees all of them
+  assert.strictEqual((await call('GET', '/api/sales', { key: dana2 })).data.sales.length, 2);
+  assert.strictEqual((await call('GET', '/api/sales', { key: owner })).data.sales.length, 3);
+  const annSaleId = (await call('GET', '/api/sales', { key: owner })).data.sales.find(x => x.customer === 'Ann Lee').id;
+  assert.strictEqual((await call('PUT', '/api/sales/' + annSaleId, { key: dana2, body: { paid: false } })).status, 404, 'staff cannot touch other people\'s orders');
+  // Rosa pays by Cash App: now $5 of that is Hunter's
+  r = await call('PUT', '/api/sales/' + stickers.id, { key: dana2, body: { paid: true, method: 'cashapp', status: 'done' } });
+  assert.deepStrictEqual([r.data.sale.paid, r.data.sale.method, r.data.sale.status, r.data.sale.ownerPart, !!r.data.sale.paidAt, !!r.data.sale.madeAt], [true, 'cashapp', 'done', 500, true, true]);
+  // a replacement within the year is free; changes to the card after it was made are counted
+  r = await call('POST', '/api/sales/' + eveSale.id + '/replacement', { key: dana2 }); assert.deepStrictEqual(r.data.sale.replacements.map(x => [x.free, x.by]), [[true, 'Dana']]);
+  await call('PUT', '/api/cards/' + eveCode, { key: dana2, body: { name: 'Eve', payload: 'Eve~Head_Chef~~~~~~~~~~~~~' } });
+  assert.strictEqual((await call('GET', '/api/sales', { key: dana2 })).data.sales.find(x => x.id === eveSale.id).editsSinceMade.length, 1);
+  // money: Dana sold 4 items for $50, keeps $40, owes Hunter $10
+  r = await call('GET', '/api/money', { key: dana2 }); assert.deepStrictEqual([r.data.me.sold, r.data.me.collected, r.data.me.theirs, r.data.me.yours, r.data.me.received, r.data.me.owes], [4, 5000, 4000, 1000, 0, 1000]);
+  assert.ok(!('team' in r.data), 'staff see only their own money');
+  r = await call('GET', '/api/money', { key: owner }); const danaLine = r.data.team.find(x => x.name === 'Dana');
+  assert.deepStrictEqual([danaLine.owes, r.data.totals.yours, r.data.totals.owed, r.data.totals.teamKept], [1000, 3500, 1000, 4000]);
+  // Dana pays Hunter $6: $4 still owed
+  assert.strictEqual((await call('POST', '/api/payments', { key: dana2, body: { person: danaId, amount: 600 } })).status, 403);
+  assert.match((await call('POST', '/api/payments', { key: owner, body: { person: danaId, amount: 0 } })).data.error, /how much/);
+  assert.match((await call('POST', '/api/payments', { key: owner, body: { person: ownerId, amount: 100 } })).data.error, /who paid/);
+  r = await call('POST', '/api/payments', { key: owner, body: { person: danaId, amount: 600, note: 'cash at lunch' } }); assert.strictEqual(r.data.ledger.owes, 400);
+  assert.strictEqual((await call('GET', '/api/money', { key: dana2 })).data.payments[0].amount, 600);
+  // the owner changes the split: new sales use it, old ones keep theirs
+  assert.strictEqual((await call('PUT', '/api/settings', { key: dana2, body: { share: 50, products: [] } })).status, 403);
+  assert.match((await call('PUT', '/api/settings', { key: owner, body: { share: 101, products: [{ id: 'card', name: 'Card', price: 1 }] } })).data.error, /whole number/);
+  r = await call('PUT', '/api/settings', { key: owner, body: { share: 25, products: [{ id: 'card', name: 'The Card', price: 3000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }] } }); assert.strictEqual(r.data.share, 25);
+  r = await sale(dana2, { product: 'card', qty: 1, price: 3000, customer: 'Gus', paid: true, method: 'cash' }); assert.deepStrictEqual([r.data.sale.share, r.data.sale.ownerPart], [25, 750]);
+  assert.strictEqual((await call('GET', '/api/sales', { key: dana2 })).data.sales.find(x => x.id === eveSale.id).share, 20);
+  // the activity log: the owner sees everything, staff see what they did
+  const act = (await call('GET', '/api/activity', { key: owner })).data.activity.map(a => a.by + ': ' + a.text);
+  for (const re of [/Hunter: Hunter set up the shop/, /Hunter: Added Dana to the team/, /Dana: Sold Tap sticker|Dana: Sold 3 × Tap sticker/, /Dana: Order 9-0001 \(Rosa Cafe\) marked paid/, /Hunter: Dana paid you \$6\.00/, /Hunter: Changed prices/, /Dana: Changed card 1-0003/, /Hunter: Switched off card 1-0001/, /Dana: Started request/]) assert.ok(act.some(a => re.test(a)), 'activity has ' + re);
+  const danaAct = (await call('GET', '/api/activity', { key: dana2 })).data.activity; assert.ok(danaAct.length > 0 && danaAct.every(a => a.by === 'Dana'));
+  r = await call('GET', '/api/export', { key: owner }); assert.ok(r.data.sales.length === 4 && r.data.payments.length === 1 && r.data.activity.length > 10 && r.data.settings.share === 25);
   // the phone app's preflight check is answered
   const pre = await fetch(BASE + '/api/cards', { method: 'OPTIONS' }); assert.strictEqual(pre.status, 204); assert.match(pre.headers.get('access-control-allow-headers'), /authorization/);
   // the website itself still works
   assert.strictEqual((await fetch(BASE + '/shop/')).status, 200); assert.strictEqual((await fetch(BASE + '/worker/index.js')).status, 404);
   console.log('api ok');
-})().catch(e => { console.error('FAIL', e.message); process.exit(1); });
+})().catch(e => { console.error('FAIL', e.stack); process.exit(1); });

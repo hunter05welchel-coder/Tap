@@ -20,6 +20,16 @@ const TYPE_DIGIT = { b: 1, s: 2, r: 3, m: 4, p: 5, f: 6, t: 7, g: 8 };
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L, so a code read aloud can't be misheard
 const MAX_PAYLOAD = 16000, MAX_NAME = 120, MAX_PHOTO = 1500000;
 const PHOTO_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
+// Products and their usual prices in cents. The owner can change these on the dev side.
+const DEFAULT_PRODUCTS = [
+  { id: 'card', name: 'The Card', price: 2500 }, { id: 'counterset', name: 'The Counter Set (5 cards)', price: 7500 }, { id: 'lifeline', name: 'The Lifeline', price: 1500 },
+  { id: 'pettag', name: 'Pet tag', price: 1500 }, { id: 'tipband', name: 'Tip band', price: 2000 }, { id: 'iffound', name: 'If-found fob', price: 1200 },
+  { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
+  { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
+];
+const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
+const METHODS = ['cash', 'cashapp', 'other', ''];
+const SALE_STATUS = ['todo', 'made', 'done'];
 
 function randomCode(n) {
   const bytes = crypto.getRandomValues(new Uint8Array(n));
@@ -58,10 +68,40 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL, contact_name TEXT NOT NULL, contact_phone TEXT NOT NULL, contact_email TEXT NOT NULL, note TEXT NOT NULL, wants_photo INTEGER NOT NULL, created_at INTEGER NOT NULL, sender TEXT NOT NULL, status TEXT NOT NULL, status_at INTEGER, status_by INTEGER, card_code TEXT);
       CREATE INDEX IF NOT EXISTS requests_sender ON requests(sender, created_at);
+      CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY AUTOINCREMENT, num TEXT NOT NULL, card_code TEXT, product TEXT NOT NULL, qty INTEGER NOT NULL, price INTEGER NOT NULL, customer TEXT NOT NULL, paid INTEGER NOT NULL, paid_at INTEGER, method TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, seller INTEGER NOT NULL, share INTEGER NOT NULL, request_id INTEGER, replacements TEXT NOT NULL, created_at INTEGER NOT NULL, made_at INTEGER, updated_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS sales_seller ON sales(seller);
+      CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, person INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT);
+      CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
   }
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
+  log(by, kind, text, ref) { this.sql.exec('INSERT INTO activity (at, by, kind, text, ref) VALUES (?, ?, ?, ?, ?)', Date.now(), by || null, kind, String(text).slice(0, 300), ref || null); }
+  productName(id) { return (this.settings().products.find(x => x.id === id) || { name: id }).name; }
+  personName(id) { return id ? (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '' : ''; }
+  settings() {
+    const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
+    return { share: get('share') ?? DEFAULT_SHARE, products: get('products') || DEFAULT_PRODUCTS };
+  }
+  // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
+  saleOut(x) {
+    const card = x.card_code ? this.row('SELECT name, type, num, off_at FROM cards WHERE code = ?', x.card_code) : null;
+    const ownerPart = x.paid ? Math.round(x.price * x.share / 100) : 0, sellerPart = x.paid ? x.price - ownerPart : 0;
+    const edits = x.card_code && x.made_at ? this.rows("SELECT at FROM changes WHERE code = ? AND kind = 'edit' AND at > ? ORDER BY id", x.card_code, x.made_at).map(r => r.at) : [];
+    return { id: x.id, num: x.num, cardCode: x.card_code || '', card: card ? { name: card.name, type: card.type, off: !!card.off_at } : null, product: x.product, qty: x.qty, price: x.price, customer: x.customer,
+      paid: !!x.paid, paidAt: x.paid_at, method: x.method, status: x.status, note: x.note, seller: x.seller, sellerName: this.personName(x.seller), share: x.share, ownerPart, sellerPart,
+      requestId: x.request_id, replacements: JSON.parse(x.replacements || '[]'), createdAt: x.created_at, madeAt: x.made_at, updatedAt: x.updated_at, editsSinceMade: edits };
+  }
+  // What one person has sold, what they keep, what the owner is due, and what is still owed.
+  ledger(p) {
+    const sales = this.rows('SELECT * FROM sales WHERE seller = ? AND paid = 1', p.id).map(x => this.saleOut(x));
+    const sum = (list, k) => list.reduce((n, x) => n + x[k], 0);
+    const received = (this.row('SELECT COALESCE(SUM(amount), 0) AS n FROM payments WHERE person = ?', p.id) || {}).n;
+    const yours = sum(sales, 'ownerPart');
+    return { id: p.id, name: p.name, role: p.role, off: !!p.off_at, sold: sales.reduce((n, x) => n + x.qty, 0), sales: sales.length, collected: sum(sales, 'price'), theirs: sum(sales, 'sellerPart'), yours, received, owes: p.role === 'owner' ? 0 : yours - received,
+      unpaidSales: (this.row('SELECT COUNT(*) AS n FROM sales WHERE seller = ? AND paid = 0', p.id) || {}).n };
+  }
   row(query, ...args) { return this.rows(query, ...args)[0] || null; }
 
   async whoIs(request) {
@@ -80,7 +120,7 @@ export class Store extends DurableObject {
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })) };
   }
 
   async fetch(request) {
@@ -124,6 +164,7 @@ export class Store extends DurableObject {
         if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow, or text Hunter at 386 631 4592.');
         this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new');
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website', 'R' + id);
         return json({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
       }
 
@@ -136,6 +177,7 @@ export class Store extends DurableObject {
         const key = newKey();
         this.sql.exec('INSERT INTO people (name, role, key_hash, created_at) VALUES (?, ?, ?, ?)', name, 'owner', await sha256(key), Date.now());
         const me = this.row('SELECT id, name, role FROM people WHERE role = ?', 'owner');
+        this.log(me.id, 'setup', name + ' set up the shop');
         return json({ key, me });
       }
 
@@ -163,6 +205,7 @@ export class Store extends DurableObject {
         const num = digit + '-' + String(n).padStart(4, '0');
         this.sql.exec('INSERT INTO cards (code, num, type, name, payload, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', code, num, type, name, payload, now, me.id, now, me.id);
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', code, now, me.id, 'create');
+        this.log(me.id, 'card', 'Saved card ' + num + ' for ' + name, code);
         return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', code)) }, 201);
       }
       m = /^\/api\/cards\/([A-Z0-9]{10})(\/(off|on))?$/.exec(path);
@@ -178,6 +221,7 @@ export class Store extends DurableObject {
           const now = Date.now();
           this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = ? WHERE code = ?', name, payload, now, me.id, c.code);
           this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
+          this.log(me.id, 'card', 'Changed card ' + c.num + ' (' + name + ')', c.code);
           return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
         }
         if (method === 'POST' && m[3]) {
@@ -185,6 +229,7 @@ export class Store extends DurableObject {
           const now = Date.now();
           this.sql.exec('UPDATE cards SET off_at = ? WHERE code = ?', m[3] === 'off' ? now : null, c.code);
           this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, m[3]);
+          this.log(me.id, 'card', (m[3] === 'off' ? 'Switched off card ' : 'Switched on card ') + c.num + ' (' + c.name + ')', c.code);
           return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
         }
       }
@@ -201,7 +246,114 @@ export class Store extends DurableObject {
         if (!['new', 'doing', 'done', 'dismissed'].includes(status)) return fail(400, 'Unknown status');
         const code = /^[A-Z0-9]{10}$/.test(String((body && body.cardCode) || '')) ? body.cardCode : r.card_code;
         this.sql.exec('UPDATE requests SET status = ?, status_at = ?, status_by = ?, card_code = ? WHERE id = ?', status, Date.now(), me.id, code || null, r.id);
+        if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
+      }
+
+      // ---- products, prices and the split (everyone signed in can read them; only the owner changes them)
+      if (path === '/api/settings') {
+        if (method === 'GET') return json(this.settings());
+        if (method === 'PUT') {
+          if (!owner) return fail(403, 'Only the owner can change prices and the split');
+          body = await readJson();
+          const share = Number(body && body.share);
+          if (!(share >= 0 && share <= 100 && Number.isInteger(share))) return fail(400, 'The split must be a whole number from 0 to 100');
+          const products = Array.isArray(body.products) ? body.products : [];
+          if (!products.length || products.length > 60 || !products.every(x => x && /^[a-z0-9-]{1,30}$/.test(x.id) && String(x.name || '').trim() && Number.isInteger(x.price) && x.price >= 0 && x.price <= 10000000)) return fail(400, 'Each product needs a name and a price');
+          const clean = products.map(x => ({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }));
+          this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'share', JSON.stringify(share));
+          this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(clean));
+          this.log(me.id, 'settings', 'Changed prices and the split (you get ' + share + '% of team sales)');
+          return json(this.settings());
+        }
+      }
+
+      // ---- sales: every card or item sold, who sold it, what it cost and whether it is paid
+      if (method === 'GET' && path === '/api/sales') {
+        const list = owner ? this.rows('SELECT * FROM sales ORDER BY id DESC LIMIT 2000') : this.rows('SELECT * FROM sales WHERE seller = ? ORDER BY id DESC LIMIT 2000', me.id);
+        return json({ sales: list.map(x => this.saleOut(x)) });
+      }
+      const saleFields = (b, old) => {
+        const st = this.settings(), str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+        const product = b.product !== undefined ? str(b.product, 30) : old.product;
+        if (!st.products.some(x => x.id === product) && !(old && old.product === product)) return 'Choose a product';
+        const qty = b.qty !== undefined ? Number(b.qty) : old.qty, price = b.price !== undefined ? Number(b.price) : old.price;
+        if (!(Number.isInteger(qty) && qty >= 1 && qty <= 999)) return 'Enter how many, from 1 to 999';
+        if (!(Number.isInteger(price) && price >= 0 && price <= 10000000)) return 'Enter the price';
+        const methodIn = b.method !== undefined ? str(b.method, 10) : old.method;
+        if (!METHODS.includes(methodIn)) return 'Unknown payment method';
+        const status = b.status !== undefined ? str(b.status, 10) : old.status;
+        if (!SALE_STATUS.includes(status)) return 'Unknown status';
+        const customer = b.customer !== undefined ? str(b.customer, 120) : old.customer;
+        if (!customer) return 'Enter the customer\'s name';
+        return { product, qty, price, method: methodIn, status, customer, paid: b.paid !== undefined ? !!b.paid : !!old.paid, note: b.note !== undefined ? str(b.note, 1000) : old.note };
+      };
+      if (method === 'POST' && path === '/api/sales') {
+        body = await readJson();
+        if (!body) return fail(400, 'Something went wrong');
+        const card = body.cardCode ? this.row('SELECT code, num FROM cards WHERE code = ?', String(body.cardCode)) : null;
+        if (body.cardCode && !card) return fail(404, 'No card with that code');
+        const f = saleFields(body, { product: '', qty: 1, price: 0, method: '', status: card ? 'made' : 'todo', customer: '', paid: false, note: '' });
+        if (typeof f === 'string') return fail(400, f);
+        const now = Date.now();
+        let num = card && card.num;
+        if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
+        const share = owner ? 100 : this.settings().share;
+        const reqId = Number.isInteger(body.requestId) && this.row('SELECT id FROM requests WHERE id = ?', body.requestId) ? body.requestId : null;
+        this.sql.exec('INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          num, card ? card.code : null, f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, f.paid ? now : null, f.method, f.status, f.note, me.id, share, reqId, '[]', now, f.status === 'todo' ? null : now, now);
+        const x = this.row('SELECT * FROM sales WHERE id = last_insert_rowid()');
+        this.log(me.id, 'sale', 'Sold ' + (f.qty > 1 ? f.qty + ' × ' : '') + this.productName(f.product) + ' to ' + f.customer + ' for $' + (f.price / 100).toFixed(2) + (f.paid ? ' (paid' + (f.method ? ', ' + { cash: 'cash', cashapp: 'Cash App', other: 'other' }[f.method] : '') + ')' : ' (not paid yet)'), 'S' + x.id);
+        return json({ sale: this.saleOut(x) }, 201);
+      }
+      m = /^\/api\/sales\/(\d+)(\/replacement)?$/.exec(path);
+      if (m) {
+        const x = this.row('SELECT * FROM sales WHERE id = ?', +m[1]);
+        if (!x || (!owner && x.seller !== me.id)) return fail(404, 'No such order');
+        const now = Date.now();
+        if (method === 'PUT' && !m[2]) {
+          body = await readJson();
+          const f = saleFields(body || {}, x);
+          if (typeof f === 'string') return fail(400, f);
+          const paidAt = f.paid ? (x.paid ? x.paid_at : now) : null, madeAt = f.status === 'todo' ? null : (x.made_at || now);
+          this.sql.exec('UPDATE sales SET product = ?, qty = ?, price = ?, customer = ?, paid = ?, paid_at = ?, method = ?, status = ?, note = ?, made_at = ?, updated_at = ? WHERE id = ?', f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, paidAt, f.method, f.status, f.note, madeAt, now, x.id);
+          if (f.paid && !x.paid) this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') marked paid', 'S' + x.id);
+          else if (f.status !== x.status) this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') is now ' + { todo: 'to make', made: 'made', done: 'delivered' }[f.status], 'S' + x.id);
+          else this.log(me.id, 'sale', 'Updated order ' + x.num + ' (' + f.customer + ')', 'S' + x.id);
+          return json({ sale: this.saleOut(this.row('SELECT * FROM sales WHERE id = ?', x.id)) });
+        }
+        if (method === 'POST' && m[2]) {
+          const free = !!x.made_at && now - x.made_at <= 365 * 86400000;
+          const reps = JSON.parse(x.replacements || '[]').concat({ at: now, by: me.name, free });
+          this.sql.exec('UPDATE sales SET replacements = ?, updated_at = ? WHERE id = ?', JSON.stringify(reps), now, x.id);
+          this.log(me.id, 'sale', 'Replacement for order ' + x.num + ' (' + x.customer + ')' + (free ? ', free' : ', past the year'), 'S' + x.id);
+          return json({ sale: this.saleOut(this.row('SELECT * FROM sales WHERE id = ?', x.id)) });
+        }
+      }
+
+      // ---- money: each person's sales, the split, and what has been paid over
+      if (method === 'GET' && path === '/api/money') {
+        const mine = this.ledger(this.row('SELECT * FROM people WHERE id = ?', me.id));
+        const pay = list => list.map(x => ({ id: x.id, amount: x.amount, note: x.note, at: x.created_at, person: this.personName(x.person), by: this.personName(x.created_by) }));
+        if (!owner) return json({ me: mine, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments WHERE person = ? ORDER BY id DESC', me.id)) });
+        const team = this.rows("SELECT * FROM people WHERE role = 'staff' ORDER BY id").map(p => this.ledger(p));
+        return json({ me: mine, team, share: this.settings().share, payments: pay(this.rows('SELECT * FROM payments ORDER BY id DESC LIMIT 500')),
+          totals: { yours: mine.collected + team.reduce((n, p) => n + p.yours, 0), owed: team.reduce((n, p) => n + Math.max(0, p.owes), 0), teamKept: team.reduce((n, p) => n + p.theirs, 0) } });
+      }
+      if (method === 'POST' && path === '/api/payments') {
+        if (!owner) return fail(403, 'Only the owner records payments');
+        body = await readJson();
+        const p = this.row('SELECT * FROM people WHERE id = ?', Number(body && body.person));
+        const amount = Number(body && body.amount);
+        if (!p || p.role === 'owner') return fail(400, 'Choose who paid you');
+        if (!(Number.isInteger(amount) && amount > 0 && amount <= 10000000)) return fail(400, 'Enter how much they paid');
+        this.sql.exec('INSERT INTO payments (person, amount, note, created_at, created_by) VALUES (?, ?, ?, ?, ?)', p.id, amount, String(body.note || '').trim().slice(0, 200), Date.now(), me.id);
+        this.log(me.id, 'money', p.name + ' paid you $' + (amount / 100).toFixed(2));
+        return json({ ledger: this.ledger(p) }, 201);
+      }
+      if (method === 'GET' && path === '/api/activity') {
+        const list = owner ? this.rows('SELECT * FROM activity ORDER BY id DESC LIMIT 300') : this.rows('SELECT * FROM activity WHERE by = ? ORDER BY id DESC LIMIT 300', me.id);
+        return json({ activity: list.map(a => ({ id: a.id, at: a.at, by: this.personName(a.by), kind: a.kind, text: a.text, ref: a.ref || '' })) });
       }
 
       if (method === 'POST' && path === '/api/photos') {
@@ -226,7 +378,9 @@ export class Store extends DurableObject {
           if (!name) return fail(400, 'Enter their name');
           const key = newKey();
           this.sql.exec('INSERT INTO people (name, role, key_hash, created_at, created_by) VALUES (?, ?, ?, ?, ?)', name, 'staff', await sha256(key), Date.now(), me.id);
-          return json({ key, person: this.row('SELECT id, name, role FROM people WHERE id = last_insert_rowid()'), people: list() }, 201);
+          const person = this.row('SELECT id, name, role FROM people WHERE id = last_insert_rowid()');
+          this.log(me.id, 'team', 'Added ' + name + ' to the team');
+          return json({ key, person, people: list() }, 201);
         }
         m = /^\/api\/people\/(\d+)\/(off|on|newkey)$/.exec(path);
         if (method === 'POST' && m) {
@@ -236,9 +390,11 @@ export class Store extends DurableObject {
           if (m[2] === 'newkey') {
             const key = newKey();
             this.sql.exec('UPDATE people SET key_hash = ?, off_at = NULL WHERE id = ?', await sha256(key), p.id);
+            this.log(me.id, 'team', 'Gave ' + p.name + ' a new sign-in key');
             return json({ key, person: p, people: list() });
           }
           this.sql.exec('UPDATE people SET off_at = ? WHERE id = ?', m[2] === 'off' ? Date.now() : null, p.id);
+          this.log(me.id, 'team', (m[2] === 'off' ? 'Switched off ' : 'Switched on ') + p.name);
           return json({ people: list() });
         }
       }
@@ -253,6 +409,7 @@ export class Store extends DurableObject {
           people: this.rows('SELECT id, name, role, created_at, off_at FROM people ORDER BY id'),
           photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
           requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code FROM requests ORDER BY id'),
+          sales: this.rows('SELECT * FROM sales ORDER BY id'), payments: this.rows('SELECT * FROM payments ORDER BY id'), activity: this.rows('SELECT * FROM activity ORDER BY id'), settings: this.settings(),
         });
       }
       return fail(404, 'Unknown request');
