@@ -219,6 +219,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
     var h = '<article class="item req"><div class="meta"><span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><span class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status] || r.status) + '</span>'
       + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + ', ' + esc(ago(r.statusAt)) + '</span>' : '') + '</div>'
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
+      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + '</b></div>' : '')
       + '<div class="contact"><b>' + esc(r.contact.name) + '</b>'
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">Call ' + esc(r.contact.phone) + '</a><a class="btn line" href="sms:' + esc(digits) + '">Text</a>' : '')
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">Email</a>' : '') + '</div>'

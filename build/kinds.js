@@ -60,6 +60,8 @@
     g: ['name', 'from', 'msg', 'link', 'linklabel', 'theme', 'demo', 'img', 'nc'],
     u: ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc']
   };
+  // What can be ordered for each kind of page, first one the usual pick. Names and prices come from /api/products.
+  var ITEMS = { b: ['card', 'bizfob', 'sticker', 'stand'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
   var PREFIX = { b: '', s: '~s~', r: '~r~', m: '~m~', p: '~p~', f: '~f~', t: '~t~', g: '~g~', u: '~u~' };
   var STRIP = { web: 1, review: 1, menu: 1, tip: 1 };
 
@@ -136,5 +138,5 @@
     (d.links || []).forEach(function (l) { if (String(l[1] || '').trim()) out.push([netName[l[0]] || 'Link', l[1]]); });
     return out;
   }
-  window.EtchwellKinds = { KINDS: KINDS, LOOKS: LOOKS, NETS: NETS, LINK_HINT: LINK_HINT, FORMS: FORMS, MODES: MODES, encode: encode, decode: decode, check: check, answers: answers, packLinks: packLinks, webLink: webLink, shown: shown };
+  window.EtchwellKinds = { KINDS: KINDS, LOOKS: LOOKS, NETS: NETS, LINK_HINT: LINK_HINT, FORMS: FORMS, MODES: MODES, ITEMS: ITEMS, encode: encode, decode: decode, check: check, answers: answers, packLinks: packLinks, webLink: webLink, shown: shown };
 })();

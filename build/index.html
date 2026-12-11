@@ -56,6 +56,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .note { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 15.5px; color: var(--mute); }
 .note b { color: var(--ink); font-weight: 500; }
 .fams { display: flex; flex-wrap: wrap; gap: 8px; }
+.qty { display: flex; gap: 8px; align-items: center; }
+.qty input { width: 84px; text-align: center; }
+.qty .btn { min-width: 50px; font-size: 22px; margin-top: 0; }
 .fam { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: none; cursor: pointer; font-size: 15.5px; }
 .fam[aria-pressed="true"] { background: var(--gold); color: #17130a; border-color: var(--gold); }
 .cols { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
@@ -101,6 +104,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   var S = null;
   try { S = JSON.parse(localStorage.getItem('ew.build')); } catch (e) { }
   if (!S || typeof S !== 'object' || !S.data) S = { step: 0, type: '', data: {}, contact: { name: '', phone: '', email: '' }, note: '', look: '' };
+  if (!S.qty) S.qty = 1;
+  var askItem = /[?&]item=([a-z]+)(?:&|$)/.exec(location.search);
+  if (askItem) S.item = askItem[1];
   var look = /[?&]look=([a-z]?\d)(?:&|$)/.exec(location.search);
   if (look) { S.look = look[1]; for (var t in S.data) if (KINDS[t] && KINDS[t].themes) S.data[t].theme = S.look; }
   if (S.step > 3 || (S.step > 0 && !KINDS[S.type])) S.step = 0;
@@ -119,6 +125,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
   var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
   var stepsOf = function () { return S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; };
+  // What they are ordering: the products that fit this kind of page, with Hunter's current prices.
+  var PRODUCTS = null;
+  fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { PRODUCTS = j.products || []; if (S.step === 3) render(); }).catch(function () { PRODUCTS = []; });
+  function items() {
+    return (K.ITEMS[S.type] || []).map(function (id) { return (PRODUCTS || []).filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+  }
+  function itemNow() { var list = items(); return list.filter(function (x) { return x.id === S.item; })[0] || list[0] || null; }
+  var money = function (c) { return '$' + (c / 100).toFixed(2).replace(/\.00$/, ''); };
   // Which ready-made fun picks Hunter has set up (Rickroll, random prank). Until we know, only the ones that always work are offered.
   var FUN = null;
   fetch('/api/fun', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
@@ -181,9 +195,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
       h += '<div class="lookname">' + esc(K.LOOKS[fi][1] + ', ' + K.LOOKS[fi][2][ci][0].toLowerCase()) + '</div>';
     } else if (S.step === 3) {
       var c = S.contact;
-      h = '<h2>Where should Hunter reach you?</h2><p class="sub">He will text you to confirm your card, the price and payment.</p>'
+      var list = items(), cur = itemNow();
+      h = '<h2>Your order</h2>'
+        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + '</button>'; }).join('') + '</div>'
+          : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
+        + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
+        + '<p class="sub" style="margin-top:8px">Hunter confirms the total with you, including deals like three for $25.</p>'
+        + '<h2 style="margin-top:28px">Where should Hunter reach you?</h2><p class="sub">He will text you to confirm your card, the price and payment.</p>'
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
-        + field(['cnote', 'Anything else Hunter should know', 'area', 'How many you want, when you need it by', 1], S.note)
+        + field(['cnote', 'Anything else Hunter should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> Hunter makes your card once payment is in: cash, or Cash App.</div>';
     } else if (S.step === 4) {
@@ -210,6 +230,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
       if (t.id === 'wantsPhoto') d.wantsPhoto = t.checked;
       save(); showPreview();
     } else if (S.step === 3) {
+      if (t.id === 'f-qty') S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2);
       if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
       save();
     }
@@ -224,10 +245,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
     if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; go(1); return; }
     if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
     if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
+    if (b.dataset.item) { S.item = b.dataset.item; save(); render(); var ib = panel.querySelector('[data-item="' + S.item + '"]'); if (ib) ib.focus(); return; }
+    if (b.dataset.qty) { S.qty = Math.max(1, Math.min(99, (parseInt(S.qty, 10) || 1) + (+b.dataset.qty))); save(); var qi = panel.querySelector('#f-qty'); if (qi) qi.value = S.qty; return; }
     if (b.dataset.pick) { card()[b.dataset.pick] = b.dataset.v; errMsg = ''; save(); render(); var pb = panel.querySelector('[data-pick="' + b.dataset.pick + '"][data-v="' + b.dataset.v + '"]'); if (pb) pb.focus(); return; }
     if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; save(); render(); return; }
     if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; save(); render(); return; }
-    if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '' }; go(0); }
+    if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
   back.addEventListener('click', function () { var st = stepsOf(); go(st[Math.max(0, st.indexOf(S.step) - 1)]); });
   next.addEventListener('click', function () {
@@ -239,16 +262,18 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   var sending = false;
   function send() {
     var c = S.contact;
+    var q = parseInt(S.qty, 10);
+    if (!(q >= 1 && q <= 99)) { errMsg = 'Choose how many, from 1 to 99.'; return render(); }
     if (!String(c.name).trim()) { errMsg = 'Add your name so Hunter knows who to contact.'; return render(); }
     if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so Hunter can reach you.'; return render(); }
     if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
-    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, website: (document.getElementById('f-website') || {}).value || '' };
+    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, website: (document.getElementById('f-website') || {}).value || '' };
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         sending = false; next.disabled = false;
         if (!res.ok) { errMsg = res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render(); }
-        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref }; save(); go(4);
+        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1 }; save(); go(4);
       })
       .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
   }

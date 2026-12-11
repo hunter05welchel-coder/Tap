@@ -39,7 +39,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   const me = (await call('GET', '/api/me', null, dana)).me;
   await call('POST', '/api/requests', { type: 'p', name: 'Biscuit', payload: '~p~Biscuit~Beagle~Zoe~386_555_0100~~Shy_<b>dog</b>~b3', contact: { name: 'Zoe <script>alert(1)</script>', phone: '386 555 0100', email: 'zoe@petals.com' }, note: 'Needs it by Friday', wantsPhoto: true });
   await call('POST', '/api/requests', { type: 'g', name: 'Mum', payload: '~g~Mum~Kay~Love_you', contact: { name: 'Kay', phone: '', email: 'kay@mail.com' }, note: '' });
-  await fetch(BASE + '/api/requests', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.1.1.1' }, body: JSON.stringify({ type: 'u', name: 'Jake fob', payload: '~u~Jake_fob~fob~rick', contact: { name: 'Jake', phone: '386 555 0199' } }) });
+  await fetch(BASE + '/api/requests', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '10.1.1.1' }, body: JSON.stringify({ type: 'u', name: 'Jake fob', payload: '~u~Jake_fob~fob~rick', contact: { name: 'Jake', phone: '386 555 0199' }, item: 'fun', qty: 2 }) });
   const ann = (await call('POST', '/api/cards', { type: 'b', name: 'Ann Lee', payload: 'Ann_Lee~Owner' }, owner)).card;
   const eve = (await call('POST', '/api/cards', { type: 'b', name: 'Eve', payload: 'Eve~Chef' }, dana)).card;
   await call('POST', '/api/sales', { cardCode: eve.code, product: 'card', qty: 1, price: 2500, customer: 'Eve', paid: true, method: 'cash' }, dana);
@@ -57,7 +57,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   assert.strictEqual(await p.locator('#app script').count(), 0);
   assert.strictEqual(await p.locator('a[href="tel:3865550100"]').count(), 1); assert.strictEqual(await item('Mum').locator('a[href^="tel:"]').count(), 0);
   assert.match(await p.locator('nav [data-view=requests]').innerText(), /3/);
-  t = await item('Jake fob').innerText(); assert.ok(/Fun tag/.test(t) && /What it goes on\s+Fob/.test(t) && /What a tap does\s+Rickroll/.test(t) && !/Luxury/.test(t), 'fun tag request\n' + t);
+  t = await item('Jake fob').innerText(); assert.ok(/Fun tag/.test(t) && /What it goes on\s+Fob/.test(t) && /What a tap does\s+Rickroll/.test(t) && !/Luxury/.test(t) && /Ordering 2 × Fun tag/.test(t), 'fun tag request\n' + t);
   await item('Biscuit').locator('[data-show]').click();
   await p.waitForFunction(() => { const f = document.querySelector('.phone iframe'); return f && f.contentDocument && f.contentDocument.body && /Biscuit/.test(f.contentDocument.body.innerText); });
   await item('Biscuit').locator('[data-req=doing]').click(); await until(/In progress[\s\S]*by Hunter/);

@@ -90,6 +90,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
+    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
   }
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
@@ -131,7 +132,7 @@ export class Store extends DurableObject {
 
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
-    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '' };
+    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1 };
   }
 
   cardOut(c) {
@@ -173,19 +174,23 @@ export class Store extends DurableObject {
         if (!name) return fail(400, 'Fill in the name for the card.');
         if (!payload || payload.length > MAX_PAYLOAD) return fail(400, 'Your answers are too long. Please shorten them.');
         if (!cname) return fail(400, 'Add your name so Hunter knows who to contact.');
+        const item = str(body.item, 30), qty = body.qty === undefined ? 1 : Number(body.qty);
+        if (item && !this.settings().products.some(x => x.id === item && !x.hidden)) return fail(400, 'Choose what you would like to order.');
+        if (!(Number.isInteger(qty) && qty >= 1 && qty <= 99)) return fail(400, 'Choose how many, from 1 to 99.');
         if (phone.replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Add a phone number or email so Hunter can reach you.');
         // A few requests an hour from one connection, and a cap a day, so nobody can flood the inbox.
         const now = Date.now(), day = Math.floor(now / 86400000);
         const sender = (await sha256('etchwell:' + day + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 24);
-        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 5) return fail(429, 'You have sent a few requests already. Please wait an hour, or text Hunter at 386 631 4592.');
-        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow, or text Hunter at 386 631 4592.');
-        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new');
+        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 5) return fail(429, 'You have sent a few requests already. Please wait an hour, then send again.');
+        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow.');
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
-        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website', 'R' + id);
+        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : ''), 'R' + id);
         return json({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
+      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => ({ id: x.id, name: x.name, price: x.price })) });
       if (method === 'GET' && path === '/api/fun') { const f = this.settings().fun; return json({ rick: !!f.rick, random: f.random.length > 0 }); }
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
@@ -450,7 +455,7 @@ export class Store extends DurableObject {
           changes: this.rows('SELECT * FROM changes ORDER BY id'),
           people: this.rows('SELECT id, name, role, created_at, off_at FROM people ORDER BY id'),
           photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
-          requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code FROM requests ORDER BY id'),
+          requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code, item, qty FROM requests ORDER BY id'),
           sales: this.rows('SELECT * FROM sales ORDER BY id'), payments: this.rows('SELECT * FROM payments ORDER BY id'), activity: this.rows('SELECT * FROM activity ORDER BY id'), settings: this.settings(),
         });
       }

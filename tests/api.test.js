@@ -214,6 +214,17 @@ const call = async (method, path, { key, body, raw, type, ip } = {}) => {
   r = await call('POST', '/api/sales', { key: dana2, body: { cardCode: rick.code, product: 'fun', qty: 1, price: 1500, customer: 'Jake', paid: true, method: 'cash' } }); assert.deepStrictEqual([r.status, r.data.sale.num], [201, '0-0003']);
   r = await call('POST', '/api/requests', { body: { type: 'u', name: 'Gym playlist', payload: '~u~Gym_playlist~band~link~https://open.spotify.com/x', contact: { name: 'Lee', phone: '386 555 0123' } }, ip: '10.9.9.9' });
   assert.strictEqual(r.status, 201);
+  // ---- what they are ordering: the website shows the products and each request says which one and how many
+  r = await call('GET', '/api/products'); assert.ok(r.data.products.some(x => x.id === 'fun' && x.price === 1500) && r.data.products.every(x => Object.keys(x).join() === 'id,name,price'), 'public product list');
+  const order = (extra, ip) => call('POST', '/api/requests', { body: Object.assign({ type: 'r', name: 'Rosa Cafe', payload: '~r~Rosa_Cafe~~g.page/rosa', contact: { name: 'Rosa', phone: '386 555 0144' } }, extra), ip });
+  r = await order({ item: 'stand', qty: 3 }, '10.7.0.1'); assert.strictEqual(r.status, 201);
+  assert.match((await order({ item: 'yacht' }, '10.7.0.2')).data.error, /Choose what you would like to order/);
+  assert.match((await order({ item: 'stand', qty: 0 }, '10.7.0.3')).data.error, /how many/);
+  assert.match((await order({ item: 'stand', qty: 2.5 }, '10.7.0.4')).data.error, /how many/);
+  const stand = (await call('GET', '/api/requests', { key: owner })).data.requests.find(x => x.ref === r.data.ref);
+  assert.deepStrictEqual([stand.item, stand.itemName, stand.qty], ['stand', 'Counter stand', 3]);
+  assert.ok((await call('GET', '/api/activity', { key: owner })).data.activity.some(a => /from Rosa on the website: 3 × Counter stand/.test(a.text)));
+  r = await order({}, '10.7.0.5'); const plain = (await call('GET', '/api/requests', { key: owner })).data.requests.find(x => x.ref === r.data.ref); assert.deepStrictEqual([plain.item, plain.qty], ['', 1], 'a request with no item still works');
   // the phone app's preflight check is answered
   const pre = await fetch(BASE + '/api/cards', { method: 'OPTIONS' }); assert.strictEqual(pre.status, 204); assert.match(pre.headers.get('access-control-allow-headers'), /authorization/);
   // the website itself still works

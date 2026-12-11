@@ -93,6 +93,22 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('[data-pick="mode"][data-v="random"]'); assert.match(await panel(), /different classic prank video/); await noOverflow('fun tag');
   // the card page: a fun tag opened directly says what it does; the almost-ready notice
   await p.goto(BASE + '/c/?k=ABCDEFGHJK&wait=1'); assert.match(await p.locator('#app').innerText(), /This fun tag is almost ready/);
+
+  // ---- every request says what is being ordered and how many; stickers and stands too
+  await p.goto(BASE + '/build/?type=r&item=sticker'); await p.evaluate(() => localStorage.clear()); await p.goto(BASE + '/build/?type=r&item=sticker');
+  await p.waitForSelector('#f-name'); await p.fill('#f-name', 'Rosa Cafe'); await p.fill('#f-review', 'g.page/rosa'); await p.click('#next'); await p.click('#next');
+  await p.waitForSelector('[data-item]');
+  assert.deepStrictEqual((await p.locator('[data-item]').allInnerTexts()).map(x => x.trim()), ['The Counter Set (5 cards) · $75', 'The Card · $25', 'Tap sticker · $10', 'Counter stand · $20']);
+  assert.strictEqual(await p.locator('[data-item="sticker"]').getAttribute('aria-pressed'), 'true', 'the product they tapped is chosen');
+  await p.click('[data-qty="1"]'); await p.click('[data-qty="1"]'); assert.strictEqual(await p.inputValue('#f-qty'), '3');
+  await p.click('[data-qty="-1"]'); await p.click('[data-qty="-1"]'); await p.click('[data-qty="-1"]'); assert.strictEqual(await p.inputValue('#f-qty'), '1', 'never below one');
+  await p.fill('#f-qty', '3'); await p.click('[data-item="stand"]'); assert.strictEqual(await p.inputValue('#f-qty'), '3');
+  await p.fill('#f-cname', 'Rosa'); await p.fill('#f-cphone', '386 555 0144'); await p.fill('#f-qty', '0'); await p.click('#next'); assert.match(await panel(), /how many, from 1 to 99/);
+  await p.fill('#f-qty', '3'); await p.click('#next'); await p.waitForSelector('.ref');
+  const standReq = (await reqs()).find(r => r.name === 'Rosa Cafe'); assert.deepStrictEqual([standReq.type, standReq.item, standReq.qty], ['r', 'stand', 3]);
+  // a kind with one product just shows it
+  await p.goto(BASE + '/build/?type=p&item=pettag'); await p.fill('#f-name', 'Rex'); await p.fill('#f-phone', '3865550100'); await p.click('#next'); await p.click('#next');
+  await p.waitForFunction(() => /Pet tag · \$15 each/.test(document.getElementById('panel').innerText)); assert.strictEqual(await p.locator('[data-item]').count(), 0);
   // the sample card leads into the builder with the look it is showing
   await p.goto(BASE + '/s/'); await p.waitForSelector('.pick-cta');
   assert.strictEqual((await p.locator('.pick-cta').innerText()).trim(), 'Build your card with this look');
@@ -103,9 +119,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   // the products page has Build buttons that open the right form
   await p.goto(BASE + '/shop/'); assert.strictEqual(await p.locator('.cta a[href="../build/"]').innerText(), 'Build your card');
   assert.ok(await p.locator('#cards a.btn[href="../build/"]').count() === 1);
-  const builds = await p.locator('a.order[href^="../build/"]').count(); assert.strictEqual(builds, 11);
-  assert.strictEqual(await p.locator('#fun a.order[href="../build/?type=u"]').count(), 1); assert.match(await p.locator('#fun').innerText(), /Fun tag[\s\S]*\$15[\s\S]*Rickroll/);
-  assert.strictEqual(await p.locator('a.order[href^="sms:"]').count(), 2, 'stickers and stands stay order-by-text');
+  const builds = await p.locator('a.order[href^="../build/"]').count(); assert.strictEqual(builds, 13, 'every product is ordered through the builder');
+  assert.strictEqual(await p.locator('#fun a.order[href="../build/?type=u&item=fun"]').count(), 1); assert.strictEqual(await p.locator('a.order[href="../build/?type=r&item=sticker"]').count(), 1); assert.match(await p.locator('#fun').innerText(), /Fun tag[\s\S]*\$15[\s\S]*Rickroll/);
+  assert.strictEqual(await p.locator('a[href^="sms:"]').count(), 0, 'nothing asks customers to text their details');
   assert.deepStrictEqual(errs, []);
   console.log('build ok'); await b.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
