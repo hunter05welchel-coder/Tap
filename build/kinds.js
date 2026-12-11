@@ -1,4 +1,4 @@
-/* Etchwell card kinds, shared by the website's card builder (/build/) and the owner page (/owner/).
+/* Etchwell card kinds, shared by the website's card builder (/build/) and the dev side (/dev/).
    Details are packed exactly the way Tagsmith packs them, so a request opens in Tagsmith as typed.
    Field: [key, label, input type, placeholder, optional?] */
 (function () {

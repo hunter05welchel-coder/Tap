@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="robots" content="noindex, nofollow">
+<title>Etchwell dev</title>
+<link rel="icon" href="/c/img/etchwell.svg">
+<style>
+@font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #0b0b0c; --panel: #141415; --field: #1b1b1d; --ink: #f1e9d8; --mute: #aba28f; --gold: #cfa953; --gold-2: #f0dca0; --line: rgba(207, 169, 83, .28); --bad: #f08a7a; --ok: #8fd19e; --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", "Avenir Next", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 16.5px/1.5 var(--sans); }
+a { color: var(--gold-2); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 880px; margin: 0 auto; padding: 0 18px 70px; }
+header { display: flex; align-items: center; gap: 12px; padding: 18px 0 14px; border-bottom: 1px solid var(--line); }
+header img { width: 34px; height: 34px; }
+header b { font: 600 18px/1 var(--serif); letter-spacing: .32em; color: var(--gold-2); }
+header .who { margin-left: auto; font-size: 14.5px; color: var(--mute); text-align: right; line-height: 1.35; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 0 4px; }
+.tab { min-height: 42px; padding: 0 12px; border: 1px solid var(--line); border-radius: 21px; background: none; cursor: pointer; font-size: 15.5px; }
+.tab[aria-pressed="true"] { background: var(--gold); color: #17130a; border-color: var(--gold); font-weight: 500; }
+.tab .n { margin-left: 6px; font-size: 13px; opacity: .85; }
+h1 { margin: 22px 0 4px; font: 500 38px/1.05 var(--serif); }
+.sub { margin: 0 0 14px; color: var(--mute); max-width: 62ch; }
+h2 { margin: 6px 0 2px; font: 600 25px/1.15 var(--serif); overflow-wrap: anywhere; }
+h3 { margin: 26px 0 8px; font: 600 21px/1.2 var(--serif); color: var(--gold-2); }
+label { display: block; margin: 14px 0 5px; font-weight: 500; font-size: 15px; }
+label small { color: var(--mute); font-weight: 400; }
+input[type=text], input[type=search], select, textarea { width: 100%; min-height: 48px; padding: 10px 13px; border: 1px solid #34302a; border-radius: 6px; background: var(--field); font-size: 16px; }
+textarea { min-height: 80px; resize: vertical; }
+input.mono { font-family: ui-monospace, Menlo, monospace; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 6px; border: 0; font-weight: 500; cursor: pointer; text-decoration: none; font-size: 15px; }
+.btn.gold { background: var(--gold); color: #17130a; }
+.btn.line { background: none; border: 1px solid var(--line); color: var(--gold-2); }
+.btn:disabled { opacity: .5; cursor: default; }
+.tx { background: none; border: 0; padding: 4px 0; color: var(--gold-2); cursor: pointer; text-decoration: underline; font-size: 14.5px; }
+.acts { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.filt { min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 19px; background: none; cursor: pointer; font-size: 14.5px; }
+.filt[aria-pressed="true"] { background: rgba(207, 169, 83, .22); border-color: var(--gold); color: var(--gold-2); }
+.item { margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; color: var(--mute); }
+.chip { padding: 1px 10px; border-radius: 12px; font-size: 13px; font-weight: 500; border: 1px solid var(--line); color: var(--ink); white-space: nowrap; }
+.chip.gold { background: var(--gold); color: #17130a; border-color: var(--gold); }
+.chip.ok { color: var(--ok); border-color: rgba(143, 209, 158, .45); }
+.chip.bad { color: var(--bad); border-color: rgba(240, 138, 122, .45); }
+.chip.mute { color: var(--mute); }
+.line2 { margin-top: 4px; color: var(--gold-2); font-size: 15.5px; }
+.small { margin-top: 8px; font-size: 14.5px; color: var(--mute); }
+.small b { color: var(--ink); font-weight: 500; }
+.tally { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 10px 0 6px; }
+.tally div { padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.tally b { display: block; font: 600 30px/1 var(--serif); color: var(--gold-2); font-variant-numeric: lining-nums tabular-nums; }
+.tally span { display: block; margin-top: 6px; font-size: 14px; color: var(--mute); }
+.tally .big b { color: var(--gold); }
+.form { margin-top: 12px; padding: 16px; border: 1px solid var(--gold); border-radius: 10px; background: #18160f; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.contact { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.contact b { margin-right: 4px; font-weight: 500; }
+.note { margin-top: 10px; padding: 9px 12px; border-left: 3px solid var(--gold); background: rgba(207, 169, 83, .08); white-space: pre-wrap; overflow-wrap: anywhere; }
+dl { margin: 12px 0 0; display: grid; grid-template-columns: minmax(100px, 34%) 1fr; gap: 5px 14px; }
+dt { color: var(--mute); font-size: 14.5px; }
+dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.phone { width: 100%; max-width: 300px; aspect-ratio: 9 / 17; margin-top: 12px; border: 1px solid var(--line); border-radius: 26px; padding: 7px; background: #000; }
+.phone iframe { width: 100%; height: 100%; border: 0; border-radius: 20px; display: block; background: #050506; }
+.keybox { margin-top: 12px; padding: 16px; border: 1px solid var(--gold); border-radius: 10px; background: #18160f; }
+.keybox code { display: block; margin: 8px 0; padding: 12px; border-radius: 6px; background: var(--field); font: 500 16px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .02em; overflow-wrap: anywhere; color: var(--gold-2); }
+.hist { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14.5px; }
+.hist li { padding: 6px 0; border-top: 1px solid rgba(207, 169, 83, .14); }
+.hist li span { color: var(--mute); }
+.day { margin: 22px 0 4px; font-size: 14px; color: var(--mute); font-weight: 500; }
+.log { margin: 0; padding: 0; list-style: none; }
+.log li { padding: 10px 0; border-bottom: 1px solid rgba(207, 169, 83, .14); }
+.log li span { display: block; font-size: 13.5px; color: var(--mute); }
+.prod { display: grid; grid-template-columns: 1fr 96px auto; gap: 8px; align-items: center; margin-top: 8px; }
+.prod.off input[type=text] { opacity: .55; }
+.prod label { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 400; font-size: 14px; white-space: nowrap; }
+.err { margin-top: 14px; padding: 11px 13px; border-left: 3px solid var(--bad); background: rgba(240, 138, 122, .1); color: #f6c9c1; }
+.done { margin-top: 14px; padding: 11px 13px; border-left: 3px solid var(--ok); background: rgba(143, 209, 158, .1); color: #cfeed6; }
+.empty { margin-top: 24px; color: var(--mute); max-width: 60ch; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 18px; border-radius: 22px; background: var(--gold); color: #17130a; font-weight: 500; opacity: 0; transition: opacity .2s; pointer-events: none; }
+#toast.on { opacity: 1; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+@media (max-width: 420px) { h1 { font-size: 33px; } .grid2 { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b><div class="who" id="who"></div></header>
+<nav id="tabs" aria-label="Sections" hidden></nav>
+<main id="app"></main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/build/kinds.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.EtchwellKinds, $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), tabsEl = $('tabs'), who = $('who');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var DAY = 864e5;
+  var money = function (c) { c = Math.round(c || 0); return (c < 0 ? '-' : '') + '$' + (Math.abs(c) / 100).toFixed(2).replace(/\.00$/, ''); };
+  var dollars = function (c) { return (Math.round(c || 0) / 100).toFixed(2).replace(/\.00$/, ''); };
+  var cents = function (s) { s = String(s == null ? '' : s).trim().replace(/^\$/, ''); return /^\d{1,6}(\.\d{1,2})?$/.test(s) ? Math.round(parseFloat(s) * 100) : null; };
+  var day = function (t) { return t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+  var ago = function (t) { var s = (Date.now() - t) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago'; return day(t); };
+  var METHOD = { cash: 'cash', cashapp: 'Cash App', other: 'another way' };
+  var STATUS = { todo: 'To make', made: 'Made', done: 'Delivered' };
+  var RSTATUS = { new: 'New', doing: 'In progress', done: 'Done', dismissed: 'Dismissed' };
+  var S = { key: null, me: null, view: 'requests', d: null, err: '', msg: '', q: {}, f: { requests: 'open', orders: 'all' }, shown: {}, edit: null, pay: null, newKey: null, setupKey: null, busy: false };
+  try { S.key = localStorage.getItem('ew.key'); } catch (e) { }
+  var owner = function () { return S.me && S.me.role === 'owner'; };
+  var kindName = function (t) { return K.KINDS[t] ? K.KINDS[t].label : t; };
+  var products = function () { return (S.d && S.d.settings.products) || []; };
+  var productName = function (id) { var p = products().filter(function (x) { return x.id === id; })[0]; return p ? p.name : id; };
+  var unitPrice = function (id) { var p = products().filter(function (x) { return x.id === id; })[0]; return p ? p.price : 0; };
+
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: Object.assign(S.key ? { authorization: 'Bearer ' + S.key } : {}, body ? { 'content-type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .catch(function () { throw new Error('Could not reach etchwelltap.com. Check your connection and try again.'); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Something went wrong (' + r.status + ').'); e.status = r.status; throw e; } return j; }); });
+  }
+  var toastT;
+  function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2200); }
+  function copy(text, what) {
+    var fallback = function () { var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { } t.remove(); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback); else fallback(); } catch (e) { fallback(); }
+    toast((what || 'Copied') + ' copied');
+  }
+  function download(name, text, type) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  var today = function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+  // ---------------------------------------------------------------- signing in and first-time setup
+  function signedOut(msg) {
+    S.me = null; S.d = null; who.textContent = ''; tabsEl.hidden = true;
+    app.innerHTML = '<h1>Etchwell dev</h1><p class="sub">Orders, money, cards, requests and your team, in one place. Checking the shop…</p>';
+    api('GET', '/api/health').then(function (h) {
+      if (!h.ready) {
+        app.innerHTML = '<h1>Set up your shop</h1><p class="sub">Nobody has set up etchwelltap.com yet. Whoever does it first becomes the owner, so do it now. You will get a sign-in key to use here and in Tagsmith.</p>'
+          + '<form data-form="setup"><label for="nm">Your name</label><input type="text" id="nm" name="name" autocomplete="name" maxlength="60" required>'
+          + '<div class="acts"><button class="btn gold" type="submit">Set up my shop</button></div></form>' + (msg ? '<div class="err" role="alert">' + esc(msg) + '</div>' : '');
+        return;
+      }
+      app.innerHTML = '<h1>Sign in</h1><p class="sub">Paste your sign-in key. In Tagsmith it is under Tools, Online shop, Show my sign-in key. Team members get theirs from the owner. Only sign in on your own phone or computer: the key stays in this browser until you sign out.</p>'
+        + '<form data-form="signin"><label for="k">Sign-in key</label><input class="mono" type="text" id="k" name="key" placeholder="ew_…" autocapitalize="characters" autocomplete="off" spellcheck="false">'
+        + '<div class="acts"><button class="btn gold" type="submit">Sign in</button></div></form>' + (msg ? '<div class="err" role="alert">' + esc(msg) + '</div>' : '');
+    }).catch(function (e) { app.innerHTML = '<h1>Etchwell dev</h1><div class="err" role="alert">' + esc(e.message) + '</div><div class="acts"><button class="btn line" type="button" data-act="retry">Try again</button></div>'; });
+  }
+  function showSetupKey(name) {
+    app.innerHTML = '<h1>Your shop is set up</h1><p class="sub">Welcome, ' + esc(name) + '. This is your sign-in key. It is the only way into your shop, so copy it and keep it somewhere safe, like your notes app.</p>'
+      + '<div class="keybox"><code>' + esc(S.setupKey) + '</code><div class="acts"><button class="btn gold" type="button" data-act="copySetup">Copy my key</button></div>'
+      + '<p class="small">In Tagsmith, tap Tools, Online shop, Sign in, and paste it. That lets you save cards online and record sales.</p></div>'
+      + '<div class="acts"><button class="btn line" type="button" data-act="continue">Continue</button></div>';
+  }
+  function signIn(k) {
+    var m = /ew_[A-Za-z0-9]{32}/.exec(String(k || '').replace(/\s+/g, ''));
+    if (!m) return signedOut('That doesn\'t look like a key. It starts with ew_ followed by 32 letters and numbers.');
+    S.key = 'ew_' + m[0].slice(3).toUpperCase();
+    api('GET', '/api/me').then(function (j) { S.me = j.me; try { localStorage.setItem('ew.key', S.key); } catch (e) { } return load(); })
+      .catch(function (e) { S.key = null; signedOut(e.status === 401 ? 'That key isn\'t recognised, or it was switched off.' : e.message); });
+  }
+  function signOut() { S.key = null; S.me = null; try { localStorage.removeItem('ew.key'); } catch (x) { } signedOut(''); }
+
+  // ---------------------------------------------------------------- data
+  function load() {
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] })];
+    return Promise.all(calls).then(function (r) {
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people };
+      S.err = ''; render();
+    }).catch(fail);
+  }
+  function fail(e) {
+    S.busy = false;
+    if (e.status === 401) { S.key = null; try { localStorage.removeItem('ew.key'); } catch (x) { } return signedOut('Sign in again: that key no longer works.'); }
+    S.err = e.message; S.msg = ''; render();
+  }
+  // Run a change, show what happened, and reload everything so every tab agrees.
+  function act(promise, msg) {
+    S.busy = true; S.err = '';
+    return promise.then(function (j) { S.busy = false; S.msg = msg || ''; if (msg) toast(msg); return load().then(function () { return j; }); }).catch(fail);
+  }
+
+  // ---------------------------------------------------------------- page frame
+  var TABS = [['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  function render() {
+    if (!S.me || !S.d) return;
+    who.innerHTML = esc(S.me.name) + (owner() ? ', owner' : '') + '<br><button class="tx" type="button" data-act="copyKey">Copy my key</button> · <button class="tx" type="button" data-act="out">Sign out</button>';
+    var counts = { requests: S.d.requests.filter(function (r) { return r.status === 'new' || r.status === 'doing'; }).length, orders: S.d.sales.filter(function (x) { return x.status === 'todo' || !x.paid; }).length };
+    tabsEl.hidden = false;
+    tabsEl.innerHTML = TABS.filter(function (t) { return !t[2] || owner(); }).map(function (t) {
+      return '<button class="tab" type="button" data-view="' + t[0] + '" aria-pressed="' + (S.view === t[0]) + '">' + t[1] + (counts[t[0]] ? '<span class="n">' + counts[t[0]] + '</span>' : '') + '</button>';
+    }).join('') + '<button class="tab" type="button" data-act="refresh">Refresh</button>';
+    if ((S.view === 'team' || S.view === 'settings') && !owner()) S.view = 'requests';
+    app.innerHTML = (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + VIEWS[S.view]();
+  }
+  function searchBox(view, ph) { return '<label for="q" class="vh" style="position:absolute;left:-9999px">Search</label><input type="search" id="q" data-q="' + view + '" placeholder="' + ph + '" value="' + esc(S.q[view] || '') + '" autocomplete="off" style="margin-top:12px">'; }
+  function filters(view, list) { return '<div class="filters">' + list.map(function (f) { return '<button class="filt" type="button" data-filter="' + view + ':' + f[0] + '" aria-pressed="' + (S.f[view] === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>'; }
+  var hit = function (view, parts) { var q = String(S.q[view] || '').trim().toLowerCase(); return !q || parts.join(' ').toLowerCase().indexOf(q) >= 0; };
+
+  // ---------------------------------------------------------------- requests from Build your card
+  function lookName(type, payload) {
+    if (!K.KINDS[type] || !K.KINDS[type].themes) return '';
+    var t = /^([a-z]?)(\d)$/.exec(K.decode(type, payload).theme || '0') || ['', '', '0'], fam = K.LOOKS.filter(function (f) { return f[0] === t[1]; })[0] || K.LOOKS[0];
+    var col = fam[2][Math.min(+t[2], fam[2].length - 1)];
+    return fam[1] + ', ' + col[0].toLowerCase();
+  }
+  function reqItem(r) {
+    var digits = String(r.contact.phone || '').replace(/[^0-9+]/g, ''), look = lookName(r.type, r.payload), sid = 'r' + r.id;
+    var h = '<article class="item req"><div class="meta"><span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><span class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status] || r.status) + '</span>'
+      + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + ', ' + esc(ago(r.statusAt)) + '</span>' : '') + '</div>'
+      + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
+      + '<div class="contact"><b>' + esc(r.contact.name) + '</b>'
+      + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">Call ' + esc(r.contact.phone) + '</a><a class="btn line" href="sms:' + esc(digits) + '">Text</a>' : '')
+      + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">Email</a>' : '') + '</div>'
+      + (r.wantsPhoto ? '<div class="small" style="color:var(--gold-2)">Wants a photo or logo on it: ask them to send it.</div>' : '')
+      + (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '')
+      + '<dl>' + K.answers(r.type, r.payload).map(function (a) { return '<dt>' + esc(a[0]) + '</dt><dd>' + esc(a[1]) + '</dd>'; }).join('') + '</dl>'
+      + (r.cardCode ? '<div class="small">Card made: <a href="/c/?k=' + esc(r.cardCode) + '" target="_blank" rel="noopener">open their card</a></div>' : '')
+      + (S.shown[sid] ? '<div class="phone"><iframe title="Their card" src="/c/#' + esc(r.payload) + '"></iframe></div>' : '')
+      + '<div class="acts"><button class="btn line" type="button" data-show="' + sid + '">' + (S.shown[sid] ? 'Hide their card' : 'Show their card') + '</button>';
+    if (r.status === 'new') h += '<button class="btn gold" type="button" data-req="doing" data-id="' + r.id + '">Start it</button><button class="btn line" type="button" data-req="done" data-id="' + r.id + '">Mark done</button><button class="btn line" type="button" data-req="dismissed" data-id="' + r.id + '">Dismiss</button>';
+    else if (r.status === 'doing') h += '<button class="btn gold" type="button" data-req="done" data-id="' + r.id + '">Mark done</button><button class="btn line" type="button" data-req="new" data-id="' + r.id + '">Back to new</button>';
+    else h += '<button class="btn line" type="button" data-req="new" data-id="' + r.id + '">Reopen</button>';
+    return h + '</div></article>';
+  }
+  function requestsView() {
+    var f = S.f.requests, list = S.d.requests.filter(function (r) { return f === 'open' ? r.status === 'new' || r.status === 'doing' : f === 'all' ? true : r.status === f; });
+    return '<h1>Requests</h1><p class="sub">What customers sent from Build your card on the website. To make one, open Ready to make in Tagsmith: it fills in the card for you, and the request is marked done here once the card is written.</p>'
+      + filters('requests', [['open', 'To do'], ['done', 'Done'], ['dismissed', 'Dismissed'], ['all', 'All']])
+      + (list.length ? list.map(reqItem).join('') : '<p class="empty">' + (f === 'open' ? 'Nothing waiting. New requests from Build your card show up here and in Tagsmith.' : 'None here.') + '</p>');
+  }
+
+  // ---------------------------------------------------------------- orders
+  function warranty(x) {
+    if (!x.cardCode || !x.madeAt || x.product === 'change') return '';
+    var edits = x.editsSinceMade || [], until = x.madeAt + 365 * DAY, freeEnds = x.madeAt + 30 * DAY;
+    var freeUsed = edits.length && edits[0] <= freeEnds ? 1 : 0, paid = edits.length - freeUsed;
+    var recorded = S.d.sales.filter(function (y) { return y.cardCode === x.cardCode && y.product === 'change'; }).reduce(function (n, y) { return n + y.qty; }, 0);
+    var h = '<div class="small"><b>Made ' + esc(day(x.madeAt)) + '.</b> ' + (Date.now() <= until ? 'Free replacement until ' + esc(day(until)) + '.' : 'The free replacement year ended ' + esc(day(until)) + '.') + '<br>'
+      + (edits.length ? 'Changed ' + edits.length + (edits.length === 1 ? ' time' : ' times') + ' since it was made' + (freeUsed ? ', the first one free' : '') + '.' + (paid ? ' ' + paid + ' at $5 each, ' + recorded + ' recorded.' : '') : (Date.now() <= freeEnds ? 'No changes yet. The first change is free until ' + esc(day(freeEnds)) + ', then $5 each.' : 'No changes yet. Changes are $5 each.'))
+      + (x.replacements.length ? '<br>Replacements: ' + x.replacements.map(function (r) { return esc(day(r.at)) + ' by ' + esc(r.by) + (r.free ? ' (free)' : ' (after the year)'); }).join(', ') + '.' : '') + '</div>';
+    return { html: h, feeDue: Math.max(0, paid - recorded) };
+  }
+  function orderItem(x) {
+    if (S.edit === x.id) return '<article class="item">' + orderForm(x) + '</article>';
+    var w = warranty(x), seller = owner() && x.seller !== S.me.id;
+    var split = !x.paid || x.share === 100 ? '' : owner() ? esc(x.sellerName) + ' keeps ' + money(x.sellerPart) + ', your share ' + money(x.ownerPart) + '.' : 'You keep ' + money(x.sellerPart) + ', ' + esc(S.d.money.ownerName || 'the owner') + '\'s share ' + money(x.ownerPart) + '.';
+    var h = '<article class="item"><div class="meta"><span>' + esc(x.num) + '</span><span>' + esc(day(x.createdAt)) + '</span>' + (seller ? '<span>sold by ' + esc(x.sellerName) + '</span>' : '')
+      + '<span class="chip ' + (x.status === 'done' ? 'ok' : x.status === 'made' ? '' : 'gold') + '">' + STATUS[x.status] + '</span><span class="chip ' + (x.paid ? 'ok' : 'bad') + '">' + (x.paid ? 'Paid' + (x.method ? ', ' + METHOD[x.method] : '') : 'Not paid') + '</span></div>'
+      + '<h2>' + esc(x.customer) + '</h2><div class="line2">' + (x.qty > 1 ? x.qty + ' × ' : '') + esc(productName(x.product)) + ' · ' + money(x.price) + '</div>'
+      + (x.card ? '<div class="small">Card: ' + esc(x.card.name) + ', ' + esc(kindName(x.card.type).toLowerCase()) + (x.card.off ? ' (switched off)' : '') + ' · <a href="/c/?k=' + esc(x.cardCode) + '" target="_blank" rel="noopener">open it</a></div>' : '')
+      + (split ? '<div class="small">' + split + '</div>' : '') + (w ? w.html : '') + (x.note ? '<div class="note">' + esc(x.note) + '</div>' : '')
+      + '<div class="acts">';
+    if (!x.paid) h += '<button class="btn gold" type="button" data-pay="cash" data-id="' + x.id + '">Paid in cash</button><button class="btn line" type="button" data-pay="cashapp" data-id="' + x.id + '">Paid by Cash App</button>';
+    if (x.status === 'todo') h += '<button class="btn line" type="button" data-status="made" data-id="' + x.id + '">Mark made</button>';
+    else if (x.status === 'made') h += '<button class="btn line" type="button" data-status="done" data-id="' + x.id + '">Mark delivered</button>';
+    if (x.cardCode && x.product !== 'change') h += '<button class="btn line" type="button" data-act="replace" data-id="' + x.id + '">Log a replacement</button>';
+    if (w && w.feeDue && products().some(function (p) { return p.id === 'change' && !p.hidden; })) h += '<button class="btn line" type="button" data-act="fee" data-id="' + x.id + '">Record a ' + money(unitPrice('change')) + ' change fee</button>';
+    return h + '<button class="btn line" type="button" data-act="editOrder" data-id="' + x.id + '">Change details</button></div></article>';
+  }
+  function orderForm(x) {
+    var isNew = !x, sell = products().filter(function (p) { return !p.hidden; });
+    if (isNew) { var first = sell.filter(function (p) { return p.id === 'sticker'; })[0] || sell[0] || { id: '', price: 0 }; x = { product: first.id, qty: 1, price: first.price, customer: '', paid: false, method: '', status: 'todo', note: '' }; }
+    if (!sell.some(function (p) { return p.id === x.product; })) sell = sell.concat([{ id: x.product, name: productName(x.product) }]);
+    var pv = x.paid ? (x.method || 'other') : '';
+    return '<form class="form" data-form="order" data-id="' + (isNew ? 'new' : x.id) + '" novalidate><h2>' + (isNew ? 'Add an order' : 'Change order ' + esc(x.num)) + '</h2>'
+      + (isNew ? '<p class="small">For anything not written in Tagsmith, like stickers and stands. Cards record their sale in Tagsmith right after they are written.</p>' : '')
+      + '<label for="o-product">Item</label><select id="o-product" name="product">' + sell.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === x.product ? ' selected' : '') + '>' + esc(p.name) + (p.price != null ? ' (' + money(p.price) + ')' : '') + '</option>'; }).join('') + '</select>'
+      + '<div class="grid2"><div><label for="o-qty">How many</label><input type="text" id="o-qty" name="qty" inputmode="numeric" value="' + esc(x.qty) + '"></div><div><label for="o-price">Total price <small>($)</small></label><input type="text" id="o-price" name="price" inputmode="decimal" value="' + esc(dollars(x.price)) + '"></div></div>'
+      + '<label for="o-customer">Customer</label><input type="text" id="o-customer" name="customer" maxlength="120" value="' + esc(x.customer) + '" autocomplete="off">'
+      + '<div class="grid2"><div><label for="o-paid">Payment</label><select id="o-paid" name="paid">' + [['', 'Not paid yet'], ['cash', 'Paid in cash'], ['cashapp', 'Paid by Cash App'], ['other', 'Paid another way']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === pv ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div><label for="o-status">Where it stands</label><select id="o-status" name="status">' + ['todo', 'made', 'done'].map(function (s) { return '<option value="' + s + '"' + (s === x.status ? ' selected' : '') + '>' + STATUS[s] + '</option>'; }).join('') + '</select></div></div>'
+      + '<label for="o-note">Note <small>(optional)</small></label><textarea id="o-note" name="note" maxlength="1000">' + esc(x.note) + '</textarea>'
+      + '<div class="err" id="o-err" role="alert" hidden></div>'
+      + '<div class="acts"><button class="btn gold" type="submit">' + (isNew ? 'Add order' : 'Save changes') + '</button><button class="btn line" type="button" data-act="cancelEdit">Cancel</button></div></form>';
+  }
+  function orderMatch(x) {
+    var f = S.f.orders, okF = f === 'all' || (f === 'unpaid' ? !x.paid : x.status === f);
+    return okF && hit('orders', [x.num, x.customer, productName(x.product), x.sellerName, x.card ? x.card.name : '', x.note]);
+  }
+  function ordersList() {
+    if (!S.d.sales.length) return '<p class="empty">No orders yet. When a card is written in Tagsmith, its sale is recorded right there and shows up here. Use Add an order for stickers, stands and anything else.</p>';
+    var list = S.d.sales.filter(orderMatch);
+    return list.length ? list.map(orderItem).join('') : '<p class="empty">No orders match.</p>';
+  }
+  function ordersView() {
+    var s = S.d.sales, sum = function (l) { return l.reduce(function (n, x) { return n + x.price; }, 0); };
+    return '<h1>Orders</h1><p class="sub">' + (owner() ? 'Every sale, by you and your team.' : 'Every sale you have made.') + ' Mark them paid, made and delivered, and keep track of warranty, changes and replacements.</p>'
+      + '<div class="tally"><div><b>' + money(sum(s.filter(function (x) { return x.paid; }))) + '</b><span>Paid</span></div><div><b>' + money(sum(s.filter(function (x) { return !x.paid; }))) + '</b><span>Not paid yet</span></div><div><b>' + s.filter(function (x) { return x.status === 'todo'; }).length + '</b><span>To make</span></div></div>'
+      + '<div class="acts"><button class="btn gold" type="button" data-act="addOrder">Add an order</button>' + (s.length ? '<button class="btn line" type="button" data-act="csv">Download spreadsheet</button>' : '') + '</div>'
+      + (S.edit === 'new' ? orderForm(null) : '')
+      + (s.length ? searchBox('orders', 'Search name, number or item') + filters('orders', [['all', 'All'], ['todo', 'To make'], ['made', 'Made'], ['done', 'Delivered'], ['unpaid', 'Not paid']]) : '')
+      + '<div id="list">' + ordersList() + '</div>';
+  }
+  function ordersCsv() {
+    var rows = [['Number', 'Date', 'Customer', 'Item', 'Quantity', 'Price', 'Paid', 'How paid', 'Status', 'Sold by', 'Seller keeps', 'Owner share', 'Card link', 'Changes since made', 'Replacements', 'Note']];
+    S.d.sales.forEach(function (x) {
+      rows.push([x.num, day(x.createdAt), x.customer, productName(x.product), x.qty, dollars(x.price), x.paid ? 'yes' : 'no', x.paid ? METHOD[x.method] || '' : '', STATUS[x.status], x.sellerName, dollars(x.sellerPart), dollars(x.ownerPart), x.cardCode ? 'https://etchwelltap.com/c/?k=' + x.cardCode : '', (x.editsSinceMade || []).length, x.replacements.length, x.note]);
+    });
+    download('etchwell-orders-' + today() + '.csv', rows.map(function (r) { return r.map(function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n'), 'text/csv');
+    toast('Spreadsheet downloaded');
+  }
+
+  // ---------------------------------------------------------------- cards
+  function cardItem(c) {
+    var sid = 'c' + c.code, sale = S.d.sales.filter(function (x) { return x.cardCode === c.code && x.product !== 'change'; })[0];
+    var HK = { create: 'Saved', edit: 'Changed', off: 'Switched off', on: 'Switched on' };
+    return '<article class="item"><div class="meta"><span>' + esc(c.num) + '</span><span class="chip ' + (c.off ? 'mute' : 'ok') + '">' + (c.off ? 'Switched off' : 'Online') + '</span><span>saved ' + esc(ago(c.updatedAt)) + (c.updatedBy ? ' by ' + esc(c.updatedBy) : '') + '</span></div>'
+      + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc(kindName(c.type)) + ' · ' + c.edits.length + (c.edits.length === 1 ? ' change' : ' changes') + '</div>'
+      + (sale ? '<div class="small">Sold ' + esc(day(sale.createdAt)) + (owner() ? ' by ' + esc(sale.sellerName) : '') + ' for ' + money(sale.price) + (sale.paid ? ', paid.' : ', not paid yet.') + '</div>' : '')
+      + (S.shown[sid] ? '<ul class="hist">' + (c.history || []).slice().reverse().map(function (h) { return '<li>' + HK[h.kind] + (h.by ? ' by ' + esc(h.by) : '') + ' <span>' + esc(day(h.at)) + ', ' + esc(new Date(h.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + '</span></li>'; }).join('') + '</ul>' : '')
+      + '<div class="acts"><a class="btn line" href="/c/?k=' + esc(c.code) + '" target="_blank" rel="noopener">Open their card</a><button class="btn line" type="button" data-show="' + sid + '">' + (S.shown[sid] ? 'Hide history' : 'History') + '</button>'
+      + (owner() ? '<button class="btn line" type="button" data-card="' + (c.off ? 'on' : 'off') + '" data-code="' + esc(c.code) + '">' + (c.off ? 'Switch on' : 'Switch off') + '</button>' : '') + '</div></article>';
+  }
+  function cardsList() {
+    if (!S.d.cards.length) return '<p class="empty">No cards online yet. Cards saved in Tagsmith while signed in show up here.</p>';
+    var list = S.d.cards.filter(function (c) { return hit('cards', [c.num, c.name, kindName(c.type), c.updatedBy]); });
+    return list.length ? list.map(cardItem).join('') : '<p class="empty">No cards match.</p>';
+  }
+  function cardsView() {
+    return '<h1>Cards</h1><p class="sub">Every card saved online, newest first. To change what a card says, open it in Tagsmith and save: the customer\'s card updates straight away.' + (owner() ? ' Switching a card off shows a notice instead of their page, for a card that was never paid for or was lost. You can switch it back on any time.' : '') + '</p>'
+      + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
+  }
+
+  // ---------------------------------------------------------------- money
+  function moneyView() {
+    var m = S.d.money, h = '<h1>Money</h1>';
+    if (!owner()) {
+      var me = m.me, on = m.ownerName || 'The owner';
+      h += '<p class="sub">You take the payment and keep ' + (100 - m.share) + '% of each sale. ' + esc(on) + '\'s share is ' + m.share + '%. Pay ' + esc(on) + ' his share and he records it here.</p>'
+        + '<div class="tally"><div><b>' + money(me.collected) + '</b><span>You collected</span></div><div class="big"><b>' + money(me.theirs) + '</b><span>Yours to keep</span></div><div><b>' + money(me.yours) + '</b><span>' + esc(on) + '\'s share</span></div><div><b>' + money(me.received) + '</b><span>Paid to ' + esc(on) + '</span></div><div class="big"><b>' + money(Math.max(0, me.owes)) + '</b><span>You still owe</span></div></div>'
+        + '<p class="small">' + me.sold + (me.sold === 1 ? ' item' : ' items') + ' sold and paid for.' + (me.unpaidSales ? ' ' + me.unpaidSales + (me.unpaidSales === 1 ? ' order is' : ' orders are') + ' not paid yet and will count once marked paid. <button class="tx" type="button" data-goto="orders:unpaid">See them</button>' : '') + '</p>';
+    } else {
+      var t = m.totals;
+      h += '<p class="sub">Your team takes payment for what they sell, keeps ' + (100 - m.share) + '% and owes you ' + m.share + '%. Your own sales are all yours. Only paid orders count.</p>'
+        + '<div class="tally"><div class="big"><b>' + money(t.yours) + '</b><span>Your money</span></div><div class="big"><b>' + money(t.owed) + '</b><span>Owed to you by your team</span></div><div><b>' + money(m.me.collected) + '</b><span>From your own sales</span></div><div><b>' + money(t.teamKept) + '</b><span>Kept by your team</span></div></div>'
+        + '<h3>Your team</h3>' + (m.team.length ? m.team.map(function (p) {
+          return '<article class="item"><div class="meta"><span>' + p.sold + (p.sold === 1 ? ' item' : ' items') + ' sold</span>' + (p.off ? '<span class="chip mute">Switched off</span>' : '') + (p.unpaidSales ? '<span class="chip bad">' + p.unpaidSales + ' not paid yet</span>' : '') + '</div><h2>' + esc(p.name) + '</h2>'
+            + '<div class="small">Collected <b>' + money(p.collected) + '</b> · kept <b>' + money(p.theirs) + '</b> · your share <b>' + money(p.yours) + '</b> · paid you <b>' + money(p.received) + '</b></div>'
+            + '<div class="line2">' + (p.owes > 0 ? 'Owes you ' + money(p.owes) : p.owes < 0 ? 'Paid you ' + money(-p.owes) + ' ahead' : 'All square') + '</div>'
+            + (S.pay === p.id ? '<form class="form" data-form="pay" data-id="' + p.id + '" novalidate><label for="p-amt">How much did ' + esc(p.name) + ' pay you? <small>($)</small></label><input type="text" id="p-amt" name="amount" inputmode="decimal" value="' + (p.owes > 0 ? dollars(p.owes) : '') + '"><label for="p-note">Note <small>(optional)</small></label><input type="text" id="p-note" name="note" maxlength="200" placeholder="Cash, Cash App…"><div class="err" id="p-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Record payment</button><button class="btn line" type="button" data-act="cancelPay">Cancel</button></div></form>'
+              : '<div class="acts"><button class="btn ' + (p.owes > 0 ? 'gold' : 'line') + '" type="button" data-act="pay" data-id="' + p.id + '">Record a payment from ' + esc(p.name) + '</button></div>') + '</article>';
+        }).join('') : '<p class="empty">When your team sells, what they collected and what they owe you shows here. Add people in Team.</p>');
+    }
+    h += '<h3>Payments' + (owner() ? ' from your team' : ' to ' + esc(m.ownerName || 'the owner')) + '</h3>' + (m.payments.length ? '<ul class="log">' + m.payments.map(function (p) { return '<li>' + (owner() ? esc(p.person) + ' paid you ' : 'You paid ') + money(p.amount) + (p.note ? ' · ' + esc(p.note) : '') + '<span>' + esc(day(p.at)) + '</span></li>'; }).join('') + '</ul>' : '<p class="empty" style="margin-top:4px">None yet.</p>');
+    return h;
+  }
+
+  // ---------------------------------------------------------------- team
+  function keyBox(nk) {
+    var msg = 'Your Etchwell sign-in key: ' + nk.key + '\n\nIn Tagsmith: Tools, Online shop, Sign in, then paste it. You can also use it at etchwelltap.com/dev';
+    return '<div class="keybox"><b>' + esc(nk.name) + '\'s sign-in key</b><code>' + esc(nk.key) + '</code><p class="small">Send it to ' + esc(nk.name) + ' now: it is only shown this once. In Tagsmith they tap Tools, Online shop, Sign in, and paste it. If it is ever lost, make a new one.</p>'
+      + '<div class="acts"><button class="btn gold" type="button" data-act="copyNew">Copy key</button><a class="btn line" href="sms:?&amp;body=' + esc(encodeURIComponent(msg)) + '">Text it to them</a><button class="btn line" type="button" data-act="hideKey">Done</button></div></div>';
+  }
+  function teamView() {
+    return '<h1>Team</h1><p class="sub">Everyone who can sign in. Each person has their own key for Tagsmith and this page. They see requests, cards, their own orders and their own money. Prices, the split and the team stay yours.</p>'
+      + (S.newKey ? keyBox(S.newKey) : '')
+      + '<form class="form" data-form="person" novalidate><label for="t-name">Add someone</label><input type="text" id="t-name" name="name" maxlength="60" placeholder="Their name" autocomplete="off"><div class="err" id="t-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Add and make their key</button></div></form>'
+      + S.d.people.map(function (p) {
+        return '<article class="item"><div class="meta"><span>' + (p.role === 'owner' ? 'Owner' : 'Team') + '</span><span>since ' + esc(day(p.createdAt)) + '</span>' + (p.seenAt ? '<span>last active ' + esc(ago(p.seenAt)) + '</span>' : '') + '<span class="chip ' + (p.offAt ? 'mute' : 'ok') + '">' + (p.offAt ? 'Switched off' : 'Can sign in') + '</span></div><h2>' + esc(p.name) + '</h2>'
+          + (p.role === 'owner' ? '' : '<div class="acts"><button class="btn line" type="button" data-person="newkey" data-id="' + p.id + '">Make a new key</button><button class="btn line" type="button" data-person="' + (p.offAt ? 'on' : 'off') + '" data-id="' + p.id + '">' + (p.offAt ? 'Switch on' : 'Switch off') + '</button></div><p class="small">A new key stops the old one working. Switching someone off stops their key until you switch them back on.</p>') + '</article>';
+      }).join('');
+  }
+
+  // ---------------------------------------------------------------- activity
+  function activityList() {
+    var list = S.d.activity.filter(function (a) { return hit('activity', [a.text, a.by]); });
+    if (!list.length) return '<p class="empty">' + (S.d.activity.length ? 'Nothing matches.' : 'Nothing yet.') + '</p>';
+    var last = '', h = '';
+    list.forEach(function (a) {
+      var d = day(a.at), label = d === day(Date.now()) ? 'Today' : d === day(Date.now() - DAY) ? 'Yesterday' : d;
+      if (label !== last) { h += (last ? '</ul>' : '') + '<div class="day">' + esc(label) + '</div><ul class="log">'; last = label; }
+      h += '<li>' + esc(a.text) + '<span>' + (a.by ? esc(a.by) : 'Website') + ' · ' + esc(new Date(a.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })) + '</span></li>';
+    });
+    return h + '</ul>';
+  }
+  function activityView() {
+    return '<h1>Activity</h1><p class="sub">' + (owner() ? 'Everything done in the shop, newest first: cards, sales, payments, requests and team changes.' : 'Everything you have done, newest first.') + '</p>'
+      + searchBox('activity', 'Search') + '<div id="list">' + activityList() + '</div>';
+  }
+
+  // ---------------------------------------------------------------- settings
+  function settingsView() {
+    var st = S.d.settings;
+    return '<h1>Settings</h1><p class="sub">Prices fill in when a sale is recorded, and can still be changed on each sale for deals like three for $25. A new split only applies to sales from now on.</p>'
+      + '<form class="form" data-form="settings" novalidate><label for="s-share">Your share of what your team sells <small>(%)</small></label><input type="text" id="s-share" name="share" inputmode="numeric" value="' + esc(st.share) + '" style="max-width:120px">'
+      + '<p class="small" id="s-split">They keep ' + (100 - st.share) + '%. A ' + money(2500) + ' card: they keep ' + money(Math.round(2500 * (100 - st.share) / 100)) + ', you get ' + money(Math.round(2500 * st.share / 100)) + '.</p>'
+      + '<label>Products and prices</label><div id="s-products">' + st.products.map(prodRow).join('') + '</div>'
+      + '<div class="acts"><button class="btn line" type="button" data-act="addProduct">Add a product</button></div>'
+      + '<div class="err" id="s-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Save prices and split</button></div></form>'
+      + '<h3>Backup</h3><p class="sub">Everything in the shop in one file: cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">Download a backup</button></div>';
+  }
+  function prodRow(p) {
+    return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
+  }
+
+  var VIEWS = { requests: requestsView, orders: ordersView, cards: cardsView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var LISTS = { orders: ordersList, cards: cardsList, activity: activityList };
+
+  // ---------------------------------------------------------------- forms
+  function formErr(id, msg) { var el = $(id); if (!el) return toast(msg); el.textContent = msg; el.hidden = !msg; if (msg) el.scrollIntoView({ block: 'nearest' }); }
+  function submitOrder(form) {
+    var g = function (n) { return form.elements[n].value; }, id = form.dataset.id;
+    var qty = /^\d{1,3}$/.test(g('qty').trim()) ? +g('qty').trim() : 0, price = cents(g('price')), customer = g('customer').trim(), paid = g('paid');
+    if (qty < 1) return formErr('o-err', 'Enter how many, from 1 to 999.');
+    if (price === null) return formErr('o-err', 'Enter the total price, like 25 or 24.50.');
+    if (!customer) return formErr('o-err', 'Enter the customer\'s name.');
+    var body = { product: g('product'), qty: qty, price: price, customer: customer, paid: !!paid, method: paid, status: g('status'), note: g('note').trim() };
+    form.querySelector('[type=submit]').disabled = true;
+    var p = id === 'new' ? api('POST', '/api/sales', body) : api('PUT', '/api/sales/' + id, body);
+    p.then(function () { S.edit = null; return act(Promise.resolve(), id === 'new' ? 'Order added' : 'Order saved'); })
+      .catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('o-err', e.message); });
+  }
+  function submitSettings(form) {
+    var share = form.elements.share.value.trim();
+    if (!/^\d{1,3}$/.test(share) || +share > 100) return formErr('s-err', 'Your share must be a whole number from 0 to 100.');
+    var rows = Array.prototype.slice.call(form.querySelectorAll('.prod')), out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i], name = r.querySelector('[name=pname]').value.trim(), price = cents(r.querySelector('[name=pprice]').value);
+      if (!name) return formErr('s-err', 'Every product needs a name.');
+      if (price === null) return formErr('s-err', 'Check the price for ' + name + '. Use a number like 25 or 24.50.');
+      out.push(Object.assign({ id: r.dataset.pid, name: name, price: price }, r.querySelector('[name=psell]').checked ? {} : { hidden: true }));
+    }
+    if (!out.some(function (p) { return !p.hidden; })) return formErr('s-err', 'Keep at least one product for sale.');
+    form.querySelector('[type=submit]').disabled = true;
+    api('PUT', '/api/settings', { share: +share, products: out }).then(function () { return act(Promise.resolve(), 'Prices and split saved'); })
+      .catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('s-err', e.message); });
+  }
+  document.addEventListener('submit', function (e) {
+    var form = e.target, kind = form.dataset.form; if (!kind) return;
+    e.preventDefault();
+    if (kind === 'signin') return signIn(form.elements.key.value);
+    if (kind === 'setup') {
+      var name = form.elements.name.value.trim(); if (!name) return;
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/setup', { name: name }).then(function (j) { S.setupKey = j.key; try { localStorage.setItem('ew.key', j.key); } catch (x) { } showSetupKey(j.me.name); })
+        .catch(function (x) { signedOut(x.status === 409 ? 'Someone has already set up this shop. Sign in with your key.' : x.message); });
+    }
+    if (kind === 'order') return submitOrder(form);
+    if (kind === 'settings') return submitSettings(form);
+    if (kind === 'pay') {
+      var amount = cents(form.elements.amount.value);
+      if (!amount) return formErr('p-err', 'Enter how much they paid you, like 15 or 12.50.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/payments', { person: +form.dataset.id, amount: amount, note: form.elements.note.value.trim() }).then(function () { S.pay = null; return act(Promise.resolve(), 'Payment recorded'); })
+        .catch(function (x) { if (x.status === 401) return fail(x); form.querySelector('[type=submit]').disabled = false; formErr('p-err', x.message); });
+    }
+    if (kind === 'person') {
+      var nm = form.elements.name.value.trim(); if (!nm) return formErr('t-err', 'Enter their name.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/people', { name: nm }).then(function (j) { S.newKey = { name: j.person.name, key: j.key }; return act(Promise.resolve(), j.person.name + ' added'); })
+        .catch(function (x) { if (x.status === 401) return fail(x); form.querySelector('[type=submit]').disabled = false; formErr('t-err', x.message); });
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.id === 'q' && LISTS[t.dataset.q]) { S.q[t.dataset.q] = t.value; $('list').innerHTML = LISTS[t.dataset.q](); return; }
+    var form = t.form;
+    if (form && form.dataset.form === 'order' && form.dataset.id === 'new') {
+      if (t.name === 'price') form.dataset.touched = '1';
+      else if ((t.name === 'product' || t.name === 'qty') && !form.dataset.touched) { var q = /^\d{1,3}$/.test(form.elements.qty.value.trim()) ? +form.elements.qty.value.trim() : 1; form.elements.price.value = dollars(unitPrice(form.elements.product.value) * Math.max(1, q)); }
+    }
+    if (form && form.dataset.form === 'settings') {
+      if (t.name === 'share' && /^\d{1,3}$/.test(t.value.trim()) && +t.value <= 100) { var sh = +t.value; $('s-split').textContent = 'They keep ' + (100 - sh) + '%. A $25 card: they keep ' + money(Math.round(2500 * (100 - sh) / 100)) + ', you get ' + money(Math.round(2500 * sh / 100)) + '.'; }
+      if (t.name === 'psell') t.closest('.prod').classList.toggle('off', !t.checked);
+    }
+  });
+  document.addEventListener('change', function (e) { if (e.target.name === 'product' || e.target.name === 'psell') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+
+  // ---------------------------------------------------------------- buttons
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled) return;
+    var d = b.dataset, a = d.act, id = d.id ? +d.id : null;
+    if (b.type === 'submit') return;
+    if (a === 'retry') return signedOut('');
+    if (a === 'copySetup') return copy(S.setupKey, 'Key');
+    if (a === 'continue') return signIn(S.setupKey);
+    if (a === 'out') return signOut();
+    if (a === 'copyKey') return copy(S.key, 'Your key');
+    if (a === 'refresh') { S.msg = ''; return load().then(function () { toast('Up to date'); }); }
+    if (d.view) { S.view = d.view; S.edit = null; S.pay = null; S.err = ''; render(); return window.scrollTo(0, 0); }
+    if (d.goto) { var g = d.goto.split(':'); S.view = g[0]; S.f[g[0]] = g[1]; render(); return window.scrollTo(0, 0); }
+    if (d.filter) { var f = d.filter.split(':'); S.f[f[0]] = f[1]; return render(); }
+    if (d.show) { S.shown[d.show] = !S.shown[d.show]; return render(); }
+    if (d.req) { b.disabled = true; return act(api('POST', '/api/requests/' + id, { status: d.req }), { doing: 'Started', done: 'Marked done', dismissed: 'Dismissed', new: 'Reopened' }[d.req]); }
+    if (d.pay) { b.disabled = true; return act(api('PUT', '/api/sales/' + id, { paid: true, method: d.pay }), 'Marked paid'); }
+    if (d.status) { b.disabled = true; return act(api('PUT', '/api/sales/' + id, { status: d.status }), d.status === 'made' ? 'Marked made' : 'Marked delivered'); }
+    if (a === 'replace') { b.disabled = true; return act(api('POST', '/api/sales/' + id + '/replacement'), 'Replacement logged'); }
+    if (a === 'fee') {
+      var x = S.d.sales.filter(function (y) { return y.id === id; })[0]; b.disabled = true;
+      return act(api('POST', '/api/sales', { cardCode: x.cardCode, product: 'change', qty: 1, price: unitPrice('change'), customer: x.customer, paid: false, method: '', status: 'done', note: 'Change fee for ' + x.num }), 'Change fee added. Mark it paid when they pay.');
+    }
+    if (a === 'addOrder') { S.edit = 'new'; render(); var fo = $('o-product'); if (fo) { fo.closest('form').scrollIntoView({ block: 'start' }); } return; }
+    if (a === 'editOrder') { S.edit = id; return render(); }
+    if (a === 'cancelEdit') { S.edit = null; return render(); }
+    if (a === 'csv') return ordersCsv();
+    if (d.card) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/' + d.card), d.card === 'off' ? 'Card switched off' : 'Card switched on'); }
+    if (a === 'pay') { S.pay = id; render(); var pa = $('p-amt'); if (pa) pa.focus(); return; }
+    if (a === 'cancelPay') { S.pay = null; return render(); }
+    if (d.person) {
+      b.disabled = true;
+      if (d.person === 'newkey') return api('POST', '/api/people/' + id + '/newkey').then(function (j) { S.newKey = { name: j.person.name, key: j.key }; return act(Promise.resolve(), 'New key made'); }).catch(fail);
+      return act(api('POST', '/api/people/' + id + '/' + d.person), d.person === 'off' ? 'Switched off' : 'Switched on');
+    }
+    if (a === 'copyNew') return copy(S.newKey.key, 'Key');
+    if (a === 'hideKey') { S.newKey = null; return render(); }
+    if (a === 'addProduct') {
+      var box = $('s-products'), pid = 'p' + Date.now().toString(36);
+      box.insertAdjacentHTML('beforeend', prodRow({ id: pid, name: '', price: 0 }));
+      var n = box.querySelector('[data-pid="' + pid + '"] [name=pname]'); n.value = ''; n.placeholder = 'Product name'; box.querySelector('[data-pid="' + pid + '"] [name=pprice]').value = ''; n.focus(); return;
+    }
+    if (a === 'export') { b.disabled = true; return api('GET', '/api/export').then(function (j) { b.disabled = false; download('etchwell-backup-' + today() + '.json', JSON.stringify(j, null, 1), 'application/json'); toast('Backup downloaded'); }).catch(fail); }
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me && S.d && !S.edit && !S.pay && !S.busy) load(); });
+  if (S.key) signIn(S.key); else signedOut('');
+})();
+</script>
+</body>
+</html>
