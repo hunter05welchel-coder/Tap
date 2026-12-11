@@ -86,6 +86,37 @@ const call = async (method, path, { key, body, raw, type } = {}) => {
   // the list for syncing phones, and the owner's export
   r = await call('GET', '/api/cards', { key: dana2 }); assert.strictEqual(r.data.cards.length, 30); assert.ok(r.data.cards.every(c => c.code && c.num && c.payload));
   r = await call('GET', '/api/export', { key: owner }); assert.strictEqual(r.data.cards.length, 30); assert.strictEqual(r.data.changes.length, 34); assert.ok(!JSON.stringify(r.data).includes('key_hash'));
+
+  // ---- requests from the website's Build your card page
+  const send = body => call('POST', '/api/requests', { body });
+  const good = { type: 'b', name: 'Zoe Park', payload: 'Zoe_Park~Florist~~~~~~~~~~c2', contact: { name: 'Zoe', phone: '386 555 0123', email: '' }, note: 'Two cards please', wantsPhoto: true };
+  r = await send(good); assert.strictEqual(r.status, 201); assert.match(r.data.ref, /^R-\d{4}$/); const zoeRef = r.data.ref;
+  // what's missing is explained; nothing is saved
+  assert.match((await send({ ...good, type: 'zz' })).data.error, /Choose what/);
+  assert.match((await send({ ...good, name: ' ' })).data.error, /name for the card/);
+  assert.match((await send({ ...good, payload: '' })).data.error, /too long/);
+  assert.match((await send({ ...good, contact: { name: '', phone: '3865550123' } })).data.error, /Add your name/);
+  assert.match((await send({ ...good, contact: { name: 'Zoe', phone: '12', email: 'nope' } })).data.error, /phone number or email/);
+  assert.strictEqual((await send({ ...good, contact: { name: 'Zoe', phone: '', email: 'zoe@flowers.com' } })).status, 201, 'an email alone is enough');
+  assert.strictEqual((await send('not json')).status, 400);
+  // a spam robot fills the hidden field: told it worked, but nothing is saved
+  r = await send({ ...good, website: 'http://spam.example' }); assert.strictEqual(r.status, 201); assert.strictEqual(r.data.ref, 'R-0000');
+  // only the shop can read requests
+  assert.strictEqual((await call('GET', '/api/requests')).status, 401);
+  r = await call('GET', '/api/requests', { key: owner }); assert.strictEqual(r.data.requests.length, 2);
+  const zoe = r.data.requests.find(x => x.ref === zoeRef);
+  assert.deepStrictEqual([zoe.status, zoe.name, zoe.contact.phone, zoe.note, zoe.wantsPhoto, zoe.type], ['new', 'Zoe Park', '386 555 0123', 'Two cards please', true, 'b']);
+  assert.ok(!('sender' in zoe), 'the hashed connection id is never shown');
+  // a team member can move it along; the card's code is recorded
+  r = await call('POST', '/api/requests/' + zoe.id, { key: dana2, body: { status: 'doing', cardCode: ann.code } }); assert.deepStrictEqual([r.data.request.status, r.data.request.statusBy, r.data.request.cardCode], ['doing', 'Dana', ann.code]);
+  r = await call('POST', '/api/requests/' + zoe.id, { key: owner, body: { status: 'done' } }); assert.deepStrictEqual([r.data.request.status, r.data.request.cardCode], ['done', ann.code]);
+  assert.strictEqual((await call('POST', '/api/requests/' + zoe.id, { key: owner, body: { status: 'eaten' } })).status, 400);
+  assert.strictEqual((await call('POST', '/api/requests/99999', { key: owner, body: { status: 'done' } })).status, 404);
+  assert.strictEqual((await call('POST', '/api/requests/' + zoe.id, { body: { status: 'done' } })).status, 401);
+  // five an hour from one connection, then a polite stop
+  for (let i = 0; i < 3; i++) assert.strictEqual((await send(good)).status, 201);
+  r = await send(good); assert.strictEqual(r.status, 429); assert.match(r.data.error, /wait an hour/);
+  assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
   // the phone app's preflight check is answered
   const pre = await fetch(BASE + '/api/cards', { method: 'OPTIONS' }); assert.strictEqual(pre.status, 204); assert.match(pre.headers.get('access-control-allow-headers'), /authorization/);
   // the website itself still works

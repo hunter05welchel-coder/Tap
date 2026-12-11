@@ -354,11 +354,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.setAttribute('content', getComputedStyle(root).getPropertyValue('--page').trim() || '#000000');
   }
-  // A sample card lets the visitor flip through every theme and colour, then text their pick to the owner.
+  // A sample card lets the visitor flip through every theme and colour, then build their own card with the one they like.
   function buildPicker(d, fi, ci) {
     if (picker) picker.remove();
     picker = el('div', 'pick');
-    var first = d.name.trim().split(/\s+/)[0];
     var head = el('button', 'pick-head'); head.type = 'button';
     var label = el('div'), title = el('b', null, 'Try a style'), now = el('span');
     label.appendChild(title); label.appendChild(now); head.appendChild(label); head.appendChild(el('i', null, '\u2304'));
@@ -377,11 +376,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
         b.onclick = function () { ci = i; paint(); };
         cols.appendChild(b);
       });
-      var msg = 'Hi ' + first + ', I would like a card like yours. Theme: ' + fam[1] + '. Colour: ' + col[0] + '.';
-      if (tel(d.phone)) { cta.href = 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent(msg); cta.style.display = ''; }
-      else if (/^[^\s@]+@[^\s@]+$/.test(d.email)) { cta.href = 'mailto:' + d.email + '?subject=' + encodeURIComponent('A card like yours') + '&body=' + encodeURIComponent(msg); cta.style.display = ''; }
-      else cta.style.display = 'none';
-      cta.textContent = 'Send ' + first + ' this choice';
+      cta.href = '../build/?look=' + encodeURIComponent(fam[0] + ci);   // the builder opens with this look already picked
+      cta.textContent = 'Build your card with this look';
     }
     CATALOG.forEach(function (fam, i) {
       var b = el('button', 'pick-fam', fam[1]); b.type = 'button';

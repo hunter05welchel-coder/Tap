@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0c">
+<title>Build your card · Etchwell</title>
+<meta name="description" content="Fill in what goes on your tap card, pick your look, and send it to Etchwell to be made.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<style>
+@font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #0b0b0c; --panel: #141415; --field: #1b1b1d; --ink: #f1e9d8; --mute: #aba28f; --gold: #cfa953; --gold-2: #f0dca0; --line: rgba(207, 169, 83, .28); --bad: #f08a7a; --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", "Avenir Next", system-ui, sans-serif; }
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 17px/1.55 var(--sans); }
+a { color: var(--gold-2); }
+button, input, select, textarea { font: inherit; color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px 120px; }
+header.brand { padding: 24px 0 20px; border-bottom: 1px solid var(--line); }
+header.brand a { display: inline-flex; align-items: center; gap: 14px; text-decoration: none; }
+header.brand img { width: 42px; height: 42px; display: block; }
+header.brand b { font: 600 21px/1 var(--serif); letter-spacing: .34em; color: var(--gold-2); }
+h1 { margin: 36px 0 10px; font: 500 clamp(40px, 10vw, 60px)/1.02 var(--serif); }
+.lede { margin: 0; max-width: 34em; font-size: 18.5px; color: var(--mute); }
+ol.steps { list-style: none; display: flex; gap: 6px; margin: 28px 0 26px; padding: 0; counter-reset: s; }
+ol.steps li { counter-increment: s; flex: 1; padding-top: 10px; border-top: 2px solid var(--line); font-size: 14.5px; color: var(--mute); }
+ol.steps li::before { content: counter(s) " "; font: 600 15px/1 var(--serif); color: var(--mute); }
+ol.steps li.on, ol.steps li.done { border-top-color: var(--gold); color: var(--ink); }
+ol.steps li.on::before, ol.steps li.done::before { color: var(--gold); }
+.grid { display: grid; gap: 34px; }
+@media (min-width: 900px) { .grid.has-pv { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } .grid.has-pv .preview { position: sticky; top: 20px; } }
+h2 { margin: 0 0 6px; font: 600 28px/1.15 var(--serif); }
+.sub { margin: 0 0 18px; color: var(--mute); }
+.group { margin: 26px 0 10px; font: 600 21px/1.2 var(--serif); color: var(--gold-2); }
+.tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.tile { text-align: left; padding: 16px 18px; min-height: 92px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: pointer; }
+.tile b { display: block; font: 600 22px/1.2 var(--serif); }
+.tile span { display: block; margin-top: 4px; font-size: 15px; color: var(--mute); }
+.tile[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+label { display: block; margin: 16px 0 6px; font-size: 15.5px; font-weight: 500; }
+.opt { font-weight: 400; color: var(--mute); }
+input[type=text], input[type=tel], input[type=email], input[type=url], select, textarea { width: 100%; min-height: 50px; padding: 12px 14px; border: 1px solid #34302a; border-radius: 6px; background: var(--field); font-size: 17px; }
+textarea { min-height: 96px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: #6f6a60; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.linkrow { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr) 50px; gap: 8px; margin-top: 8px; }
+.x { min-height: 50px; border: 1px solid #34302a; border-radius: 6px; background: none; cursor: pointer; font-size: 22px; color: var(--mute); }
+.check { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; font-size: 16px; cursor: pointer; }
+.check input { width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 6px; border: 0; font-weight: 500; font-size: 16.5px; cursor: pointer; text-decoration: none; }
+.btn.gold { background: var(--gold); color: #17130a; }
+.btn.line { background: none; border: 1px solid var(--line); color: var(--gold-2); }
+.btn.small { min-height: 44px; margin-top: 10px; }
+.err { margin-top: 18px; padding: 12px 14px; border-left: 3px solid var(--bad); background: rgba(240, 138, 122, .1); color: #f6c9c1; }
+.note { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 15.5px; color: var(--mute); }
+.note b { color: var(--ink); font-weight: 500; }
+.fams { display: flex; flex-wrap: wrap; gap: 8px; }
+.fam { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: none; cursor: pointer; font-size: 15.5px; }
+.fam[aria-pressed="true"] { background: var(--gold); color: #17130a; border-color: var(--gold); }
+.cols { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.col { width: 48px; height: 48px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+.col[aria-pressed="true"] { border-color: var(--gold-2); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--gold-2); }
+.lookname { margin-top: 14px; font: 600 22px/1.2 var(--serif); }
+.preview { display: none; }
+.has-pv .preview { display: block; }
+.phone { width: 100%; max-width: 360px; margin: 0 auto; aspect-ratio: 9 / 17; border: 1px solid var(--line); border-radius: 30px; padding: 8px; background: #000; }
+.phone iframe { width: 100%; height: 100%; border: 0; border-radius: 23px; background: #050506; display: block; }
+.pvnote { margin: 10px 0 0; text-align: center; font-size: 14px; color: var(--mute); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: rgba(11, 11, 12, .94); border-top: 1px solid var(--line); }
+.bar div { max-width: 1120px; margin: 0 auto; display: flex; gap: 10px; justify-content: flex-end; }
+.bar .btn.gold { flex: 1; max-width: 360px; }
+.done { padding: 10px 0 30px; }
+.done .ref { margin: 18px 0; font: 600 44px/1 var(--serif); color: var(--gold-2); letter-spacing: .02em; }
+@media (max-width: 899px) { .grid.has-pv.pv-first .preview { order: -1; } }
+@media (prefers-reduced-motion: no-preference) { .tile, .fam, .col { transition: border-color .15s, background .15s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="brand"><a href="/shop/"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a></header>
+<h1>Build your card</h1>
+<p class="lede">Fill in what goes on it and pick your look. Hunter makes it, tests it on your phone with you, and hands it over ready to tap.</p>
+<ol class="steps" id="steps"><li>What</li><li>Details</li><li>Look</li><li>Send</li></ol>
+<div class="grid" id="grid">
+<section id="panel" aria-live="polite"></section>
+<aside class="preview" aria-label="Live preview of your card"><div class="phone"><iframe id="pv" title="Preview of your card" src="/c/#"></iframe></div><p class="pvnote">Live preview. It changes as you type.</p></aside>
+</div>
+</div>
+<div class="bar" id="bar"><div><button class="btn line" id="back" type="button">Back</button><button class="btn gold" id="next" type="button">Next</button></div></div>
+<script src="kinds.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.EtchwellKinds, KINDS = K.KINDS;
+  var panel = document.getElementById('panel'), grid = document.getElementById('grid'), pv = document.getElementById('pv');
+  var back = document.getElementById('back'), next = document.getElementById('next');
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  // Answers are kept in this browser until they are sent, so nothing is lost if the page closes or the signal drops.
+  var S = null;
+  try { S = JSON.parse(localStorage.getItem('ew.build')); } catch (e) { }
+  if (!S || typeof S !== 'object' || !S.data) S = { step: 0, type: '', data: {}, contact: { name: '', phone: '', email: '' }, note: '', look: '' };
+  var look = /[?&]look=([a-z]?\d)(?:&|$)/.exec(location.search);
+  if (look) { S.look = look[1]; for (var t in S.data) if (KINDS[t] && KINDS[t].themes) S.data[t].theme = S.look; }
+  if (S.step > 3 || (S.step > 0 && !KINDS[S.type])) S.step = 0;
+  // A product's "Build yours" button opens straight on its form.
+  var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
+  if (askType && KINDS[askType[1]] && (S.step === 0 || S.type !== askType[1])) { S.type = askType[1]; S.step = 1; }
+  function save() { try { localStorage.setItem('ew.build', JSON.stringify(S)); } catch (e) { } }
+  function card() {
+    var d = S.data[S.type] || (S.data[S.type] = { links: [] });
+    if (!Array.isArray(d.links)) d.links = [];
+    if (S.look && KINDS[S.type].themes && d.theme == null) d.theme = S.look;
+    return d;
+  }
+  function payload() { return K.encode(S.type, card()); }
+  function showPreview() { if (S.type) pv.src = '/c/#' + payload(); }
+  var stepsOf = function () { return KINDS[S.type] && !KINDS[S.type].themes ? [0, 1, 3] : [0, 1, 2, 3]; };
+
+  function field(f, val) {
+    var id = 'f-' + f[0], lab = '<label for="' + id + '">' + esc(f[1]) + (f[4] ? ' <span class="opt">(optional)</span>' : '') + '</label>';
+    if (f[2] === 'area') return lab + '<textarea id="' + id + '" data-k="' + f[0] + '" placeholder="' + esc(f[3]) + '">' + esc(val) + '</textarea>';
+    var auto = f[2] === 'tel' ? 'tel' : f[2] === 'email' ? 'email' : f[2] === 'url' ? 'url' : 'off';
+    return lab + '<input type="' + f[2] + '" id="' + id + '" data-k="' + f[0] + '" placeholder="' + esc(f[3]) + '" value="' + esc(val) + '" autocomplete="' + auto + '"' + (f[2] === 'url' || f[2] === 'email' ? ' autocapitalize="off" spellcheck="false"' : '') + '>';
+  }
+  function linkRows(d, L) {
+    if (!d.links.length) d.links.push([L.nets[0][0], '']);
+    return d.links.map(function (l, i) {
+      return '<div class="linkrow"><select data-li="' + i + '" aria-label="Which app">' + L.nets.map(function (n) { return '<option value="' + n[0] + '"' + (n[0] === l[0] ? ' selected' : '') + '>' + esc(n[1]) + '</option>'; }).join('') + '</select>'
+        + '<input type="text" data-lv="' + i + '" value="' + esc(l[1]) + '" placeholder="' + esc(K.LINK_HINT[l[0]] || '') + '" aria-label="Username or link" autocapitalize="off" spellcheck="false" autocomplete="off">'
+        + '<button class="x" type="button" data-drop="' + i + '" aria-label="Remove this link">×</button></div>';
+    }).join('');
+  }
+  var errMsg = '';
+  function render() {
+    var steps = stepsOf(), pos = steps.indexOf(S.step);
+    Array.prototype.forEach.call(document.querySelectorAll('#steps li'), function (li, i) {
+      li.classList.toggle('on', i === S.step); li.classList.toggle('done', i < S.step);
+      li.style.display = steps.indexOf(i) < 0 ? 'none' : '';
+    });
+    var h = '', K0 = KINDS[S.type];
+    if (S.step === 0) {
+      h = '<h2>What would you like made?</h2><p class="sub">Pick one. Prices are on the <a href="/shop/">products page</a>.</p>';
+      ['Cards', 'Fobs, bands and keychains'].forEach(function (g) {
+        h += '<div class="group">' + g + '</div><div class="tiles">';
+        Object.keys(KINDS).forEach(function (k) { if (KINDS[k].group === g) h += '<button class="tile" type="button" data-type="' + k + '" aria-pressed="' + (S.type === k) + '"><b>' + esc(KINDS[k].label) + '</b><span>' + esc(KINDS[k].use) + '</span></button>'; });
+        h += '</div>';
+      });
+    } else if (S.step === 1) {
+      var d = card();
+      h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>';
+      h += K0.fields.map(function (f) { return field(f, d[f[0]] || ''); }).join('');
+      if (K0.links) h += '<label>' + esc(K0.links.label) + (K0.links.required ? '' : ' <span class="opt">(optional)</span>') + '</label>' + linkRows(d, K0.links) + '<button class="btn line small" type="button" id="addlink">Add another</button>';
+      if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). Hunter will ask you for it.</span></span></label>';
+      if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
+    } else if (S.step === 2) {
+      var dd = card(), th = /^([a-z]?)(\d)$/.exec(dd.theme || '0') || ['', '', '0'], fi = 0;
+      K.LOOKS.forEach(function (f, i) { if (f[0] === th[1]) fi = i; });
+      var ci = Math.min(+th[2], K.LOOKS[fi][2].length - 1);
+      h = '<h2>Pick your look</h2><p class="sub">Six styles, each in several colours. The preview shows your real page.</p>';
+      h += '<div class="fams" role="group" aria-label="Style">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
+      h += '<div class="cols" role="group" aria-label="Colour">' + K.LOOKS[fi][2].map(function (c, i) { return '<button class="col" type="button" data-col="' + i + '" data-fi="' + fi + '" aria-pressed="' + (i === ci) + '" aria-label="' + esc(c[0]) + '" title="' + esc(c[0]) + '" style="background:linear-gradient(135deg,' + c[1] + ' 50%,' + c[2] + ' 50%)"></button>'; }).join('') + '</div>';
+      h += '<div class="lookname">' + esc(K.LOOKS[fi][1] + ', ' + K.LOOKS[fi][2][ci][0].toLowerCase()) + '</div>';
+    } else if (S.step === 3) {
+      var c = S.contact;
+      h = '<h2>Where should Hunter reach you?</h2><p class="sub">He will text you to confirm your card, the price and payment.</p>'
+        + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
+        + field(['cnote', 'Anything else Hunter should know', 'area', 'How many you want, when you need it by', 1], S.note)
+        + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
+        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> Hunter makes your card once payment is in: cash, or Cash App.</div>';
+    } else if (S.step === 4) {
+      h = '<div class="done"><h2>Sent to Hunter</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">Hunter will text you to confirm your card and payment. Once it\'s paid, he makes it and tests it on your phone with you.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>';
+    }
+    if (errMsg) h += '<div class="err" role="alert">' + esc(errMsg) + '</div>';
+    panel.innerHTML = h;
+    var withPv = S.step >= 1 && S.step <= 3 && !!S.type;
+    grid.classList.toggle('has-pv', withPv); grid.classList.toggle('pv-first', S.step === 2);
+    if (withPv) showPreview();
+    document.getElementById('bar').style.display = S.step === 0 || S.step === 4 ? 'none' : '';
+    back.style.display = pos > 0 && S.step < 4 ? '' : 'none';
+    var after = steps[pos + 1];
+    next.textContent = S.step === 3 ? 'Send to Hunter' : after === 2 ? 'Next: pick a look' : 'Next: your details';
+  }
+  function go(step) { errMsg = ''; S.step = step; save(); render(); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
+
+  panel.addEventListener('input', function (e) {
+    var t = e.target, d;
+    if (S.step === 1) {
+      d = card();
+      if (t.dataset.k) d[t.dataset.k] = t.value;
+      if (t.dataset.lv) d.links[+t.dataset.lv][1] = t.value;
+      if (t.id === 'wantsPhoto') d.wantsPhoto = t.checked;
+      save(); showPreview();
+    } else if (S.step === 3) {
+      if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
+      save();
+    }
+  });
+  panel.addEventListener('change', function (e) {
+    var t = e.target;
+    if (S.step === 1 && t.dataset.li) { card().links[+t.dataset.li][0] = t.value; save(); render(); var nx = panel.querySelector('[data-lv="' + t.dataset.li + '"]'); if (nx) nx.focus(); }
+    if (S.step === 1 && t.id === 'wantsPhoto') { card().wantsPhoto = t.checked; save(); }
+  });
+  panel.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; go(1); return; }
+    if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
+    if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
+    if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; save(); render(); return; }
+    if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; save(); render(); return; }
+    if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '' }; go(0); }
+  });
+  back.addEventListener('click', function () { var st = stepsOf(); go(st[Math.max(0, st.indexOf(S.step) - 1)]); });
+  next.addEventListener('click', function () {
+    var st = stepsOf();
+    if (S.step === 1) { var err = K.check(S.type, card()); if (err) { errMsg = err; render(); return; } }
+    if (S.step < 3) return go(st[st.indexOf(S.step) + 1]);
+    send();
+  });
+  var sending = false;
+  function send() {
+    var c = S.contact;
+    if (!String(c.name).trim()) { errMsg = 'Add your name so Hunter knows who to contact.'; return render(); }
+    if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so Hunter can reach you.'; return render(); }
+    if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
+    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, website: (document.getElementById('f-website') || {}).value || '' };
+    fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        sending = false; next.disabled = false;
+        if (!res.ok) { errMsg = res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render(); }
+        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref }; save(); go(4);
+      })
+      .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

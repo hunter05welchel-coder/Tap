@@ -56,6 +56,8 @@ export class Store extends DurableObject {
       CREATE INDEX IF NOT EXISTS changes_code ON changes(code);
       CREATE TABLE IF NOT EXISTS counters (digit INTEGER PRIMARY KEY, n INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL, contact_name TEXT NOT NULL, contact_phone TEXT NOT NULL, contact_email TEXT NOT NULL, note TEXT NOT NULL, wants_photo INTEGER NOT NULL, created_at INTEGER NOT NULL, sender TEXT NOT NULL, status TEXT NOT NULL, status_at INTEGER, status_by INTEGER, card_code TEXT);
+      CREATE INDEX IF NOT EXISTS requests_sender ON requests(sender, created_at);
     `);
   }
 
@@ -68,6 +70,11 @@ export class Store extends DurableObject {
     const person = this.row('SELECT id, name, role FROM people WHERE key_hash = ? AND off_at IS NULL', await sha256(m[1]));
     if (person) this.sql.exec('UPDATE people SET seen_at = ? WHERE id = ?', Date.now(), person.id);
     return person;
+  }
+
+  requestOut(r) {
+    const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
+    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '' };
   }
 
   cardOut(c) {
@@ -95,6 +102,29 @@ export class Store extends DurableObject {
         const ph = /^[A-Z0-9]{12}$/.test(m[1]) ? this.row('SELECT mime, data FROM photos WHERE id = ?', m[1]) : null;
         if (!ph) return new Response('Not found', { status: 404 });
         return new Response(ph.data, { headers: { 'content-type': ph.mime, 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
+      }
+
+      // ---- the website's card builder: anyone can send a request; only the shop can read them
+      if (method === 'POST' && path === '/api/requests') {
+        body = await readJson();
+        if (!body || typeof body !== 'object') return fail(400, 'Something went wrong. Please try again.');
+        const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+        if (str(body.website, 200)) return json({ ref: 'R-0000' }, 201);   // filled in by spam robots only; quietly dropped
+        const type = str(body.type, 2), name = str(body.name, MAX_NAME), payload = String(body.payload || '');
+        const c = body.contact || {}, cname = str(c.name, 80), phone = str(c.phone, 40), email = str(c.email, 120), note = str(body.note, 1000);
+        if (!(type in TYPE_DIGIT)) return fail(400, 'Choose what you would like made.');
+        if (!name) return fail(400, 'Fill in the name for the card.');
+        if (!payload || payload.length > MAX_PAYLOAD) return fail(400, 'Your answers are too long. Please shorten them.');
+        if (!cname) return fail(400, 'Add your name so Hunter knows who to contact.');
+        if (phone.replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Add a phone number or email so Hunter can reach you.');
+        // A few requests an hour from one connection, and a cap a day, so nobody can flood the inbox.
+        const now = Date.now(), day = Math.floor(now / 86400000);
+        const sender = (await sha256('etchwell:' + day + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 24);
+        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 5) return fail(429, 'You have sent a few requests already. Please wait an hour, or text Hunter at 386 631 4592.');
+        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow, or text Hunter at 386 631 4592.');
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new');
+        const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        return json({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
       }
 
       // ---- first run: the very first person to set up becomes the owner, and setup closes for good
@@ -159,6 +189,21 @@ export class Store extends DurableObject {
         }
       }
 
+      if (method === 'GET' && path === '/api/requests') {
+        return json({ requests: this.rows('SELECT * FROM requests ORDER BY id DESC LIMIT 500').map(r => this.requestOut(r)) });
+      }
+      m = /^\/api\/requests\/(\d+)$/.exec(path);
+      if (method === 'POST' && m) {
+        body = await readJson();
+        const r = this.row('SELECT * FROM requests WHERE id = ?', +m[1]);
+        if (!r) return fail(404, 'No such request');
+        const status = String((body && body.status) || '');
+        if (!['new', 'doing', 'done', 'dismissed'].includes(status)) return fail(400, 'Unknown status');
+        const code = /^[A-Z0-9]{10}$/.test(String((body && body.cardCode) || '')) ? body.cardCode : r.card_code;
+        this.sql.exec('UPDATE requests SET status = ?, status_at = ?, status_by = ?, card_code = ? WHERE id = ?', status, Date.now(), me.id, code || null, r.id);
+        return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
+      }
+
       if (method === 'POST' && path === '/api/photos') {
         const mime = (request.headers.get('content-type') || '').split(';')[0].trim();
         if (!PHOTO_TYPES[mime]) return fail(415, 'Photos must be JPEG, PNG or WebP');
@@ -207,6 +252,7 @@ export class Store extends DurableObject {
           changes: this.rows('SELECT * FROM changes ORDER BY id'),
           people: this.rows('SELECT id, name, role, created_at, off_at FROM people ORDER BY id'),
           photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
+          requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code FROM requests ORDER BY id'),
         });
       }
       return fail(404, 'Unknown request');
