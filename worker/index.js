@@ -1,0 +1,217 @@
+// Etchwell card server for etchwelltap.com.
+// Static pages (shop, card page, sample) are served straight from the repo files.
+// This code only answers /api/* and /p/* (photos). Everything is stored in one
+// Durable Object with its own SQLite database, so saves are instant and numbers never collide.
+import { DurableObject } from 'cloudflare:workers';
+
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type',
+  'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+  'access-control-max-age': '86400',
+};
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS },
+});
+const fail = (status, error) => json({ error }, status);
+
+// Card kinds and the first digit of their card number. A new kind only needs a line here.
+const TYPE_DIGIT = { b: 1, s: 2, r: 3, m: 4, p: 5, f: 6, t: 7, g: 8 };
+const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L, so a code read aloud can't be misheard
+const MAX_PAYLOAD = 16000, MAX_NAME = 120, MAX_PHOTO = 1500000;
+const PHOTO_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
+
+function randomCode(n) {
+  const bytes = crypto.getRandomValues(new Uint8Array(n));
+  let s = '';
+  for (const b of bytes) s += CODE_CHARS[b % CODE_CHARS.length];
+  return s;
+}
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const newKey = () => 'ew_' + randomCode(32); // about 158 bits: can't be guessed
+
+export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/api/') || path.startsWith('/p/')) {
+      const store = env.STORE.get(env.STORE.idFromName('main'));
+      return store.fetch(request);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+
+export class Store extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL, key_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, created_by INTEGER, off_at INTEGER, seen_at INTEGER);
+      CREATE TABLE IF NOT EXISTS cards (code TEXT PRIMARY KEY, num TEXT NOT NULL UNIQUE, type TEXT NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL, updated_at INTEGER NOT NULL, updated_by INTEGER NOT NULL, off_at INTEGER);
+      CREATE TABLE IF NOT EXISTS changes (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER NOT NULL, kind TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS changes_code ON changes(code);
+      CREATE TABLE IF NOT EXISTS counters (digit INTEGER PRIMARY KEY, n INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, size INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL);
+    `);
+  }
+
+  rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
+  row(query, ...args) { return this.rows(query, ...args)[0] || null; }
+
+  async whoIs(request) {
+    const m = /^Bearer (ew_[A-Z0-9]{32})$/.exec(request.headers.get('authorization') || '');
+    if (!m) return null;
+    const person = this.row('SELECT id, name, role FROM people WHERE key_hash = ? AND off_at IS NULL', await sha256(m[1]));
+    if (person) this.sql.exec('UPDATE people SET seen_at = ? WHERE id = ?', Date.now(), person.id);
+    return person;
+  }
+
+  cardOut(c) {
+    const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
+    const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at) };
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url), path = url.pathname, method = request.method;
+    let body = null;
+    const readJson = async () => { try { return await request.json(); } catch { return null; } };
+    try {
+      // ---- public: anyone who taps a card
+      if (method === 'GET' && path === '/api/health') return json({ ok: true, ready: !!this.row('SELECT id FROM people LIMIT 1') });
+      let m = /^\/api\/card\/(.*)$/.exec(path);
+      if (method === 'GET' && m) {
+        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, payload, off_at FROM cards WHERE code = ?', m[1]) : null;
+        if (!c) return fail(404, 'not found');
+        if (c.off_at) return json({ off: true }, 410);
+        return json({ type: c.type, payload: c.payload });
+      }
+      m = /^\/p\/(.*)$/.exec(path);
+      if (method === 'GET' && m) {
+        const ph = /^[A-Z0-9]{12}$/.test(m[1]) ? this.row('SELECT mime, data FROM photos WHERE id = ?', m[1]) : null;
+        if (!ph) return new Response('Not found', { status: 404 });
+        return new Response(ph.data, { headers: { 'content-type': ph.mime, 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
+      }
+
+      // ---- first run: the very first person to set up becomes the owner, and setup closes for good
+      if (method === 'POST' && path === '/api/setup') {
+        body = await readJson();
+        const name = String((body && body.name) || '').trim().slice(0, 60);
+        if (!name) return fail(400, 'Enter your name');
+        if (this.row('SELECT id FROM people LIMIT 1')) return fail(409, 'This shop is already set up. Ask the owner for a sign-in key.');
+        const key = newKey();
+        this.sql.exec('INSERT INTO people (name, role, key_hash, created_at) VALUES (?, ?, ?, ?)', name, 'owner', await sha256(key), Date.now());
+        const me = this.row('SELECT id, name, role FROM people WHERE role = ?', 'owner');
+        return json({ key, me });
+      }
+
+      // ---- everything below needs a sign-in key
+      const me = await this.whoIs(request);
+      if (!me) return fail(401, 'Sign in again: this key is not recognised or was switched off.');
+      const owner = me.role === 'owner';
+      if (method === 'GET' && path === '/api/me') return json({ me });
+
+      if (method === 'GET' && path === '/api/cards') {
+        return json({ cards: this.rows('SELECT * FROM cards ORDER BY created_at DESC').map(c => this.cardOut(c)) });
+      }
+      if (method === 'POST' && path === '/api/cards') {
+        body = await readJson();
+        const type = String((body && body.type) || ''), name = String((body && body.name) || '').trim(), payload = String((body && body.payload) || '');
+        if (!(type in TYPE_DIGIT)) return fail(400, 'Unknown card type');
+        if (!name || name.length > MAX_NAME) return fail(400, 'Enter a name (up to 120 letters)');
+        if (!payload || payload.length > MAX_PAYLOAD) return fail(400, 'Card details are empty or too long');
+        const digit = TYPE_DIGIT[type], now = Date.now();
+        // Atomic: the whole object runs one request at a time, so two phones never get the same number.
+        const n = ((this.row('SELECT n FROM counters WHERE digit = ?', digit) || {}).n || 0) + 1;
+        this.sql.exec('INSERT INTO counters (digit, n) VALUES (?, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', digit, n);
+        let code;
+        do { code = randomCode(10); } while (this.row('SELECT code FROM cards WHERE code = ?', code));
+        const num = digit + '-' + String(n).padStart(4, '0');
+        this.sql.exec('INSERT INTO cards (code, num, type, name, payload, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', code, num, type, name, payload, now, me.id, now, me.id);
+        this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', code, now, me.id, 'create');
+        return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', code)) }, 201);
+      }
+      m = /^\/api\/cards\/([A-Z0-9]{10})(\/(off|on))?$/.exec(path);
+      if (m) {
+        const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
+        if (!c) return fail(404, 'No card with that code');
+        if (method === 'PUT' && !m[2]) {
+          body = await readJson();
+          const name = String((body && body.name) || '').trim(), payload = String((body && body.payload) || '');
+          if (!name || name.length > MAX_NAME) return fail(400, 'Enter a name (up to 120 letters)');
+          if (!payload || payload.length > MAX_PAYLOAD) return fail(400, 'Card details are empty or too long');
+          if (name === c.name && payload === c.payload) return json({ card: this.cardOut(c), same: true });
+          const now = Date.now();
+          this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = ? WHERE code = ?', name, payload, now, me.id, c.code);
+          this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
+          return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+        }
+        if (method === 'POST' && m[3]) {
+          if (!owner) return fail(403, 'Only the owner can switch cards off or on');
+          const now = Date.now();
+          this.sql.exec('UPDATE cards SET off_at = ? WHERE code = ?', m[3] === 'off' ? now : null, c.code);
+          this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, m[3]);
+          return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+        }
+      }
+
+      if (method === 'POST' && path === '/api/photos') {
+        const mime = (request.headers.get('content-type') || '').split(';')[0].trim();
+        if (!PHOTO_TYPES[mime]) return fail(415, 'Photos must be JPEG, PNG or WebP');
+        const data = await request.arrayBuffer();
+        if (!data.byteLength || data.byteLength > MAX_PHOTO) return fail(413, 'That photo is too large');
+        let id;
+        do { id = randomCode(12); } while (this.row('SELECT id FROM photos WHERE id = ?', id));
+        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, mime, data, data.byteLength, Date.now(), me.id);
+        return json({ id, url: url.origin + '/p/' + id }, 201);
+      }
+
+      // ---- the owner's team: everyone signs in with their own key, which the owner can switch off
+      if (path === '/api/people' || path.startsWith('/api/people/')) {
+        if (!owner) return fail(403, 'Only the owner can manage the team');
+        const list = () => this.rows('SELECT id, name, role, created_at AS createdAt, off_at AS offAt, seen_at AS seenAt FROM people ORDER BY id');
+        if (method === 'GET' && path === '/api/people') return json({ people: list() });
+        if (method === 'POST' && path === '/api/people') {
+          body = await readJson();
+          const name = String((body && body.name) || '').trim().slice(0, 60);
+          if (!name) return fail(400, 'Enter their name');
+          const key = newKey();
+          this.sql.exec('INSERT INTO people (name, role, key_hash, created_at, created_by) VALUES (?, ?, ?, ?, ?)', name, 'staff', await sha256(key), Date.now(), me.id);
+          return json({ key, person: this.row('SELECT id, name, role FROM people WHERE id = last_insert_rowid()'), people: list() }, 201);
+        }
+        m = /^\/api\/people\/(\d+)\/(off|on|newkey)$/.exec(path);
+        if (method === 'POST' && m) {
+          const p = this.row('SELECT id, name, role FROM people WHERE id = ?', +m[1]);
+          if (!p) return fail(404, 'No such person');
+          if (p.role === 'owner' && m[2] === 'off') return fail(400, 'The owner key cannot be switched off');
+          if (m[2] === 'newkey') {
+            const key = newKey();
+            this.sql.exec('UPDATE people SET key_hash = ?, off_at = NULL WHERE id = ?', await sha256(key), p.id);
+            return json({ key, person: p, people: list() });
+          }
+          this.sql.exec('UPDATE people SET off_at = ? WHERE id = ?', m[2] === 'off' ? Date.now() : null, p.id);
+          return json({ people: list() });
+        }
+      }
+
+      // ---- the owner can download everything, as a backup that doesn't depend on Cloudflare
+      if (method === 'GET' && path === '/api/export') {
+        if (!owner) return fail(403, 'Only the owner can export');
+        return json({
+          exportedAt: Date.now(),
+          cards: this.rows('SELECT * FROM cards ORDER BY created_at'),
+          changes: this.rows('SELECT * FROM changes ORDER BY id'),
+          people: this.rows('SELECT id, name, role, created_at, off_at FROM people ORDER BY id'),
+          photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
+        });
+      }
+      return fail(404, 'Unknown request');
+    } catch (err) {
+      return fail(500, 'Server error: ' + (err && err.message || err));
+    }
+  }
+}

@@ -71,6 +71,9 @@ h1.foil-text { color: var(--name); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-offset: 3px; }
 .tile:active, .save:active, .links a:active, .ghost:active, .share:active { opacity: .7; }
 .empty { text-align: center; padding: 30vh 24px 0; font: 400 italic 22px/1.4 var(--serif); color: var(--mute); }
+.empty small { display: block; max-width: 30em; margin: 12px auto 0; font: 400 16px/1.5 var(--sans); font-style: normal; }
+.empty .acts { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; font-style: normal; }
+.empty .acts a, .empty .acts button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--ink); font: 500 16px/1 var(--sans); text-decoration: none; cursor: pointer; }
 
 /* ------------------------------------------------------------------ the other theme families
    Same page, different world. Everything foil-related is switched off first, then each family
@@ -454,9 +457,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     L.push('END:VCARD');
     return L.join('\r\n') + '\r\n';
   }
-  function draw() {
+  function draw(fromServer) {
     app.textContent = '';
-    var raw = location.hash.replace(/^#/, '');
+    var raw = typeof fromServer === 'string' ? fromServer : location.hash.replace(/^#/, '');
     var parts = raw.split('~'), d = {};
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
@@ -650,8 +653,39 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     document.documentElement.style.setProperty('--sheen', (50 - g * 1.6) + '%');
   }
   try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') setTimeout(function () { window.addEventListener('deviceorientation', onTilt); }, 2600); } catch (e) {}
-  window.addEventListener('hashchange', draw);
-  draw();
+  // Cards made since Dec 2026 hold only a short code (?k=CODE); the details are kept on the server,
+  // so Etchwell can update them without the card. Older links still carry the details after #.
+  function notice(title, text, retry) {
+    app.textContent = '';
+    var box = el('div', 'empty', title); box.setAttribute('role', 'status');
+    box.appendChild(el('small', null, text));
+    var acts = el('div', 'acts');
+    if (retry) { var again = el('button', null, 'Try again'); again.type = 'button'; again.onclick = retry; acts.appendChild(again); }
+    var txt = el('a', null, 'Text Etchwell'); txt.href = 'sms:3866314592'; acts.appendChild(txt);
+    var shop = el('a', null, 'See Etchwell'); shop.href = '../shop/'; acts.appendChild(shop);
+    box.appendChild(acts); app.appendChild(box);
+  }
+  function loadCard(code) {
+    app.textContent = ''; app.appendChild(el('div', 'empty', 'Opening card…'));
+    fetch('/api/card/' + code, { cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
+    }).then(function (res) {
+      if (res.status === 200 && res.j.payload) draw(res.j.payload);
+      else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
+      else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });
+      else notice('This card has not been set up yet', 'If you just bought it, it may still be on its way. Text Etchwell and it will be sorted.');
+    }).catch(function () {
+      notice('This card could not open', 'Check that your phone has signal or Wi-Fi, then try again.', function () { loadCard(code); });
+    });
+  }
+  var cardCode = (/[?&]k=([^&#]*)/.exec(location.search) || [])[1];
+  if (cardCode !== undefined) {
+    if (/^[A-Z0-9]{10}$/.test(cardCode)) loadCard(cardCode);
+    else notice('This card has not been set up yet', 'The link on this card looks incomplete. Text Etchwell and it will be sorted.');
+  } else {
+    window.addEventListener('hashchange', draw);
+    draw();
+  }
 })();
 </script>
 </body>

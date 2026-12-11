@@ -1,11 +1,17 @@
 {
-  // Cloudflare hosting for etchwelltap.com: the files in this repo are served as they are, no build step.
+  // etchwelltap.com on Cloudflare. Repo files are served as they are; worker/index.js answers /api/* and /p/*.
   "name": "etchwelltap",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-11",
   "assets": {
     "directory": ".",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/p/*"]
   },
+  // All cards, photos and sign-in keys live in one Durable Object with its own SQLite database.
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }],
   "workers_dev": true,
-  "preview_urls": true
+  "preview_urls": false
 }

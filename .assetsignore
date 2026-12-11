@@ -9,3 +9,5 @@ shop/build.js
 prank/
 .wrangler
 .gitignore
+worker/
+tests/
