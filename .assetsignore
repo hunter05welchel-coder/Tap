@@ -7,3 +7,5 @@ README.md
 wrangler.jsonc
 shop/build.js
 prank/
+.wrangler
+.gitignore
