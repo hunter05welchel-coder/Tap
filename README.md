@@ -1,3 +1,3 @@
-# tap
+# Tap (GitHub Pages)
 
-A harmless prank page for NFC cards. It plays a fake "hacked" animation, then says just kidding. Nothing on the phone is read or touched.
+The fake-hack prank page lives here at the root. Etchwell's business pages moved to https://etchwelltap.com; c/, s/ and shop/ here only forward there.
