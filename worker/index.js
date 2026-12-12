@@ -174,7 +174,7 @@ export class Store extends DurableObject {
   saleOut(x) {
     const card = x.card_code ? this.row('SELECT name, type, num, off_at FROM cards WHERE code = ?', x.card_code) : null;
     const ownerPart = x.paid ? Math.round(x.price * x.share / 100) : 0, sellerPart = x.paid ? x.price - ownerPart : 0;
-    const edits = x.card_code && x.made_at ? this.rows("SELECT at FROM changes WHERE code = ? AND kind = 'edit' AND at > ? ORDER BY id", x.card_code, x.made_at).map(r => r.at) : [];
+    const edits = x.card_code && x.made_at ? this.rows("SELECT at FROM changes WHERE code = ? AND kind IN ('edit', 'customer') AND at > ? ORDER BY id", x.card_code, x.made_at).map(r => r.at) : [];
     return { id: x.id, num: x.num, cardCode: x.card_code || '', card: card ? { name: card.name, type: card.type, off: !!card.off_at } : null, product: x.product, qty: x.qty, price: x.price, customer: x.customer,
       paid: !!x.paid, paidAt: x.paid_at, method: x.method, status: x.status, note: x.note, seller: x.seller, sellerName: this.personName(x.seller), share: x.share, ownerPart, sellerPart,
       requestId: x.request_id, replacements: JSON.parse(x.replacements || '[]'), createdAt: x.created_at, madeAt: x.made_at, updatedAt: x.updated_at, editsSinceMade: edits };
@@ -208,7 +208,7 @@ export class Store extends DurableObject {
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, edits: changes.filter(x => x.kind === 'edit' || x.kind === 'customer').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
   }
 
   async fetch(request) {
@@ -245,6 +245,19 @@ export class Store extends DurableObject {
       }
 
       // ---- the website's card builder: anyone can send a request; only the shop can read them
+      // a photo, cover photo or logo for an order, uploaded from Build your card (a few a day from one connection)
+      if (method === 'POST' && path === '/api/order-photo') {
+        const mime = (request.headers.get('content-type') || '').split(';')[0].trim();
+        if (!PHOTO_TYPES[mime]) return fail(415, 'Photos must be JPEG, PNG or WebP.');
+        const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+        if (this.limited('ophoto:' + ip, 12, 86400000) || this.limited('ophoto:all', 400, 86400000)) return fail(429, 'That\'s a lot of photos today. Try again tomorrow, or add it after you order.');
+        const data = await request.arrayBuffer();
+        if (!data.byteLength || data.byteLength > MAX_PHOTO) return fail(413, 'That photo is too large. Try a smaller one.');
+        let id;
+        do { id = randomCode(12); } while (this.row('SELECT id FROM photos WHERE id = ?', id));
+        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, 0)', id, mime, data, data.byteLength, Date.now());
+        return json({ id }, 201);
+      }
       if (method === 'POST' && path === '/api/requests') {
         body = await readJson();
         if (!body || typeof body !== 'object') return fail(400, 'Something went wrong. Please try again.');

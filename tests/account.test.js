@@ -285,11 +285,9 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   // alerts box offers to turn on this phone (headless Chrome has push, but no push service to reach)
   assert.ok(await page.$('[data-act="pushon"], #alerts .hint'));
   assert.ok(await page.isChecked('#emailAlerts'));
-  // change request
-  await page.click('[data-change="' + petCard.code + '"]');
-  await page.fill('#ch-' + petCard.code, 'Add a second number');
-  await page.click('[data-changeform="' + petCard.code + '"] [type=submit]');
-  await page.waitForSelector('.msg:has-text("Change sent")');
+  // changes: one button, Edit page, which opens their tag in the editor
+  assert.strictEqual(await page.locator('[data-change]').count(), 0);
+  assert.strictEqual(await page.getAttribute('#tag-' + petCard.code + ' a.btn.gold', 'href'), '/build/?own=' + petCard.code);
   // share link
   await page.click('[data-share="' + petCard.code + '"]');
   await page.waitForSelector('.linkbox');

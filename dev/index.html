@@ -736,7 +736,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</div>'
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
       + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder cover.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
-        : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div>') : '')
+        : S.d.customers.some(function (x) { return x.founder; }) ? '' : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div><div class="small">Mark your own customer account once: its orders are free and get your Founder cover.</div>') : '')
       + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button>' + (owner() ? '<button class="btn line bad" type="button" data-delask="' + esc(t.code) + '">Delete</button>' : '') + '</div>'
         + (S.delAsk === t.code ? '<div class="confirm" role="alert"><b>Delete ' + esc(t.name) + ' for good?</b><div class="small">It leaves every account it\'s in, its taps are wiped, and anyone who taps it sees that it no longer works. This can\'t be undone.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(t.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : ''); }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
       + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
@@ -766,7 +766,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var SSTATE = { stock: ['In stock', ''], sold: ['Sold, not tapped yet', 'gold'], claimed: ['Being set up', 'gold'], '': ['Set up', 'ok'] };
   function stockRow(x) {
     var st = SSTATE[x.state] || SSTATE[''], sub = x.state === 'stock' ? 'Written ' + day(x.createdAt) + (x.createdBy ? ' by ' + x.createdBy : '') : x.state === 'sold' ? 'Sold ' + day(x.soldAt) + (x.soldBy ? ' by ' + x.soldBy : '') : x.claimedBy ? x.claimedBy.name + (x.state === 'claimed' ? ' is setting it up' : ' set it up ' + day(x.setupAt)) : '';
-    return '<button class="row" type="button" data-open="stock:' + esc(x.code) + '"' + cur('stock:' + x.code) + '><span class="av">' + ic('stock') + '</span><span class="rt"><b>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</b><small>' + esc(x.num + ' · ' + kindName(x.type) + (sub ? ' · ' + sub : '')) + '</small></span><span class="rr"><i class="chip ' + st[1] + '">' + st[0] + '</i></span></button>';
+    return '<button class="row" type="button" data-open="stock:' + esc(x.code) + '"' + cur('stock:' + x.code) + '><span class="av">' + ic('stock') + '</span><span class="rt"><b>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</b><small>' + esc(x.num + (x.state === '' && x.name ? ' · ' + (x.itemName || kindName(x.type)) : '') + (sub ? ' · ' + sub : '')) + '</small></span><span class="rr"><i class="chip ' + st[1] + '">' + st[0] + '</i></span></button>';
   }
   function stockView() {
     var all = S.d.stock, by = function (st) { return all.filter(function (x) { return x.state === st; }); }, asleep = by('stock'), sold = by('sold'), claimed = by('claimed');
@@ -781,7 +781,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   function stockDetail(x) {
     var st = SSTATE[x.state] || SSTATE[''], prod = find(products(), 'id', x.item) || {}, price = prod.now != null ? prod.now : prod.price || 0, mineToUndo = owner() || (S.me && x.soldBy === S.me.name);
-    var h = head('<span>' + esc(x.num) + '</span><i class="chip ' + st[1] + '">' + st[0] + '</i>') + '<h2>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</h2><div class="line2">' + esc(kindName(x.type) + (x.itemName ? ' · ' + x.itemName : '')) + '</div>'
+    var h = head('<span>' + esc(x.num) + '</span><i class="chip ' + st[1] + '">' + st[0] + '</i>') + '<h2>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</h2><div class="line2">Sets up as a ' + esc(kindName(x.type).toLowerCase()) + (x.state === '' && x.itemName ? ' · ' + esc(x.itemName) : '') + '</div>'
       + '<div class="box xbox"><div class="xrow"><div><b>Written</b><span>' + esc(day(x.createdAt) + (x.createdBy ? ' by ' + x.createdBy : '')) + '</span></div></div>'
       + (x.soldAt ? '<div class="xrow"><div><b>Sold</b><span>' + esc(day(x.soldAt) + (x.soldBy ? ' by ' + x.soldBy : '')) + '</span></div>' + (x.saleId ? '<button class="btn line" type="button" data-open="order:' + x.saleId + '">Order</button>' : '') + '</div>' : '')
       + (x.claimedBy ? '<div class="xrow"><div><b>' + (x.state === 'claimed' ? 'Being set up by' : 'Set up by') + '</b><span>' + esc(x.claimedBy.name + ' · ' + x.claimedBy.email) + '</span></div><button class="btn line" type="button" data-open="cust:' + x.claimedBy.id + '">Account</button></div>' : '')
@@ -796,7 +796,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return h;
   }
   function cardsView() {
-    return '<p class="sub lead">Every card saved online, newest first. To change what one says, open it in Tagsmith and save: the customer\'s card updates straight away.</p>'
+    return '<p class="sub lead">Every card saved online, newest first. Customers change their own pages from their account. To change one for them, open it in Tagsmith and save: their page updates straight away.</p>'
       + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
   }
   // A cover photo or logo they asked for on their page: uploaded here and put straight into the card.

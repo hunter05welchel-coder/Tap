@@ -21,7 +21,10 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.fill('#f-name', 'Zoe Park'); await p.fill('#f-title', 'Florist'); await p.fill('#f-email', 'zoe@'); await p.click('#next'); assert.match(await panel(), /email doesn't look right/);
   await p.fill('#f-email', 'zoe@petals.com');
   await p.fill('[data-lv="0"]', '@zoe.petals'); await p.click('#addlink'); await p.selectOption('[data-li="1"]', 'w'); await p.fill('[data-lv="1"]', 'https://petals.com');
-  await p.check('#wantsPhoto'); await noOverflow('details');
+  // their photo goes up with the order, straight from their phone
+  const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.click('[data-up="img"]')]);
+  await chooser.setFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await p.waitForSelector('[data-upbox="img"] img.upimg'); await noOverflow('details');
   await frameSees('Zoe Park'); await frameSees('Florist');
   // step 3: the look picker restyles the live preview
   await p.click('#next'); assert.match(await panel(), /Style your page/); await p.click('[data-tab="theme"]');
@@ -44,8 +47,11 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next'); await p.waitForFunction(() => /Request sent/.test(document.getElementById('panel').innerText));
   const ref = (await p.locator('.ref').innerText()).trim(); assert.match(ref, /^R-\d{4}$/);
   let r = (await reqs()).find(x => x.ref === ref);
-  assert.deepStrictEqual([r.type, r.name, r.contact.name, r.contact.phone, r.note, r.wantsPhoto], ['b', 'Zoe Park', 'Zoe', '386 555 0123', 'Two please', true]);
-  assert.strictEqual(r.payload, 'Zoe_Park~Florist~~~zoe@petals.com~~~~~~c2~~~ig:zoe.petals%7Cw:petals.com');
+  assert.deepStrictEqual([r.type, r.name, r.contact.name, r.contact.phone, r.note, r.wantsPhoto], ['b', 'Zoe Park', 'Zoe', '386 555 0123', 'Two please', false]);
+  const photoUrl = decodeURIComponent(r.payload.split('~')[12].replace(/_/g, '%20'));
+  assert.ok(/\/p\/[A-Z0-9]{12}$/.test(photoUrl), 'their photo came with the order: ' + r.payload);
+  assert.strictEqual((await fetch(photoUrl)).status, 200);
+  assert.strictEqual(r.payload.replace(/~[^~]*\/p\/[A-Z0-9]{12}~/, '~~'), 'Zoe_Park~Florist~~~zoe@petals.com~~~~~~c2~~~ig:zoe.petals%7Cw:petals.com');
   // after sending, the form is clear for the next person
   await p.click('#again'); assert.strictEqual(await p.locator('.tile').count(), 9);
   // emergency cards skip the look step

@@ -298,7 +298,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   }).catch(function () { });
   // Their own tag: what's on it now (or nothing yet, for a new stock tag), and the rules for changing it.
   if (OWN) {
-    document.querySelector('h1').textContent = 'Your tag';
+    document.querySelector('h1').textContent = 'Your tag'; document.querySelector('.lede').textContent = '';
     var steps0 = document.querySelectorAll('#steps li'); steps0[3].textContent = 'Save';
     fetch('/api/account/cards/' + OWN, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); }).then(function (res) {
       if (!res.ok) { ownErr = res.status === 401 ? 'login' : res.j.error || 'This tag couldn\'t open.'; return render(); }
@@ -347,7 +347,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   function upload(k, file) {
     upFor = k; render();
     shrink(file, k === 'cv' ? 1600 : k === 'lg' ? 700 : 1100, k === 'lg' && /png|webp|svg/.test(file.type))
-      .then(function (blob) { return fetch('/api/account/cards/' + OWN + '/photo', { method: 'POST', headers: { 'content-type': blob.type }, body: blob, credentials: 'same-origin' }); })
+      .then(function (blob) { return fetch(OWN ? '/api/account/cards/' + OWN + '/photo' : '/api/order-photo', { method: 'POST', headers: { 'content-type': blob.type }, body: blob, credentials: 'same-origin' }); })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That photo didn\'t upload. Try again.'); return j; }); })
       .then(function (j) { upFor = ''; if (k === 'img') card().img = location.origin + '/p/' + j.id; else setFx(k, j.id); errMsg = ''; save(); render(); })
       .catch(function (e) { upFor = ''; errMsg = e.message; render(); });
@@ -540,7 +540,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       h += '<div class="sub2">Buttons</div><div class="btns"><button class="bts" type="button" data-fx="bt" data-v=""' + pressed(!o.bt) + '><span class="bsm bs-theme"><i></i><i></i></span>Same as theme</button>';
       F.BUTTONS.forEach(function (b) { h += '<button class="bts" type="button" data-fx="bt" data-v="' + b[0] + '"' + pressed(o.bt === b[0]) + '><span class="bsm bs-' + b[0] + '"><i></i><i></i></span>' + esc(b[1]) + tag(b[2]) + '</button>'; });
       h += '</div>';
-      if (photoOk) h += '<div class="sub2">Logo</div><label class="check"><input type="checkbox" id="f-lg"' + (o.lg ? ' checked' : '') + '><span>Add my logo beside my photo <span class="opt">Free. ' + (OWN ? 'Upload it below.' : 'We\'ll ask you to send it.') + '</span></span></label>' + (OWN && o.lg ? photoBox('lg') : '');
+      if (photoOk) h += '<div class="sub2">Logo</div><label class="check"><input type="checkbox" id="f-lg"' + (o.lg ? ' checked' : '') + '><span>Add my logo beside my photo <span class="opt">Free. Upload it below.</span></span></label>' + (o.lg ? photoBox('lg') : '');
     } else if (tab === 'banner') {
       var sw = function (b, id) { return '<button class="sw" type="button" data-fx="bn" data-v="' + id + '"' + pressed(o.bn === id) + ' aria-label="' + esc(b[1] + (b[2] || /^m-/.test(id) ? ', Plus' : '')) + '">' + bnEl(id) + (/^m-/.test(id) ? '<span class="mv" aria-hidden="true">▶</span>' : '') + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2] || /^m-/.test(id)) + '</button>'; };
       h += '<p class="hint">Runs across the top of your page.</p><div class="sub2" style="margin-top:4px">Moving</div><p class="hint">Real footage that loops softly. Tap one to watch it in the preview.</p><div class="swatches">';
@@ -551,7 +551,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       F.BANNERS.filter(function (b) { return !b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
       var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
       h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frames and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
-      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">' + (OWN ? 'Upload it below.' : 'We\'ll ask you to send it.') + ' Wide photos work best.</span></span></label>' + (OWN && o.cv ? photoBox('cv') : '');
+      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">Upload it below. Wide photos work best.</span></span></label>' + (o.cv ? photoBox('cv') : '');
     } else if (tab === 'avatar') {
       h += '<div class="sub2" style="margin-top:0">Around your photo</div><p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
       F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
@@ -661,10 +661,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       li.style.display = steps.indexOf(i) < 0 ? 'none' : '';
     });
     var h = '', K0 = KINDS[S.type];
+    document.getElementById('steps').style.display = '';
     if (OWN && (!OC || ownErr) && !ownDone) {
       panel.innerHTML = ownErr === 'login' ? '<h2>Log in first</h2><p class="sub">Log in to the Etchwell account this tag is in, then open it again from your account.</p><div class="acts"><a class="btn gold" href="/account/">Log in</a></div>'
         : ownErr ? '<h2>That tag didn\'t open</h2><p class="sub">' + esc(ownErr) + '</p><div class="acts"><a class="btn line" href="/account/">Your account</a></div>' : '<p class="sub">Opening your tag…</p>';
-      document.getElementById('bar').style.display = 'none'; grid.classList.remove('has-pv'); return;
+      document.getElementById('bar').style.display = 'none'; grid.classList.remove('has-pv'); document.getElementById('steps').style.display = 'none'; return;
     }
     if (S.step === 0) {
       h = '<h2>What would you like made?</h2><p class="sub">Pick one. Prices are on the <a href="/shop/">products page</a>.</p>';
@@ -682,8 +683,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (S.type === 'u' && d.mode === 'rick') h += '<div class="note">A tap opens the Rickroll through an etchwelltap.com link, so nothing gives it away until it plays.</div>';
       if (S.type === 'u' && d.mode === 'random') h += '<div class="note">Every tap opens a different classic prank video. We pick them.</div>';
       if (K0.links) h += '<label>' + esc(K0.links.label) + (K0.links.required ? '' : ' <span class="opt">(optional)</span>') + '</label>' + linkRows(d, K0.links) + '<button class="btn line small" type="button" id="addlink">Add another</button>';
-      if (K0.img && OWN) h += photoBox('img', 'Your photo (optional)', S.type === 'p' ? 'A clear photo of your pet.' : S.type === 'r' ? 'Your logo or a photo of the place.' : 'A photo of you, or your logo.');
-      else if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). We\'ll ask you to send it.</span></span></label>';
+      if (K0.img) h += photoBox('img', 'Your photo (optional)', S.type === 'p' ? 'A clear photo of your pet.' : S.type === 'r' ? 'Your logo or a photo of the place.' : S.type === 'g' ? 'A photo for them to see when they tap it.' : 'A photo of you, or your logo.');
       if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
     } else if (S.step === 2) {
       h = lookStep();

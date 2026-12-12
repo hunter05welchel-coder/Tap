@@ -22,7 +22,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
 
   // ---- first tap of a sold pet tag: welcome, then make the account, and it's hers
   await p.goto(BASE + '/c/?k=' + pet.code); await p.waitForSelector('.setup');
-  assert.match(await p.innerText('.setup'), /Your new Pet tag[\s\S]*make your Etchwell account/);
+  assert.match(await p.innerText('.setup'), /Your new pet tag[\s\S]*make your Etchwell account/);
   await p.screenshot({ path: '/tmp/wr/stock-welcome.png' });
   await Promise.all([p.waitForNavigation(), p.click('.setup a.go')]);
   await p.waitForSelector('#f-signup');

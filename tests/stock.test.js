@@ -123,5 +123,11 @@ if (require.main === module) (async () => {
   // fun stock goes through its page while asleep
   const fun = (await call('POST', '/api/stock', { type: 'u', item: 'fun' }, owner)).data.stock;
   const go = await fetch(BASE + '/go/' + fun.code, { redirect: 'manual' }); assert.strictEqual(go.headers.get('location'), '/c/?k=' + fun.code);
+  // a photo for an order, from Build your card: images only, and a few a day from one connection
+  const op = async (type, body, ip) => (await fetch(BASE + '/api/order-photo', { method: 'POST', headers: { 'content-type': type, 'cf-connecting-ip': ip }, body })).status;
+  assert.strictEqual(await op('text/html', '<b>x</b>', '10.6.9.1'), 415);
+  assert.strictEqual(await op('image/png', png, '10.6.9.1'), 201);
+  for (let i = 0; i < 12; i++) await op('image/png', png, '10.6.9.2');
+  assert.strictEqual(await op('image/png', png, '10.6.9.2'), 429, 'a limit per connection');
   console.log('stock api ok');
 })().catch(e => { console.error(e); process.exit(1); });

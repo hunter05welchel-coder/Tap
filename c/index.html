@@ -764,7 +764,9 @@ body.demo-top #app { margin-top: 46px; }
   }
   // A stock tag: asleep until it's sold; then its first tap makes the buyer's account and they set it up themselves.
   function blank(j, code) {
-    var what = j.itemName || 'Etchwell tag';
+    var CARD_OF = { b: 'business card', s: 'social card', r: 'shop card', m: 'Lifeline card' };
+    var NAMES = { counterset: 'shop card', lifeline: 'Lifeline card', pettag: 'pet tag', tipband: 'tip band', iffound: 'if-found fob', bracelet: 'emergency bracelet', bizfob: 'business fob', socialband: 'social band', gift: 'gift keychain', fun: 'fun tag', sticker: 'tap sticker', stand: 'counter stand' };
+    var what = j.item === 'card' ? CARD_OF[j.type] || 'card' : NAMES[j.item] || (j.itemName ? j.itemName.replace(/^The /, '') : 'Etchwell tag');
     if (j.blank === 'stock') return notice('This tag is still asleep', 'It wakes up once it has been sold. If you just bought it, ask whoever sold it to you to finish the sale, then tap it again.');
     if (j.blank === 'claimed' && !j.mine) return notice('This tag is being set up', 'Its new owner is adding their details. Tap it again a little later.');
     app.textContent = '';

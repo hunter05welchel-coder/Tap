@@ -141,7 +141,7 @@ export function stockMixin(h) {
       m = /^\/api\/account\/cards\/([A-Z0-9]{10})(\/(photo|request))?$/.exec(path);
       if (!m) return null;
       const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
-      const mine = c && this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role = 'owner'", c.code, me.id);
+      const mine = c && this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", c.code, me.id);   // a gift they're holding to hand over, too
       if (!c || !mine) return F(404, 'That tag isn\'t in your account.');
       if (c.off_at) return F(403, 'This tag is switched off. Ask us to switch it back on.');
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
