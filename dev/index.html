@@ -420,7 +420,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Covers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Stickers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><button class="railsearch" type="button" data-act="search">' + ic('search') + '<span>Search everything</span><kbd>/</kbd></button><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -703,11 +703,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!el) return;
     el.textContent = sale === null || sale >= price ? '' : 'Customers see ' + money(sale) + ' (was ' + money(price) + ', ' + Math.round((1 - sale / price) * 100) + '% off)' + (note ? ' · ' + note : '') + (end ? ' · ends ' + shortDate(end) : '') + '.';
   }
-  // ---------------------------------------------------------------- Covers: printed covers to order, then put on
+  // ---------------------------------------------------------------- Stickers: the printed stickers (covers in the code) to order, then put on
   var CV = window.EtchwellCovers;
   var COVER_STEP = { '': 'To order', ordered: 'Ordered', arrived: 'Arrived', on: 'Put on' };
   var coverOrders = function () { return S.d.requests.filter(function (r) { return r.cover && r.status !== 'dismissed'; }); };
-  var coverFile = function (r) { return 'Etchwell cover ' + r.coverName.replace(/[^A-Za-z0-9 ]/g, '') + ' ' + r.ref + '.png'; };
+  var coverFile = function (r) { return 'Etchwell sticker ' + r.coverName.replace(/[^A-Za-z0-9 ]/g, '') + ' ' + r.ref + '.png'; };
   function coverRow(r, pickable) {
     return '<div class="crow">' + (pickable ? '<input type="checkbox" class="cpick" data-cpick="' + r.id + '" aria-label="Include ' + esc(r.ref) + '">' : '')
       + '<button class="row" type="button" data-open="req:' + r.id + '"' + cur('req:' + r.id) + '><img class="cthumb" src="' + CV.preview(r.cover) + '" alt="" width="64" height="40"><span class="rt"><b>' + esc(r.coverName) + (r.covers > 1 ? ' × ' + r.covers : '') + '</b><small>' + esc(r.ref + ' · ' + r.contact.name + (r.coverCost != null ? ' · ' + money(r.coverCost) : '')) + '</small></span></button>'
@@ -719,11 +719,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     var spent = all.filter(function (r) { return r.coverCost != null && r.coverAt >= month.getTime(); }).reduce(function (n, r) { return n + r.coverCost; }, 0);
     var site = S.d.settings.coverSite || 'https://vinyldisorder.com/products/custom-credit-card-covers';
-    return '<p class="sub lead">Every card order comes with a printed cover. Download the file, order it from the sticker shop, then mark it here. ' + (spent ? 'Spent on covers this month: <b>' + money(spent) + '</b>.' : '') + '</p>'
-      + '<div class="box"><b>On the sticker shop, pick:</b><ol class="clist"><li>Full cover</li><li>No chip</li><li>Matte</li><li>Background: black</li><li>Upload the file, then tap Fill</li><li>Pack: one design per pack, so pick the size that matches how many of that cover you need (a Counter Set is a 5-pack)</li></ol><div class="acts"><a class="btn gold" href="' + esc(site) + '" target="_blank" rel="noopener">' + ic('ext') + 'Open the sticker shop</a></div><div class="small">Several covers in one order share the shipping, so it\'s cheaper to order a few at once.</div></div>'
+    return '<p class="sub lead">Every card order comes with a sticker. Download the file, order it from the sticker shop, then mark it here. ' + (spent ? 'Spent on stickers this month: <b>' + money(spent) + '</b>.' : '') + '</p>'
+      + '<div class="box"><b>On the sticker shop, pick:</b><ol class="clist"><li>Full cover</li><li>No chip</li><li>Matte</li><li>Background: black</li><li>Upload the file, then tap Fill</li><li>Pack: one design per pack, so pick the size that matches how many of that sticker you need (a Counter Set is a 5-pack)</li></ol><div class="acts"><a class="btn gold" href="' + esc(site) + '" target="_blank" rel="noopener">' + ic('ext') + 'Open the sticker shop</a></div><div class="small">Several stickers in one order share the shipping, so it\'s cheaper to order a few at once.</div></div>'
       + '<h3>TO ORDER</h3>' + (todo.length ? '<div class="rows">' + todo.map(function (r) { return coverRow(r, true); }).join('') + '</div>'
-        + '<form class="box" data-form="coverbatch" novalidate><label for="cb-total" style="margin-top:0">Ordered the ticked ones? What did the whole order cost?</label><div class="acts" style="margin-top:8px"><input type="text" id="cb-total" name="total" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button></div><div class="small">Include shipping. It\'s shared across the ticked orders, so each order shows what its cover really cost.</div><div class="err" id="cb-err" role="alert" hidden style="margin-top:10px"></div></form>'
-        : '<div class="empty">' + ic('covers') + 'Nothing to order. Covers for new card orders show up here.</div>')
+        + '<form class="box" data-form="coverbatch" novalidate><label for="cb-total" style="margin-top:0">Ordered the ticked ones? What did the whole order cost?</label><div class="acts" style="margin-top:8px"><input type="text" id="cb-total" name="total" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button></div><div class="small">Include shipping. It\'s shared across the ticked orders, so each order shows what its sticker really cost.</div><div class="err" id="cb-err" role="alert" hidden style="margin-top:10px"></div></form>'
+        : '<div class="empty">' + ic('covers') + 'Nothing to order. Stickers for new card orders show up here.</div>')
       + (ordered.length ? '<h3>ORDERED, ON THE WAY</h3><div class="rows">' + ordered.map(function (r) { return coverRow(r); }).join('') + '</div>' : '')
       + (arrived.length ? '<h3>ARRIVED, READY TO PUT ON</h3><div class="rows">' + arrived.map(function (r) { return coverRow(r); }).join('') + '</div>' : '')
       + (on.length ? '<h3>PUT ON</h3><div class="rows">' + on.map(function (r) { return coverRow(r); }).join('') + '</div>' : '');
@@ -731,12 +731,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function coverBox(r) {
     if (!r.cover) return '';
     var g = CV.groupFor(r.type, r.item, (K.decode(r.type, r.payload) || {}).on), next = { '': 'ordered', ordered: 'arrived', arrived: 'on' }[r.coverStatus || ''];
-    return '<h3>COVER</h3><div class="box"><div class="cover-top"><img src="' + CV.preview(r.cover) + '" alt="" width="160" height="101"><div><b>' + esc(r.coverName) + (r.covers > 1 ? ' × ' + r.covers : '') + '</b><div class="small">' + esc(COVER_STEP[r.coverStatus || '']) + (r.coverCost != null ? ' · cost ' + money(r.coverCost) : '') + '</div></div></div>'
+    return '<h3>STICKER</h3><div class="box"><div class="cover-top"><img src="' + CV.preview(r.cover) + '" alt="" width="160" height="101"><div><b>' + esc(r.coverName) + (r.covers > 1 ? ' × ' + r.covers : '') + '</b><div class="small">' + esc(COVER_STEP[r.coverStatus || '']) + (r.coverCost != null ? ' · cost ' + money(r.coverCost) : '') + '</div></div></div>'
       + '<div class="acts"><a class="btn line" href="' + CV.print(r.cover) + '" download="' + esc(coverFile(r)) + '">' + ic('down') + 'Download print file</a>'
       + (next && !(next === 'ordered' && S.coverCost === r.id) ? '<button class="btn gold" type="button" data-coverstep="' + next + '" data-id="' + r.id + '">' + { ordered: 'Mark ordered', arrived: 'Mark arrived', on: 'Mark put on' }[next] + '</button>' : '')
       + (r.coverStatus ? '<button class="btn line" type="button" data-coverstep="" data-id="' + r.id + '">Back to not ordered</button>' : '') + '</div>'
       + (S.coverCost === r.id ? '<form data-form="covercost" data-id="' + r.id + '" novalidate style="margin-top:12px"><label for="cc-cost" style="margin-top:0">What did it cost, with shipping?</label><div class="acts" style="margin-top:8px"><input type="text" id="cc-cost" name="cost" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button><button class="btn line" type="button" data-act="cancelCost">Cancel</button></div><div class="err" id="cc-err" role="alert" hidden style="margin-top:10px"></div></form>' : '')
-      + (r.coverStatus === '' && g ? '<label for="cv-swap">Change the cover</label><select id="cv-swap" data-coverswap="' + r.id + '">' + CV.GROUPS[g].ids.map(function (id) { return '<option value="' + id + '"' + (id === r.cover ? ' selected' : '') + '>' + esc(CV.NAMES[id]) + '</option>'; }).join('') + '</select>' : '')
+      + (r.coverStatus === '' && g ? '<label for="cv-swap">Change the sticker</label><select id="cv-swap" data-coverswap="' + r.id + '">' + CV.GROUPS[g].ids.map(function (id) { return '<option value="' + id + '"' + (id === r.cover ? ' selected' : '') + '>' + esc(CV.NAMES[id]) + '</option>'; }).join('') + '</select>' : '')
       + '</div>';
   }
   function customersList() {
@@ -753,8 +753,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return head('<span>Account</span><span>since ' + esc(ago(c.createdAt)) + '</span>' + (c.verified ? '<i class="chip ok">Email checked</i>' : '') + (c.founder ? '<i class="chip ok">You</i>' : ''))
       + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</div>'
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
-      + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder cover.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
-        : S.d.customers.some(function (x) { return x.founder; }) ? '' : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div><div class="small">Mark your own customer account once: its orders are free and get your Founder cover.</div>') : '')
+      + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder sticker.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
+        : S.d.customers.some(function (x) { return x.founder; }) ? '' : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div><div class="small">Mark your own customer account once: its orders are free and get your Founder sticker.</div>') : '')
       + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-role="' + esc(t.role) + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button>' + (owner() ? '<button class="btn line bad" type="button" data-delask="' + esc(t.code) + '">Delete</button>' : '') + '</div>'
         + (S.delAsk === t.code ? '<div class="confirm" role="alert"><b>Delete ' + esc(t.name) + ' for good?</b><div class="small">It leaves every account it\'s in, its taps are wiped, and anyone who taps it sees that it no longer works. This can\'t be undone.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(t.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : ''); }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
       + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
@@ -977,7 +977,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
         + '<label for="s-rick">Rickroll link</label><input type="text" id="s-rick" name="rick" value="' + esc(st.fun.rick) + '" placeholder="Paste a YouTube link" autocapitalize="off" spellcheck="false" autocomplete="off">'
         + '<label for="s-random">Random prank links <small>(one per line; each tap picks one)</small></label><textarea id="s-random" name="random" autocapitalize="off" spellcheck="false" placeholder="Paste a link, then press enter for the next one">' + esc(st.fun.random.join('\n')) + '</textarea>')
       + acc('lowstock', 'stock', 'Low stock warning', 'At ' + (st.lowStock == null ? 3 : st.lowStock) + ' or fewer', '<p class="small">Today warns you when a kind of stock tag is down to this many.</p><label for="s-low">Warn at</label><input type="text" id="s-low" name="lowstock" inputmode="numeric" value="' + esc(st.lowStock == null ? 3 : st.lowStock) + '" style="max-width:110px">')
-      + acc('coversite', 'covers', 'Card covers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Covers page opens. Paste the link to its card cover page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
+      + acc('coversite', 'covers', 'Card stickers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Stickers page opens. Paste the link to its card sticker page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
       + acc('backup', 'box', 'Backup', 'Download everything in one file', '<p class="small">Cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">' + ic('down') + 'Download a backup</button></div>');
   }
@@ -1120,14 +1120,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       var cc = cents(form.elements.cost.value);
       if (cc === null) return formErr('cc-err', 'Type what it cost, like 8.50.');
       form.querySelector('[type=submit]').disabled = true;
-      return api('POST', '/api/requests/' + form.dataset.id + '/cover', { status: 'ordered', cost: cc }).then(function () { S.coverCost = null; return act(Promise.resolve(), 'Cover marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cc-err', e.message); });
+      return api('POST', '/api/requests/' + form.dataset.id + '/cover', { status: 'ordered', cost: cc }).then(function () { S.coverCost = null; return act(Promise.resolve(), 'Sticker marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cc-err', e.message); });
     }
     if (kind === 'coverbatch') {
       var ids = Array.prototype.slice.call(document.querySelectorAll('.cpick:checked')).map(function (x) { return +x.dataset.cpick; }), tot = cents(form.elements.total.value);
-      if (!ids.length) return formErr('cb-err', 'Tick the covers you ordered.');
+      if (!ids.length) return formErr('cb-err', 'Tick the stickers you ordered.');
       if (tot === null) return formErr('cb-err', 'Type what the order cost, like 8.50.');
       form.querySelector('[type=submit]').disabled = true;
-      return api('POST', '/api/covers/ordered', { ids: ids, total: tot }).then(function () { return act(Promise.resolve(), ids.length === 1 ? 'Cover marked ordered' : ids.length + ' covers marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cb-err', e.message); });
+      return api('POST', '/api/covers/ordered', { ids: ids, total: tot }).then(function () { return act(Promise.resolve(), ids.length === 1 ? 'Sticker marked ordered' : ids.length + ' stickers marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cb-err', e.message); });
     }
     if (kind === 'fullprice') {
       var fp = cents(form.elements.price.value);
@@ -1177,7 +1177,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       else if ((t.name === 'product' || t.name === 'qty') && !form.dataset.touched) { var q = /^\d{1,3}$/.test(form.elements.qty.value.trim()) ? +form.elements.qty.value.trim() : 1; form.elements.price.value = dollars(unitPrice(form.elements.product.value) * Math.max(1, q)); }
     }
     if (form && form.dataset.form === 'deal') dealPreview(form);
-    if (t.dataset && t.dataset.coverswap) { var rq = find(S.d.requests, 'id', +t.dataset.coverswap); return act(api('POST', '/api/requests/' + rq.id + '/cover', { status: rq.coverStatus || '', cover: t.value }), 'Cover changed'); }
+    if (t.dataset && t.dataset.coverswap) { var rq = find(S.d.requests, 'id', +t.dataset.coverswap); return act(api('POST', '/api/requests/' + rq.id + '/cover', { status: rq.coverStatus || '', cover: t.value }), 'Sticker changed'); }
     if (form && form.dataset.form === 'settings') {
       if (t.name === 'share' && /^\d{1,3}$/.test(t.value.trim()) && +t.value <= 100) { var sh = +t.value; $('s-split').textContent = 'They keep ' + (100 - sh) + '%. A $25 card: they keep ' + money(Math.round(2500 * (100 - sh) / 100)) + ', you get ' + money(Math.round(2500 * sh / 100)) + '.'; }
       if (t.name === 'psell') t.closest('.prod').classList.toggle('off', !t.checked);
@@ -1224,7 +1224,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (a === 'cancelCost') { S.coverCost = null; return renderDetail(); }
     if (d.coverstep !== undefined) {
       if (d.coverstep === 'ordered') { S.coverCost = +d.id; renderDetail(); var ci = $('cc-cost'); if (ci) ci.focus(); return; }
-      b.disabled = true; return act(api('POST', '/api/requests/' + d.id + '/cover', { status: d.coverstep }), { arrived: 'Cover marked arrived', on: 'Cover marked put on', '': 'Cover back to not ordered' }[d.coverstep]);
+      b.disabled = true; return act(api('POST', '/api/requests/' + d.id + '/cover', { status: d.coverstep }), { arrived: 'Sticker marked arrived', on: 'Sticker marked put on', '': 'Sticker back to not ordered' }[d.coverstep]);
     }
     if (d.pct) { var fm = b.closest('form'), pr = +fm.dataset.price; fm.elements.sale.value = dollars(Math.round(pr * (100 - +d.pct) / 100)); dealPreview(fm); return; }
     if (d.endsale) { b.disabled = true; return act(api('PUT', '/api/deals/' + d.endsale, { sale: null }), 'Back to full price'); }

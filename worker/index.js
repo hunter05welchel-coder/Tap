@@ -440,10 +440,10 @@ export class Store extends DurableObject {
         body = await readJson();
         const ids = Array.isArray(body && body.ids) ? [...new Set(body.ids.map(Number).filter(Number.isInteger))] : [];
         const total = Number(body && body.total);
-        if (!ids.length || ids.length > 100) return fail(400, 'Pick the covers you ordered');
+        if (!ids.length || ids.length > 100) return fail(400, 'Pick the stickers you ordered');
         if (!(Number.isInteger(total) && total >= 0 && total <= 10000000)) return fail(400, 'Enter what the order cost in total, like 8.50');
         const rows = ids.map(id => this.row('SELECT * FROM requests WHERE id = ? AND cover IS NOT NULL', id));
-        if (rows.some(x => !x)) return fail(404, 'One of those orders has no cover');
+        if (rows.some(x => !x)) return fail(404, 'One of those orders has no sticker');
         const covers = rows.reduce((n, r) => n + (r.qty || 1) * (CARDS_PER[r.item] || 1), 0), now = Date.now();
         let left = total, n = 0;
         for (const r of rows) {   // the total is shared by how many covers each order needed
@@ -451,24 +451,24 @@ export class Store extends DurableObject {
           left -= part;
           this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_cost = ?, cover_at = ? WHERE id = ?", part, now, r.id);
         }
-        this.log(me.id, 'cover', 'Ordered ' + covers + (covers === 1 ? ' cover' : ' covers') + ' for ' + dollars(total) + ': ' + rows.map(r => 'R-' + String(r.id).padStart(4, '0')).join(', '));
+        this.log(me.id, 'cover', 'Ordered ' + covers + (covers === 1 ? ' sticker' : ' stickers') + ' for ' + dollars(total) + ': ' + rows.map(r => 'R-' + String(r.id).padStart(4, '0')).join(', '));
         return json({ requests: rows.map(r => this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id))) });
       }
       m = /^\/api\/requests\/(\d+)\/cover$/.exec(path);
       if (method === 'POST' && m) {
         body = await readJson();
         const r = this.row('SELECT * FROM requests WHERE id = ?', +m[1]);
-        if (!r || !r.cover) return fail(404, 'That order has no cover');
+        if (!r || !r.cover) return fail(404, 'That order has no sticker');
         const status = String((body && body.status) || ''), cost = body && body.cost != null ? Number(body.cost) : null;
-        if (!COVER_STATUS.includes(status)) return fail(400, 'Unknown cover status');
-        if (cost != null && !(Number.isInteger(cost) && cost >= 0 && cost <= 10000000)) return fail(400, 'Enter what the cover cost, like 3');
+        if (!COVER_STATUS.includes(status)) return fail(400, 'Unknown sticker status');
+        if (cost != null && !(Number.isInteger(cost) && cost >= 0 && cost <= 10000000)) return fail(400, 'Enter what the sticker cost, like 3');
         const wanted = body && body.cover ? String(body.cover) : r.cover;
         const swap = coverFor(r.type, r.item, r.type === 'u' ? funFields(r.payload).on : '', wanted, !!r.free && wanted === 'founder');
-        if (wanted !== r.cover && swap !== wanted) return fail(400, 'That cover isn\'t one of this card\'s covers');
+        if (wanted !== r.cover && swap !== wanted) return fail(400, 'That sticker isn\'t one of this card\'s stickers');
         this.sql.exec('UPDATE requests SET cover = ?, cover_status = ?, cover_cost = ?, cover_at = ? WHERE id = ?', swap, status, cost != null ? cost : status ? r.cover_cost : null, status ? Date.now() : null, r.id);
         const ref = 'R-' + String(r.id).padStart(4, '0');
-        if (wanted !== r.cover) this.log(me.id, 'cover', 'Changed the cover for ' + ref + ' to ' + COVER_NAMES[swap]);
-        if (status !== (r.cover_status || '')) this.log(me.id, 'cover', ({ '': 'Cover for ' + ref + ' back to not ordered', ordered: 'Ordered the cover for ' + ref + (cost != null ? ' (' + dollars(cost) + ')' : ''), arrived: 'Cover for ' + ref + ' arrived', on: 'Put the cover on for ' + ref })[status], 'R' + r.id);
+        if (wanted !== r.cover) this.log(me.id, 'cover', 'Changed the sticker for ' + ref + ' to ' + COVER_NAMES[swap]);
+        if (status !== (r.cover_status || '')) this.log(me.id, 'cover', ({ '': 'Sticker for ' + ref + ' back to not ordered', ordered: 'Ordered the sticker for ' + ref + (cost != null ? ' (' + dollars(cost) + ')' : ''), arrived: 'Sticker for ' + ref + ' arrived', on: 'Put the sticker on for ' + ref })[status], 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }
       m = /^\/api\/requests\/(\d+)$/.exec(path);

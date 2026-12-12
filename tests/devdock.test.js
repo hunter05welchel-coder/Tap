@@ -61,7 +61,7 @@ async function call(method, path, body, key, ip, cookie) {
   const ctx = await context(me.cookie, owner);
   let p = await visit(ctx, '/');
   await p.waitForSelector('.ewdev-dock [data-n="req"] b:text("2")');
-  assert.deepStrictEqual(await p.$$eval('.ewdev-dock button', b => b.map(x => x.textContent.trim())), ['DEV', '2 new', '1 cover', '$25 today', '‹']);
+  assert.deepStrictEqual(await p.$$eval('.ewdev-dock button', b => b.map(x => x.textContent.trim())), ['DEV', '2 new', '1 sticker', '$25 today', '‹']);
   // the menu has a way in too
   await p.click('#sn-brand'); await p.waitForSelector('.sn-menu a[data-ewdev]');
   await p.click('.sn-menu a[data-ewdev]');
@@ -73,7 +73,7 @@ async function call(method, path, body, key, ip, cookie) {
   await p.waitForTimeout(450); const box = await p.locator('.ewdev-panel').boundingBox(); assert.ok(Math.round(box.x) === 0 && Math.round(box.width) === 390 && box.height === 844, JSON.stringify(box));
   await p.click('[data-ewclose]'); await p.waitForFunction(() => !document.querySelector('.ewdev-panel').classList.contains('on'));
   // a number opens its view
-  await p.click('.ewdev-dock [data-n="cov"]'); await f.locator('.vt:text("Covers")').waitFor({ state: 'attached' });
+  await p.click('.ewdev-dock [data-n="cov"]'); await f.locator('.vt:text("Stickers")').waitFor({ state: 'attached' });
   await p.click('[data-ewclose]');
   await p.click('.ewdev-dock [data-n="req"]'); await f.locator('.vt:text("Requests")').waitFor({ state: 'attached' });
   await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('.ewdev-panel').classList.contains('on'));

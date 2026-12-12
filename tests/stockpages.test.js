@@ -136,7 +136,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.goto(BASE + '/build/?own=' + biz.code); await p.waitForFunction(() => document.querySelector('h1').textContent === 'Set up your business card');
   const noCover = async where => {
     const t = await p.innerText('#panel');
-    assert.ok(!/printed|sticker|card's cover/i.test(t), 'no printed covers on ' + where + ': ' + t.slice(0, 200));
+    assert.ok(!/printed|sticker|card's cover/i.test(t), 'no stickers on ' + where + ': ' + t.slice(0, 200));
     assert.strictEqual(await p.locator('[data-cover], .covers').count(), 0, 'no cover picker on ' + where);
   };
   await noCover('the details'); await p.fill('#f-name', 'Kim Park'); await p.click('#next');
@@ -147,7 +147,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   // an order for a business card that isn't made yet still picks its printed cover
   await p.goto(BASE + '/build/'); await p.click('[data-type="b"]'); await p.fill('#f-name', 'Kim Park'); await p.click('#next');
   while (!(await p.locator('[data-cover]').count())) await p.click('#next');
-  assert.match(await p.innerText('#panel'), /Your card's cover[\s\S]*Every card comes with a printed cover/);
+  assert.match(await p.innerText('#panel'), /Your card's sticker[\s\S]*Every card comes with a matte sticker/);
   console.log('stock covers ok');
 
   assert.deepStrictEqual(errors, []);

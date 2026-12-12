@@ -47,7 +47,7 @@
     dock = document.createElement('div'); dock.className = 'ewdev-dock'; dock.setAttribute('role', 'toolbar'); dock.setAttribute('aria-label', 'Dev');
     dock.innerHTML = '<button class="ewdev-main" type="button" data-ewdev="go=today" aria-label="Open the dev side">DEV</button>'
       + '<button type="button" data-ewdev="go=requests" data-n="req"><b>–</b> new</button>'
-      + '<button type="button" data-ewdev="go=covers" data-n="cov"><b>–</b> <span>covers</span></button>'
+      + '<button type="button" data-ewdev="go=covers" data-n="cov"><b>–</b> <span>stickers</span></button>'
       + '<button type="button" data-ewdev="go=money" data-n="took"><b>–</b> today</button>'
       + (context() ? '<button type="button" data-ewdev="' + context()[0] + '">' + context()[1] + '</button>' : '')
       + '<button class="ewdev-fold" type="button" aria-label="Fold the dev buttons away" aria-expanded="true">&#8249;</button>';
@@ -105,7 +105,7 @@
     get('/api/glance?since=' + day.getTime(), true).then(function (g) {
       if (!g) return;
       var put = function (n, v, hot) { var b = dock.querySelector('[data-n="' + n + '"]'); b.querySelector('b').textContent = v; b.classList.toggle('hot', !!hot); };
-      put('req', g.newRequests, g.newRequests > 0); put('cov', g.coversToOrder, g.coversToOrder > 0); dock.querySelector('[data-n="cov"] span').textContent = g.coversToOrder === 1 ? 'cover' : 'covers';
+      put('req', g.newRequests, g.newRequests > 0); put('cov', g.coversToOrder, g.coversToOrder > 0); dock.querySelector('[data-n="cov"] span').textContent = g.coversToOrder === 1 ? 'sticker' : 'stickers';
       put('took', '$' + (g.takenToday % 100 ? (g.takenToday / 100).toFixed(2) : g.takenToday / 100));
     }).catch(function () { });
   }

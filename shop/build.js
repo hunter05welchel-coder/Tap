@@ -240,7 +240,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
 <div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners filmed for Etchwell, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
-<div><dt>Printed covers</dt><dd>Every card comes with a printed vinyl cover in a style made for what it does: elegant for business, bold for shops, high-visibility for emergency cards, loud for fun ones. You pick it when you order, or keep ours.</dd></div>
+<div><dt>Stickers</dt><dd>Every card comes with a matte vinyl sticker in a look made for what it does: elegant for business, bold for shops, high-visibility for emergency cards, loud for fun ones. Tap a card above to see its stickers, then pick one when you order or keep ours.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
 </main>

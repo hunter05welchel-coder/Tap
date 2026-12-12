@@ -48,7 +48,7 @@ const order = (o) => call('POST', '/api/requests', Object.assign({ name: 'Test',
   assert.strictEqual((await call('POST', '/api/requests/' + social.id + '/cover', { status: '', cover: 'alert' }, owner)).status, 400);
   r = await call('POST', '/api/requests/' + social.id + '/cover', { status: '', cover: 'aurora' }, owner); assert.strictEqual(r.data.request.cover, 'aurora');
   const log = (await call('GET', '/api/activity', null, owner)).data.activity.map(a => a.text).join('\n');
-  assert.match(log, /Ordered 11 covers for \$22/); assert.match(log, /Put the cover on for R-0001/); assert.match(log, /Changed the cover for R-0002 to Aurora/);
+  assert.match(log, /Ordered 11 stickers for \$22/); assert.match(log, /Put the sticker on for R-0001/); assert.match(log, /Changed the sticker for R-0002 to Aurora/);
   // the sticker shop link: Vinyl Disorder until the owner sets another; only web links
   let st = (await call('GET', '/api/settings', null, owner)).data;
   assert.strictEqual(st.coverSite, 'https://vinyldisorder.com/products/custom-credit-card-covers');
@@ -93,7 +93,7 @@ const order = (o) => call('POST', '/api/requests', Object.assign({ name: 'Test',
   const todo = await dev.$$eval('.cpick', x => x.length);
   assert.strictEqual(todo, 5, 'social, shop card, lifeline, fun card and the one just sent; the counter set is already ordered and the business one is on');
   const [dl] = await Promise.all([dev.waitForEvent('download'), dev.click('.crow a[download] >> nth=0')]);
-  assert.match(dl.suggestedFilename(), /^Etchwell cover .+ R-\d{4}\.png$/);
+  assert.match(dl.suggestedFilename(), /^Etchwell sticker .+ R-\d{4}\.png$/);
   await dev.click('.cpick >> nth=3'); await dev.click('.cpick >> nth=4');
   await dev.click('[data-form="coverbatch"] [type=submit]'); await dev.waitForSelector('#cb-err:not([hidden])');
   await dev.fill('#cb-total', '8.50'); await dev.click('[data-form="coverbatch"] [type=submit]');

@@ -471,8 +471,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     var it = itemNow(), on = (card() || {}).on, g = CV && it ? CV.groupFor(S.type, it.id, on) : null;
     if (!g) return '';
     var now = coverNow(), n = CV.perItem(it.id) * Math.max(1, +S.qty || 1);
-    return '<h2 style="margin-top:28px">Your card\'s cover</h2><p class="sub">Every card comes with a printed cover' + (n > 1 ? ' (' + n + ' here)' : '') + '. Pick the one you like, or keep ours. Your page stays the same whichever you pick.</p>'
-      + '<div class="covers" role="group" aria-label="Cover">' + CV.idsFor(g, FOUNDER()).map(function (id) {
+    return '<h2 style="margin-top:28px">Your card\'s sticker</h2><p class="sub">Every card comes with a matte sticker' + (n > 1 ? ' (' + n + ' here)' : '') + '. Pick the one you like, or keep ours. Your page stays the same whichever you pick.</p>'
+      + '<div class="covers" role="group" aria-label="Sticker">' + CV.idsFor(g, FOUNDER()).map(function (id) {
         return '<button class="cov" type="button" data-cover="' + id + '" aria-pressed="' + (id === now) + '"><img src="' + CV.preview(id) + '" alt="" width="240" height="151" loading="lazy"><b>' + esc(CV.NAMES[id]) + (id === 'founder' ? ' <i class="tag">Yours</i>' : id === CV.DEFAULT[S.type] && !FOUNDER() ? ' <i class="tag">Ours</i>' : '') + '</b><span>' + esc(CV.ABOUT[id]) + '</span></button>';
       }).join('') + '</div>';
   }
