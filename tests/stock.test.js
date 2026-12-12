@@ -32,6 +32,10 @@ if (require.main === module) (async () => {
   assert.strictEqual((await call('GET', '/api/stock', null, dana)).data.stock.length, 3);
   r = await call('GET', '/api/card/' + pet.code); assert.deepStrictEqual([r.status, r.data.blank, r.data.type, r.data.itemName], [200, 'stock', 'p', 'Pet tag']);
   assert.strictEqual((await call('POST', '/api/account/setup/' + pet.code, {}, null, kim.cookie)).status, 409, 'can\'t claim before it\'s sold');
+  // a single shop card in stock says so (in the shop, every single card is The Card)
+  const shopCard = (await call('POST', '/api/stock', { type: 'r', item: 'card' }, owner)).data.stock;
+  await call('POST', '/api/stock/' + shopCard.code + '/written', {}, owner);
+  assert.deepStrictEqual([shopCard.itemName, /^3-/.test(shopCard.num)], ['Shop card', true]);
   console.log('writing stock ok');
 
   // ---- selling: records the sale (the seller's split applies) and wakes it up; undo puts it back

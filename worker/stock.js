@@ -20,6 +20,8 @@ const FC = (status, error) => JC({ error }, status);
 const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const ref = id => 'R-' + String(id).padStart(4, '0');
 
+// a single card in stock says which kind it is (they're all The Card in the shop)
+const CARD_NAME = { b: 'Business card', s: 'Social card', r: 'Shop card' };
 export function stockMixin(h) {
   const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind } = h;
   return {
@@ -31,7 +33,7 @@ export function stockMixin(h) {
     stockOut(c) {
       const who = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
       const cust = c.claimed_by ? this.row('SELECT id, name, email FROM customers WHERE id = ?', c.claimed_by) : null;
-      return { code: c.code, num: c.num, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', state: c.state, name: c.name,
+      return { code: c.code, num: c.num, type: c.type, item: c.item || '', itemName: c.item === 'card' && CARD_NAME[c.type] ? CARD_NAME[c.type] : c.item ? this.productName(c.item) : '', state: c.state, name: c.name,
         createdAt: c.created_at, createdBy: who(c.created_by), soldAt: c.sold_at || null, soldBy: c.sold_by ? who(c.sold_by) : '', saleId: c.sale_id || null,
         claimedAt: c.claimed_at || null, claimedBy: cust ? { id: cust.id, name: cust.name, email: cust.email } : null, setupAt: c.setup_at || null, aliasOf: c.alias_of || '' };
     },
