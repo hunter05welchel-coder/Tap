@@ -146,6 +146,11 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   await kp.waitForFunction(() => document.querySelector('h1').textContent === 'Set up your pet tag');
   assert.strictEqual((await call('GET', '/api/card/' + extra.code, null, null, kim.cookie)).data.blank, 'claimed');
   console.log('several tags one page ok');
+  // link it again, then delete the page for good: the extra tag goes back to blank for Kim to set up
+  assert.strictEqual((await call('POST', '/api/account/cards/' + extra.code + '/link', { to: biscuit.code }, null, kim.cookie)).status, 200);
+  assert.strictEqual((await call('DELETE', '/api/cards/' + biscuit.code, null, owner)).status, 200);
+  assert.strictEqual((await call('GET', '/api/card/' + extra.code, null, null, kim.cookie)).data.blank, 'claimed');
+  console.log('deleting a linked page ok');
 
   assert.deepStrictEqual(errors, []);
   console.log('qol ok');

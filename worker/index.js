@@ -418,6 +418,7 @@ export class Store extends DurableObject {
           for (const t of ['owners', 'taps', 'taplog', 'changes', 'tokens', 'saves']) this.sql.exec('DELETE FROM ' + t + ' WHERE code = ?', c.code);
           this.sql.exec('UPDATE requests SET card_code = NULL WHERE card_code = ?', c.code);
           this.sql.exec('UPDATE sales SET card_code = NULL WHERE card_code = ?', c.code);
+          this.sql.exec("UPDATE cards SET alias_of = NULL, state = 'claimed', payload = '', setup_at = NULL WHERE alias_of = ?", c.code);   // other tags that opened this page go back to blank for their owner to set up
           this.sql.exec('DELETE FROM cards WHERE code = ?', c.code);
           this.log(me.id, 'card', 'Deleted card ' + c.num + ' (' + c.name + ') for good');
           return json({ deleted: c.code });
