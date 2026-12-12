@@ -24,3 +24,15 @@ assets/raw/m-trap.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqkn
 assets/raw/m-acoustic.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230512_2ca9fde0-f2e7-4901-ae8b-a6d7234eded1.mp3
 assets/raw/m-epic.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230423_ee803a43-4993-412d-9a77-73648838e786.mp3
 assets/raw/m-dreamy.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_ea07ed0b-05a9-494b-ad16-06e83afa3779.mp3
+assets/raw/img/deco-crown.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020302_3f81f0cb-2829-495b-ae92-6ca080312c15.png
+assets/raw/img/deco-halo.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020301_11c254fb-5e61-4ec4-b7d7-384eeaec8212.png
+assets/raw/img/deco-ears.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020300_c568e71f-9ec0-498e-ae0b-71c264bcd9a2.png
+assets/raw/img/deco-horns.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020301_292160f6-2e1e-4ff7-b5b9-6bd4136e6fc5.png
+assets/raw/img/deco-flowers.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020303_df9e4499-297a-474f-897b-624603f4430e.png
+assets/raw/img/deco-headphones.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020301_133d9972-cf38-40c1-8049-62caa0dec9c5.png
+assets/raw/img/deco-wings.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020434_240a56ad-8781-4e95-9b51-b164539cf342.png
+assets/raw/img/deco-butterflies.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020434_e2ca0e6b-dd79-4959-aab7-b4858786472a.png
+assets/raw/img/deco-bunny.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020434_7176ec57-a20b-4171-b27e-f7bc31271eb3.png
+assets/raw/img/bn-aurora.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020433_dc32cd5c-c36e-4034-8004-8424a12f9f98.png
+assets/raw/img/bn-stars.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020435_d828362c-0f6e-4379-a35b-3941c758281a.png
+assets/raw/img/bn-fog.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020433_4172b66d-3126-4fd2-9aa3-e2843bd5b3fa.png
