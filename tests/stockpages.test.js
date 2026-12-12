@@ -130,6 +130,26 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   assert.match(await p.innerText('#panel'), /Sound is off for this tag/);
   console.log('sound switch ok');
 
+  // ---- a stock business card already has its sticker on, so setting it up never offers printed covers (only orders do)
+  const kimCookie = (await ctx.cookies()).filter(c => c.name === 'ew_s').map(c => c.name + '=' + c.value)[0];
+  assert.strictEqual((await call('POST', '/api/account/setup/' + biz.code, {}, null, kimCookie)).status, 200);
+  await p.goto(BASE + '/build/?own=' + biz.code); await p.waitForFunction(() => document.querySelector('h1').textContent === 'Set up your business card');
+  const noCover = async where => {
+    const t = await p.innerText('#panel');
+    assert.ok(!/printed|sticker|card's cover/i.test(t), 'no printed covers on ' + where + ': ' + t.slice(0, 200));
+    assert.strictEqual(await p.locator('[data-cover], .covers').count(), 0, 'no cover picker on ' + where);
+  };
+  await noCover('the details'); await p.fill('#f-name', 'Kim Park'); await p.click('#next');
+  for (const tab of ['packs', 'theme', 'layout', 'banner', 'avatar', 'name', 'effect', 'sound']) { await p.click('[data-tab="' + tab + '"]'); await noCover('the ' + tab + ' tab'); }
+  await p.click('#next'); await p.waitForFunction(() => /Ready to go live/.test(document.getElementById('panel').innerText)); await noCover('the save step');
+  await p.click('#next'); await p.waitForFunction(() => /Your tag is live/.test(document.getElementById('panel').innerText)); await noCover('the done screen');
+  assert.ok(!(await call('GET', '/api/requests', null, owner)).data.requests.some(r => r.cover), 'no cover to order for a stock tag');
+  // an order for a business card that isn't made yet still picks its printed cover
+  await p.goto(BASE + '/build/'); await p.click('[data-type="b"]'); await p.fill('#f-name', 'Kim Park'); await p.click('#next');
+  while (!(await p.locator('[data-cover]').count())) await p.click('#next');
+  assert.match(await p.innerText('#panel'), /Your card's cover[\s\S]*Every card comes with a printed cover/);
+  console.log('stock covers ok');
+
   assert.deepStrictEqual(errors, []);
   console.log('stock pages ok');
   await browser.close();
