@@ -216,7 +216,7 @@ export class Store extends DurableObject {
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, edits: changes.filter(x => x.kind === 'edit' || x.kind === 'customer').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', c.code) || {}).n, edits: changes.filter(x => x.kind === 'edit' || x.kind === 'customer').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
   }
 
   async fetch(request) {
@@ -241,7 +241,8 @@ export class Store extends DurableObject {
           return json({ blank: c.state, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', mine: !!viewer && viewer.id === c.claimed_by });
         }
         const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
-        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}));
+        const save = await this.saveState(request, m[1], c.type);
+        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}));
       }
       const acc = await this.accountApi(request, url, path, method);
       if (acc) return acc;
@@ -398,7 +399,7 @@ export class Store extends DurableObject {
           if (!owner) return fail(403, 'Only the owner can delete cards');
           const now = Date.now();
           this.sql.exec('INSERT INTO gone (code, num, name, at, by) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING', c.code, c.num, c.name, now, me.id);
-          for (const t of ['owners', 'taps', 'taplog', 'changes', 'tokens']) this.sql.exec('DELETE FROM ' + t + ' WHERE code = ?', c.code);
+          for (const t of ['owners', 'taps', 'taplog', 'changes', 'tokens', 'saves']) this.sql.exec('DELETE FROM ' + t + ' WHERE code = ?', c.code);
           this.sql.exec('UPDATE requests SET card_code = NULL WHERE card_code = ?', c.code);
           this.sql.exec('UPDATE sales SET card_code = NULL WHERE card_code = ?', c.code);
           this.sql.exec('DELETE FROM cards WHERE code = ?', c.code);

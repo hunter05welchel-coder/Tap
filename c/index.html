@@ -289,6 +289,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box p { margin: 14px 0 0; font-weight: 600; }
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
+a.share { display: table; text-align: center; }
 .bio.msg { white-space: pre-line; }
 .crest b.emoji { font-size: 38px; padding: 0; letter-spacing: 0; visibility: visible; }
 .bio.note-h { margin-bottom: 4px; font-weight: 600; opacity: .8; }
@@ -660,6 +661,7 @@ body.demo-top #app { margin-top: 46px; }
     if (!simple) rest.appendChild(share);
     var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
     if (!simple) rest.appendChild(qrb);
+    if (!simple && SAVE && typeof fromServer === 'string' && d.demo !== '1') rest.appendChild(saveButton(cardCode));   // keep it in their Etchwell account
     if (d.demo !== '1' && d.nc !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
       var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
       credit.href = '../s/'; rest.appendChild(credit);
@@ -743,7 +745,7 @@ body.demo-top #app { margin-top: 46px; }
   }
   // A pet tag or if-found tag in someone's Etchwell account: the owner was just told it was tapped, and the finder
   // can send where they are with one tap. Only shown when the owner has an account, and never to the owner.
-  var FOUND = null, NOSOUND = false;
+  var FOUND = null, NOSOUND = false, SAVE = null;
   function shareSpot(rest, name) {
     if (!FOUND || !navigator.geolocation) return;
     var box = el('div', 'spot'), b = el('button', 'ghost', 'Share where you are with the owner');
@@ -761,6 +763,20 @@ body.demo-top #app { margin-top: 46px; }
       }, function (e) { b.disabled = false; said.textContent = e.code === 1 ? 'Your phone didn\'t share your location. You can still call or text above.' : 'Your location couldn\'t be found. Try again outside, or call or text above.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     };
     box.appendChild(b); box.appendChild(said); rest.appendChild(box);
+  }
+  // Save to my Etchwell account: logged in, it saves on the spot; logged out, it goes to log in (or sign up) first.
+  function saveButton(code) {
+    if (SAVE === 'login') { var a = el('a', 'share', 'Save this card'); a.href = '/account/#save=' + code; return a; }
+    var b = el('button', 'share', SAVE === 'saved' ? 'Saved in your account' : 'Save this card'); b.type = 'button';
+    b.onclick = function () {
+      if (SAVE === 'saved') { location.href = '/account/#saved'; return; }
+      b.disabled = true; b.textContent = 'Saving…';
+      fetch('/api/account/saved', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code }), credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t save. Try again.'); }); })
+        .then(function () { SAVE = 'saved'; b.disabled = false; b.textContent = 'Saved in your account'; })
+        .catch(function (e) { b.disabled = false; b.textContent = e.message; setTimeout(function () { b.textContent = 'Save this card'; }, 2600); });
+    };
+    return b;
   }
   // A stock tag: asleep until it's sold; then its first tap makes the buyer's account and they set it up themselves.
   function blank(j, code) {
@@ -784,7 +800,7 @@ body.demo-top #app { margin-top: 46px; }
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
       if (res.status === 200 && res.j.blank) blank(res.j, code);
-      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; draw(res.j.payload); }
+      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; SAVE = res.j.save || null; draw(res.j.payload); }
       else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });

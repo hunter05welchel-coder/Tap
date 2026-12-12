@@ -38,7 +38,7 @@ h2 { margin: 40px 0 14px; font: 500 30px/1.1 var(--serif); }
 .btn.danger { border: 1px solid rgba(255, 138, 122, .35); color: var(--bad); background: none; }
 .acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
 label { display: block; margin: 16px 0 7px; font-size: 15px; color: var(--mute); }
-input[type=text], input[type=email], input[type=tel], input[type=password], textarea { width: 100%; min-height: 52px; padding: 13px 15px; border: 1px solid var(--hair); border-radius: 13px; background: var(--panel2); color: var(--ink); font: 400 17px/1.3 var(--sans); }
+input[type=text], input[type=email], input[type=tel], input[type=password], input[type=search], textarea { width: 100%; min-height: 52px; padding: 13px 15px; border: 1px solid var(--hair); border-radius: 13px; background: var(--panel2); color: var(--ink); font: 400 17px/1.3 var(--sans); }
 textarea { min-height: 96px; resize: vertical; }
 input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
 .check { display: flex; gap: 11px; align-items: flex-start; margin-top: 16px; color: var(--ink); font-size: 16px; cursor: pointer; }
@@ -55,6 +55,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .tag { position: relative; margin-top: 14px; padding: 18px 18px 16px; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); }
 .tag .top { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mute); }
 .tag .top .kind { margin-right: auto; }
+.sfilter { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.sfilter button { min-height: 38px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.sfilter button span { color: var(--mute); }
+.sfilter button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-2); }
+#s-q { margin-bottom: 4px; -webkit-appearance: none; appearance: none; }
+#saved { scroll-margin-top: 84px; }
+.snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
+.snote .tx { font-style: normal; }
+.tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-style: normal; background: rgba(255, 255, 255, .06); color: var(--ink); white-space: nowrap; }
 .chip.gold { background: rgba(207, 169, 83, .16); color: var(--gold-2); }
 .chip.ok { background: rgba(111, 207, 142, .14); color: #bfeccc; }
@@ -110,7 +119,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' ? 'saved' : '' }; })();
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -143,7 +152,8 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
     if (pending) h += '<div class="box gold" style="margin-bottom:18px"><b>' + (H.kind === 'claim' ? 'Someone is giving you a tag.' : 'Someone is sharing a tag with you.') + '</b><p class="hint">Log in or make an account, and it goes straight into it.</p></div>';
     if (H.kind === 'setup') h = '<h1>Set up your new tag</h1><p class="lede">First, your Etchwell account. Then you\'ll add your details and pick a look, and your tag goes live.</p>' + (S.msg ? '<div class="msg">' + esc(S.msg) + '</div>' : '');
-    if (claims().length && !pending && H.kind !== 'setup') h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
+    if (H.kind === 'save') h += '<div class="box gold" style="margin-bottom:18px"><b>Save that card</b><p class="hint">Log in or make a free account, and it waits under Saved cards with a note of your own.</p></div>';
+    if (claims().length && !pending && H.kind !== 'setup' && H.kind !== 'save') h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
     if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button><button class="btn quiet" type="button" data-act="cancelreset">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
     if (S.forgot) {
       h += '<h2 style="margin-top:6px">Forgot your password?</h2><form id="f-forgot"><label for="fg-email">Your account email</label><input type="email" id="fg-email" autocomplete="email" required><div class="acts"><button class="btn gold" type="submit">Send me a reset link</button><button class="btn quiet" type="button" data-act="back">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
@@ -160,9 +170,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var code = H.value; H = { kind: '' }; setHash('');
     return api('POST', '/api/account/setup/' + code, {}).then(function () { location.href = '/build/?own=' + code; }, function (e) { S.msg = ''; S.err = e.message; load(); });
   }
+  // A card they tapped Save on before logging in: saved now, and shown in Saved cards.
+  function saveTag() {
+    var code = H.value; H = { kind: 'saved' }; setHash('saved');
+    return api('POST', '/api/account/saved', { code: code }).then(function () { S.msg = 'Saved. It\'s under Saved cards.'; return load(); }, function (e) { S.err = e.message; return load(); });
+  }
   function signedIn(j) {
     clearClaims(); S.err = '';
     if (H.kind === 'setup') return setupTag();
+    if (H.kind === 'save') return saveTag();
     var next = function () { if (BACK) { location.href = BACK; return; } load(); };
     if (H.kind === 'claim' || H.kind === 'share') {
       var kind = H.kind === 'claim' ? 'gift' : 'share', t = H.value; H = { kind: '' }; setHash('');
@@ -175,8 +191,9 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   // ---------------------------------------------------------------- signed in
   function load() {
     return api('GET', '/api/account').then(function (d) {
-      if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || claims().length) S.tab = 'signup'; return signedOut(); }
+      if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; return signedOut(); }
       if (H.kind === 'setup') return setupTag();
+      if (H.kind === 'save') return saveTag();
       S.data = d; home(); pushCheck();
     }).catch(function (e) {
       if (e.status === 401) { S.data = null; signedOut(); }
@@ -187,7 +204,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var max = Math.max.apply(null, t.taps.days.concat([1])), role = { gift: '<i class="chip gold">A gift to hand over</i>', shared: '<i class="chip">Shared by ' + esc(t.owner || 'its owner') + '</i>' }[t.role] || '';
     var h = '<article class="tag fade" id="tag-' + t.code + '"><div class="top"><span class="kind">' + esc(kindName(t.type)) + ' · ' + esc(t.num) + '</span>' + role + (t.off ? '<i class="chip mute">Switched off</i>' : '') + '</div><h3>' + esc(t.name) + '</h3>';
     h += '<div class="stats"><div class="bars" aria-hidden="true">' + t.taps.days.map(function (n, i) { return '<i' + (i === 13 ? ' class="today"' : '') + ' style="height:' + Math.max(2, Math.round(n / max * 38)) + 'px"></i>'; }).join('') + '</div>'
-      + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
+      + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.saves ? '<br>Saved by <b>' + t.saves + '</b> ' + (t.saves === 1 ? 'person' : 'people') : '') + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
     if (t.location) h += '<div class="where"><span>Whoever found it shared where they were, ' + esc(ago(t.location.at)) + '.</span><a href="https://www.google.com/maps?q=' + t.location.lat + ',' + t.location.lng + '" target="_blank" rel="noopener">Open map</a></div>';
     if (t.alerts) h += '<p class="hint">' + (S.push === 'on' || S.data.phones ? 'You\'ll get an alert when someone else taps it.' : 'Turn on alerts at the top to hear when someone taps it.') + '</p>';
     h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>' + devChip('open=card:' + t.code, 'Open in dev')
@@ -201,6 +218,33 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   }
   function devChip(t, l) { return window.EtchwellDev ? EtchwellDev.chip(t, l) : ''; }   // the owner's own buttons, on his device only
   document.addEventListener('etchwell-dev', function () { if (S.data) home(); });
+  // ---------------------------------------------------------------- saved cards
+  var SAVE_KINDS = { b: 'Business', s: 'Social', r: 'Shops', t: 'Tips' };
+  function savedLine(x) {
+    var d = K.decode(x.type, x.payload) || {};
+    return { d: d, line: [d.title, d.company].filter(Boolean).join(' · ') || d.bio || '', hay: [x.name, d.title, d.company, d.bio, x.note].join(' ').toLowerCase() };
+  }
+  function savedItem(x) {
+    var s = savedLine(x), d = s.d, tel = String(d.phone || '').replace(/[^0-9+]/g, ''), mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email || '') ? d.email : '';
+    var h = '<article class="tag saved" data-scode="' + x.code + '"><div class="top"><span class="kind">' + esc(kindName(x.type)) + ' · tapped ' + esc(day(x.savedAt)) + '</span></div><h3>' + esc(x.name) + '</h3>' + (s.line ? '<p class="hint" style="margin-top:-6px">' + esc(s.line) + '</p>' : '');
+    if (S.noteFor === x.code) h += '<form class="panel" data-noteform="' + x.code + '"><label for="nt-' + x.code + '">Your note</label><input type="text" id="nt-' + x.code + '" maxlength="200" value="' + esc(x.note) + '" placeholder="Like: met at the car show"><div class="acts"><button class="btn gold sm" type="submit">Save note</button><button class="btn quiet sm" type="button" data-notecancel="1">Cancel</button></div></form>';
+    else h += x.note ? '<p class="snote">' + esc(x.note) + ' <button class="tx" type="button" data-noteedit="' + x.code + '">Edit</button></p>' : '<p class="snote"><button class="tx" type="button" data-noteedit="' + x.code + '">Add a note</button></p>';
+    return h + '<div class="acts"><a class="btn line sm" href="/c/?k=' + x.code + '">Open</a>' + (tel ? '<a class="btn line sm" href="tel:' + esc(tel) + '">Call</a><a class="btn line sm" href="sms:' + esc(tel) + '">Text</a>' : '') + (mail ? '<a class="btn line sm" href="mailto:' + esc(mail) + '">Email</a>' : '') + '<button class="btn quiet sm" type="button" data-unsave="' + x.code + '">Remove</button></div></article>';
+  }
+  function savedList(list) {
+    var q = String(S.sq || '').trim().toLowerCase(), k = S.skind || '';
+    var shown = list.filter(function (x) { return (!k || x.type === k) && (!q || savedLine(x).hay.indexOf(q) >= 0); });
+    return shown.length ? shown.map(savedItem).join('') : '<div class="empty">Nothing matches. Try another name, or All.</div>';
+  }
+  function savedHtml(list) {
+    var h = '<h2 id="saved">Saved cards</h2>';
+    if (!list.length) return h + '<div class="empty">Tap Save on someone\'s Etchwell card and it waits here with a note of your own, so a card you were handed is never lost.</div>';
+    var kinds = Object.keys(SAVE_KINDS).filter(function (k) { return list.some(function (x) { return x.type === k; }); });
+    if (S.skind && kinds.indexOf(S.skind) < 0) S.skind = '';
+    if (kinds.length > 1) h += '<div class="sfilter" role="group" aria-label="Show">' + [['', 'All']].concat(kinds.map(function (k) { return [k, SAVE_KINDS[k]]; })).map(function (k) { var n = k[0] ? list.filter(function (x) { return x.type === k[0]; }).length : list.length; return '<button type="button" data-skind="' + k[0] + '" aria-pressed="' + ((S.skind || '') === k[0]) + '">' + esc(k[1]) + ' <span>' + n + '</span></button>'; }).join('') + '</div>';
+    if (list.length >= 4) h += '<input type="search" id="s-q" placeholder="Search your saved cards" value="' + esc(S.sq || '') + '" autocomplete="off" aria-label="Search your saved cards">';
+    return h + '<div id="savedlist">' + savedList(list) + '</div>';
+  }
   function activePlan(kind) { return ((S.data && S.data.plans) || []).filter(function (p) { return p.active && p.kind === kind; })[0]; }
   function orderHtml(o) {
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
@@ -224,6 +268,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     h += '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
       + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';
     h += '<h2>My tags</h2>' + (d.tags.length ? d.tags.map(tagHtml).join('') : '<div class="empty">Tags you order while you\'re logged in show up here once they\'re made. A tag someone gives you or shares with you shows up here too.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>');
+    h += savedHtml(d.saved || []);
     h += '<h2>Orders</h2>' + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.</div>');
     var plans = d.plans;
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
@@ -235,6 +280,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + '<div class="acts" style="margin-top:22px"><button class="btn line" type="button" data-act="logout">Log out</button><button class="btn quiet" type="button" data-act="delete">Delete my account</button></div>'
       + (S.del ? '<form class="box" id="f-delete"><b>Delete your account?</b><p class="hint">Your tags keep working. They just leave your account, and you stop getting alerts. Your orders stay with us so we can still help with them.</p><label for="d-pass">Your password</label><input type="password" id="d-pass" autocomplete="current-password" required><div class="acts"><button class="btn danger sm" type="submit">Delete it</button><button class="btn quiet sm" type="button" data-act="nodelete">Keep it</button></div></form>' : '');
     app.innerHTML = h;
+    if (H.kind === 'saved') { H = { kind: '' }; var sv = document.getElementById('saved'); if (sv) sv.scrollIntoView({ block: 'start' }); }
     if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
   }
 
@@ -276,8 +322,12 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   // ---------------------------------------------------------------- events
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function busy(form, on) { var b = form.querySelector('[type=submit]'); if (b) b.disabled = on; }
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 's-q') { S.sq = e.target.value; var l = document.getElementById('savedlist'); if (l && S.data) l.innerHTML = savedList(S.data.saved || []); }
+  });
   document.addEventListener('submit', function (e) {
     var f = e.target; e.preventDefault(); S.err = ''; S.msg = '';
+    if (f.dataset.noteform) { var nc = f.dataset.noteform, nv = f.querySelector('input').value; f.querySelector('[type=submit]').disabled = true; return api('POST', '/api/account/saved', { code: nc, note: nv }).then(function (j) { S.data.saved = j.saved; S.noteFor = ''; home(); toast('Note saved'); }, function (x) { f.querySelector('[type=submit]').disabled = false; toast(x.message); }); }
     var done = function (p, after) {
       busy(f, true);
       return p.then(function (j) { busy(f, false); return after(j); }, function (x) {
@@ -302,6 +352,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var b = e.target.closest('button'); if (!b || b.disabled || b.type === 'submit') return;
     var d = b.dataset, a = d.act;
     if (d.tab) { S.tab = d.tab; S.err = ''; return signedOut(); }
+    if (d.skind !== undefined) { S.skind = d.skind; return home(); }
+    if (d.noteedit) { S.noteFor = d.noteedit; home(); var ni = document.getElementById('nt-' + d.noteedit); if (ni) ni.focus(); return; }
+    if (d.notecancel) { S.noteFor = ''; return home(); }
+    if (d.unsave) { b.disabled = true; return api('POST', '/api/account/saved', { remove: d.unsave }).then(function (j) { S.data.saved = j.saved; home(); toast('Removed from Saved cards'); }, function (x) { b.disabled = false; toast(x.message); }); }
     if (a === 'cancelreset') { H = { kind: '' }; setHash(''); S.err = ''; S.tab = 'login'; return signedOut(); }
     if (a === 'forgot') { S.forgot = true; S.err = ''; return signedOut(); }
     if (a === 'back') { S.forgot = false; S.err = ''; return signedOut(); }

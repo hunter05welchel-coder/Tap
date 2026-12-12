@@ -38,7 +38,7 @@ const call = async (method, path, { key, body, raw, type, ip } = {}) => {
   const burst = await Promise.all(Array.from({ length: 20 }, (_, i) => make(owner, 'g', 'Gift ' + i, '~g~Gift~')));
   const nums = burst.map(x => x.data.card.num); assert.strictEqual(new Set(nums).size, 20); assert.ok(nums.every(n => /^8-00(0[2-9]|1\d|2[01])$/.test(n)), nums.join());
   // anyone with the card's code can read it; nothing else is shown
-  r = await call('GET', '/api/card/' + ann.code); assert.deepStrictEqual(r.data, { type: 'b', payload: 'Ann_Lee~Owner~Ann_Cafe~386_555_0100~~~~~~~~~~~' });
+  r = await call('GET', '/api/card/' + ann.code); assert.deepStrictEqual(r.data, { type: 'b', payload: 'Ann_Lee~Owner~Ann_Cafe~386_555_0100~~~~~~~~~~~', save: 'login' });   // and that it can be saved to an account
   assert.strictEqual(r.headers.get('access-control-allow-origin'), '*');
   assert.strictEqual((await call('GET', '/api/card/ZZZZZZZZZZ')).status, 404);
   assert.strictEqual((await call('GET', '/api/card/bad')).status, 404);
