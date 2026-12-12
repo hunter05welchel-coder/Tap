@@ -12,20 +12,25 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   await ctx.route('https://itunes.apple.com/**', route => {
     const u = new URL(route.request().url()), cb = u.searchParams.get('callback'), t = (u.searchParams.get('term') || '').toLowerCase(), id = u.searchParams.get('id');
     const results = SONGS.filter(s => u.pathname === '/search' ? (s[1] + ' ' + s[2]).toLowerCase().includes(t) : String(s[0]) === id)
-      .map(s => ({ kind: 'song', trackId: s[0], trackName: s[1], artistName: s[2], artworkUrl100: BASE + '/c/bd/note.svg', previewUrl: BASE + '/c/snd/s-tada.mp3', trackViewUrl: 'https://music.apple.com/us/song/' + s[0] }));
+      .map(s => ({ kind: 'song', trackId: s[0], trackName: s[1], artistName: s[2], artworkUrl100: BASE + '/c/img/etchwell.svg', previewUrl: BASE + '/c/snd/s-tada.mp3', trackViewUrl: 'https://music.apple.com/us/song/' + s[0] }));
     route.fulfill({ contentType: 'text/javascript', body: cb + '(' + JSON.stringify({ results }) + ');' });
   });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE + '/build/?type=b'); await p.evaluate(() => localStorage.clear()); await p.goto(BASE + '/build/?type=b');
   await p.fill('#f-name', 'Jade Rivers'); await p.fill('#f-phone', '555 201 3344'); await p.click('#next');
   const pv = p.frameLocator('#pv');
-  const fx = () => p.evaluate(() => { const h = decodeURIComponent(document.getElementById('pv').getAttribute('src').split('#')[1] || ''); return h.split('~')[15] || ''; });
+  const fx = () => p.evaluate(() => { const h = (document.getElementById('pv').getAttribute('src').split('#')[1] || '').split('~')[15] || ''; return decodeURIComponent(h.replace(/_/g, '%20')); });
   const theme = () => p.evaluate(() => decodeURIComponent(document.getElementById('pv').getAttribute('src').split('#')[1] || '').split('~')[10] || '');
   const settle = () => p.waitForTimeout(350);
-  const pvLook = () => pv.locator('html').evaluate(() => { const c = document.querySelector('.card'); return { f: document.documentElement.dataset.f, s: document.documentElement.dataset.s, bn: (c.querySelector('.bn') || {}).className || '', fr: [...c.querySelector('.crest').classList].filter(x => /^fr-/.test(x)).join(), deco: c.querySelectorAll('.deco img').length, h: c.querySelector('h1').className, badges: c.querySelectorAll('.bdg').length, status: (c.querySelector('.status') || {}).textContent || '' }; });
+  const pvLook = () => pv.locator('html').evaluate(() => {
+    const c = document.querySelector('.card'), H = document.documentElement, h = c.querySelector('h1'), cr = c.querySelector('.crest');
+    return { f: H.dataset.f, s: H.dataset.s, ly: H.dataset.ly || '', ph: H.dataset.ph || '', bt: H.dataset.bt || '', bn: (c.querySelector('.bn') || {}).className || '', fr: cr ? [...cr.classList].filter(x => /^fr-/.test(x)).join() : '',
+      cf: [...c.querySelectorAll('.cfr')].map(x => x.className).join(), ring: c.querySelector('.ring textPath') ? c.querySelector('.ring textPath').textContent : '', h: h ? h.className + ' ' + [...h.querySelectorAll('.nm')].map(x => x.className).join(' ') : '',
+      status: c.querySelector('.status') ? c.querySelector('.status').textContent : '', poster: c.querySelectorAll('.poster img').length };
+  });
 
   // ---- tabs switch the panel, and only one is selected
-  for (const [tab, mark] of [['packs', '.pack'], ['theme', '.fams'], ['banner', '.sw'], ['avatar', '.fsw'], ['name', '[data-fx="nf"]'], ['badges', '.bdb'], ['effect', '[data-fx="ef"]'], ['sound', '#songq']]) {
+  for (const [tab, mark] of [['packs', '.pack'], ['theme', '.fams'], ['layout', '.lay'], ['banner', '.sw'], ['avatar', '.fsw'], ['name', '.fnt'], ['effect', '[data-fx="ef"]'], ['sound', '#songq']]) {
     await p.click('[data-tab="' + tab + '"]');
     assert.strictEqual(await p.locator('[role=tab][aria-selected=true]').count(), 1); assert.strictEqual(await p.getAttribute('[data-tab="' + tab + '"]', 'aria-selected'), 'true');
     assert.ok(await p.locator('.pane ' + mark).count() > 0, tab + ' shows its options');
@@ -38,15 +43,18 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
     assert.strictEqual(await theme(), pk[2] === '0' ? '' : pk[2], pk[0] + ' theme');
     assert.strictEqual(await fx(), F.packStyle(pk), pk[0] + ' style');
     assert.strictEqual(await p.getAttribute('[data-pack="' + pk[0] + '"]', 'aria-pressed'), 'true');
-    const l = await pvLook(); assert.ok(l.bn.includes('bn-' + F.parse(F.packStyle(pk)).bn) || /^bn$/.test(l.bn), pk[0] + ' banner in preview: ' + l.bn); assert.ok(l.fr.includes('fr-' + pk[3].fr));
+    const l = await pvLook(), st = F.parse(F.packStyle(pk));
+    if (st.bn) assert.ok(l.bn.includes('bn-' + st.bn.replace(/^m-/, '')), pk[0] + ' cover in preview: ' + l.bn);
+    if (st.fr && st.ly !== 'poster') assert.ok(l.fr.includes('fr-' + st.fr), pk[0] + ' frame');
+    if (st.nf) assert.match(l.h, new RegExp('nf-' + st.nf)); if (st.np) assert.match(l.h, new RegExp('np-' + st.np)); if (st.cf) assert.strictEqual(l.cf, 'cfr cfr-' + st.cf);
+    assert.strictEqual(l.ly, st.ly); assert.strictEqual(l.bt, st.bt);
   }
   // ---- Remove all styling takes off everything in the style and keeps the theme
-  await p.fill('#f-name', 'x').catch(() => {});
-  await p.click('[data-tab="badges"]'); await p.fill('#f-st', 'Booking for spring'); await p.click('[data-tab="packs"]');
+  await p.click('[data-tab="name"]'); await p.fill('#f-st', 'Booking for spring'); await p.click('[data-tab="packs"]');
   const themeBefore = await theme();
   await p.click('[data-act="plain"]'); await settle();
   assert.strictEqual(await fx(), '', 'nothing left in the style'); assert.strictEqual(await theme(), themeBefore, 'theme kept');
-  let l = await pvLook(); assert.deepStrictEqual([l.bn, l.fr, l.deco, l.badges, l.status], ['', '', 0, 0, '']);
+  let l = await pvLook(); assert.deepStrictEqual([l.bn, l.fr, l.cf, l.ring, l.status, l.ly, l.bt], ['', '', '', '', '', '', '']);
   assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.strictEqual(await p.locator('.pack[aria-pressed=true]').count(), 0);
 
   // ---- theme: family and colour reach the preview
@@ -54,45 +62,60 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   await p.click('[data-col="2"]'); await settle(); assert.strictEqual(await theme(), 'k2'); assert.strictEqual((await pvLook()).s, '2');
   assert.match(await p.locator('.lookname').innerText(), /Cutesy, mint/);
 
-  // ---- banner: pick, none, and their own colours
+  // ---- layout: each layout, photo look and button style, and the logo
+  await p.click('[data-tab="layout"]');
+  for (const x of F.LAYOUTS) { await p.click('[data-fx="ly"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).ly, x[0]); assert.strictEqual(await p.getAttribute('[data-fx="ly"][data-v="' + x[0] + '"]', 'aria-pressed'), 'true'); }
+  assert.strictEqual((await pvLook()).poster, 1, 'the poster shows a sample photo');
+  for (const x of F.LOOKS) { await p.click('[data-fx="ph"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).ph, x[0]); }
+  await p.click('[data-fx="ph"][data-v=""]'); await p.click('[data-fx="ly"][data-v=""]'); await settle(); assert.strictEqual((await pvLook()).poster, 0, 'no sample photo once nothing needs it');
+  for (const x of F.BUTTONS) { await p.click('[data-fx="bt"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).bt, x[0]); }
+  await p.click('[data-fx="bt"][data-v=""]'); await settle(); assert.strictEqual((await pvLook()).bt, '');
+  await p.check('#f-lg'); await settle(); assert.match(await fx(), /lg:ask/); assert.strictEqual(await p.isChecked('#f-lg'), true);
+  await p.uncheck('#f-lg'); await settle(); assert.doesNotMatch(await fx(), /lg:/);
+
+  // ---- cover: colours, artwork, moving footage, none, their own colours and their own photo
   await p.click('[data-tab="banner"]');
-  await p.click('[data-fx="bn"][data-v="sunset"]'); await settle(); assert.strictEqual(await fx(), 'bn:sunset'); assert.strictEqual((await pvLook()).bn, 'bn');
+  await p.click('[data-fx="bn"][data-v="sunset"]'); await settle(); assert.strictEqual(await fx(), 'bn:sunset'); assert.strictEqual((await pvLook()).bn, 'bn bn-sunset');
   await p.click('[data-fx="bn"][data-v="aurora"]'); await settle(); assert.match((await pvLook()).bn, /bn pic bn-aurora/); assert.ok(await pv.locator('.bn-img').evaluate(i => i.complete && i.naturalWidth > 1000), 'artwork loads');
+  await p.click('[data-fx="bn"][data-v="m-rain"]'); await settle(); assert.match((await pvLook()).bn, /bn-rain bn-moving/); assert.strictEqual(await pv.locator('.bn video').getAttribute('src'), '/c/vid/rain.mp4');
   await p.click('[data-fx="bn"][data-v=""]'); await settle(); assert.strictEqual(await fx(), ''); assert.strictEqual((await pvLook()).bn, '');
   await p.$eval('#oc1', e => { e.value = '#112233'; }); await p.$eval('#oc2', e => { e.value = '#ff8800'; });
   await p.click('[data-act="owncol"]'); await settle(); assert.strictEqual(await fx(), 'bn:c-112233-ff8800');
   assert.strictEqual(await pv.locator('.bn').evaluate(e => e.style.getPropertyValue('--b2')), '#ff8800');
   for (const x of F.BANNERS) assert.strictEqual(await p.locator('.sw[data-v="' + x[0] + '"]').count(), 1);
-  assert.ok(await p.locator('.sw .bn-img').count() >= 15, 'artwork swatches');
+  for (const id of F.MOVING) assert.strictEqual(await p.locator('.sw[data-v="m-' + id + '"]').count(), 1);
+  await p.check('#f-cv'); await settle(); assert.match(await fx(), /cv:ask/); assert.match(await p.locator('.plusbar').innerText(), /Own cover photo/);
+  await p.uncheck('#f-cv'); await settle(); assert.doesNotMatch(await fx(), /cv:/);
 
-  // ---- frame: none, a plain ring, and an artwork piece
+  // ---- frames: around the photo, the status ring (typed and from an idea), around the card
   await p.click('[data-tab="avatar"]');
-  await p.click('[data-fx="fr"][data-v="ring"]'); await settle(); assert.strictEqual((await pvLook()).fr, 'fr-ring');
-  await p.click('[data-fx="fr"][data-v="wings"]'); await settle(); l = await pvLook(); assert.strictEqual(l.fr, 'fr-wings'); assert.strictEqual(l.deco, 1);
+  for (const x of F.FRAMES) { await p.click('[data-fx="fr"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).fr, 'fr-' + x[0]); }
   await p.click('[data-fx="fr"][data-v=""]'); await settle(); assert.strictEqual((await pvLook()).fr, '');
-  assert.strictEqual(await p.locator('.fsw .deco img').count(), Object.keys(F.DECOS).length, 'every piece drawn on its swatch');
+  assert.strictEqual(await p.locator('.fsw .mav[class*="fr-"]').count(), F.FRAMES.length, 'every frame drawn on its swatch');
+  await p.fill('#f-sr', 'Back in March'); await p.waitForTimeout(500); assert.strictEqual((await pvLook()).ring, 'BACK IN MARCH'); assert.match(await p.locator('.plusbar').innerText(), /Status ring/, 'the Plus note updates as they type');
+  await p.click('[data-ring="Hiring"]'); await settle(); assert.strictEqual((await pvLook()).ring, 'HIRING'); assert.strictEqual(await p.inputValue('#f-sr'), 'Hiring');
+  await p.click('[data-ring=""]'); await settle(); assert.strictEqual((await pvLook()).ring, ''); assert.doesNotMatch(await fx(), /sr:/);
+  for (const x of F.CARD_FRAMES) { await p.click('[data-fx="cf"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).cf, 'cfr cfr-' + x[0]); }
+  await p.click('[data-fx="cf"][data-v=""]'); await settle(); assert.strictEqual((await pvLook()).cf, '');
 
-  // ---- name: font, Same as theme, effect, None
+  // ---- name: type, weight, nameplate, effect, status line
   await p.click('[data-tab="name"]');
-  await p.click('[data-fx="nf"][data-v="script"]'); await settle(); assert.match((await pvLook()).h, /nf-script/);
+  await p.click('[data-fx="nf"][data-v="signature"]'); await settle(); assert.match((await pvLook()).h, /nf-signature/); assert.strictEqual(await p.locator('[data-fx="nw"]').count(), 0);
+  await p.click('[data-fx="nf"][data-v="statement"]'); await p.click('[data-fx="nw"][data-v="l"]'); await settle(); assert.match((await pvLook()).h, /nf-statement nw-l/);
   await p.click('[data-fx="nf"][data-v=""]'); await settle(); assert.doesNotMatch((await pvLook()).h, /nf-/);
+  for (const x of F.NAMEPLATES) { await p.click('[data-fx="np"][data-v="' + x[0] + '"]'); await settle(); assert.match((await pvLook()).h, new RegExp('np np-' + x[0])); }
+  await p.click('[data-fx="np"][data-v=""]'); await settle(); assert.doesNotMatch((await pvLook()).h, /np-/);
   await p.click('[data-fx="ne"][data-v="gradient"]'); await settle(); assert.match((await pvLook()).h, /ne-gradient/);
   await p.click('[data-fx="ne"][data-v=""]'); await settle(); assert.doesNotMatch((await pvLook()).h, /ne-/);
-
-  // ---- badges: on, off, the limit, and the status line
-  await p.click('[data-tab="badges"]');
-  for (const id of ['fire', 'star', 'heart', 'crown']) await p.click('[data-badge="' + id + '"]');
-  await settle(); assert.strictEqual((await pvLook()).badges, 4); assert.match(await p.locator('.count').innerText(), /4 of 4/);
-  await p.click('[data-badge="gem"]'); assert.match(await p.locator('.err').innerText(), /That's 4 already/);
-  await p.click('[data-badge="star"]'); await settle(); assert.strictEqual((await pvLook()).badges, 3); assert.strictEqual(await p.locator('.err').count(), 0);
   await p.fill('#f-st', 'Open late tonight'); await p.waitForTimeout(500); assert.strictEqual((await pvLook()).status, 'Open late tonight');
   await p.fill('#f-st', ''); await p.waitForTimeout(500); assert.strictEqual((await pvLook()).status, '');
 
-  // ---- effect: pick plays it in the preview, Play again plays it again, None takes it off
+  // ---- effect: each one plays in the preview, Play again plays it again, None takes it off
   await p.click('[data-tab="effect"]');
-  await p.click('[data-fx="ef"][data-v="bats"]'); await p.waitForTimeout(900); assert.strictEqual(await pv.locator('canvas').count(), 1, 'bats in the preview');
+  await p.click('[data-fx="ef"][data-v="fireflies"]'); await p.waitForTimeout(900); assert.strictEqual(await pv.locator('canvas').count(), 1, 'fireflies in the preview');
   await pv.locator('html').evaluate(() => { const f = window.__ewEffect; window.__again = 0; window.__ewEffect = id => { window.__again++; f(id); }; });
   await p.click('[data-act="fxplay"]'); await p.waitForTimeout(500); assert.strictEqual(await pv.locator('html').evaluate(() => window.__again), 1, 'Play again');
+  await p.click('[data-fx="ef"][data-v="sheen"]'); await p.waitForTimeout(700); assert.strictEqual(await pv.locator('.sweep').count(), 1, 'light sweep in the preview');
   await p.click('[data-fx="ef"][data-v=""]'); await settle(); assert.doesNotMatch(await fx(), /ef:/); assert.strictEqual(await p.locator('[data-act="fxplay"]').count(), 0);
 
   // ---- sound: try one, use it, remove it; song clip; own link; No sound
@@ -115,15 +138,15 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
 
   // ---- Remove the Plus extras leaves the free parts
   await p.click('[data-tab="packs"]'); await p.click('[data-pack="royal"]'); await settle();
-  assert.match(await p.locator('.plusbar').innerText(), /Black and gold banner, Crown frame, Shimmer name, Gold shower effect, Royal fanfare jingle/);
+  assert.match(await p.locator('.plusbar').innerText(), /Black and gold moving cover, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Golden dust effect|Black and gold moving cover, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Royal fanfare jingle/);
   await p.click('[data-act="free"]'); await settle();
-  assert.strictEqual(await fx(), 'nf:elegant|bd:crown,gem'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
+  assert.strictEqual(await fx(), 'nf:elegant|ef:dust'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
 
   // ---- back and next keep everything
   await p.click('#next'); assert.match(await p.locator('#panel').innerText(), /Your order/); await p.click('#back');
-  assert.match(await p.locator('#panel').innerText(), /Style your page/); assert.strictEqual(await fx(), 'nf:elegant|bd:crown,gem');
+  assert.match(await p.locator('#panel').innerText(), /Style your page/); assert.strictEqual(await fx(), 'nf:elegant|ef:dust');
 
   assert.strictEqual(errs.length, 0, errs.join('\n'));
-  console.log('style buttons ok: 8 tabs, ' + F.PACKS.length + ' packs, Remove all styling, theme, banners and own colours, frames, name, badges and status, effects and Play again, sounds, song clip, song link, Remove the Plus extras');
+  console.log('style buttons ok: 8 tabs, ' + F.PACKS.length + ' packs, Remove all styling, theme, layouts, photo looks, buttons, logo, covers (moving, own colours, own photo), frames, status ring, card frames, type, weight, nameplates, name effects, status, effects and Play again, sounds, song clip, song link, Remove the Plus extras');
   await b.close();
 })().catch(e => { console.error('FAIL', e.message, (e.stack.split('\n').find(l => l.includes('style-buttons')) || '')); process.exit(1); });

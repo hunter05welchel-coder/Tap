@@ -497,6 +497,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       if (!md.name) { app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
       if (picker) { picker.remove(); picker = null; }
       document.documentElement.setAttribute('data-f', 'med'); document.documentElement.setAttribute('data-s', '0');
+      ['ly', 'ph', 'bt', 'nf', 'nw'].forEach(function (k) { document.documentElement.removeAttribute('data-' + k); });
       var tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', '#c62828');
       document.title = 'Emergency info: ' + md.name;
       var top = el('div', 'med-top'); top.appendChild(el('small', null, 'Emergency information')); top.appendChild(el('h1', null, md.name));
@@ -549,7 +550,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     }
     var lines = simple ? [] : shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
-    var style = FX ? FX.decorate(card, d.fx) : null;   // banner, frame, name style, badges and status they picked
+    var style = FX ? FX.decorate(card, d.fx) : null;   // the layout, cover, frames, type, nameplate and status they picked
     app.appendChild(card);
 
     var rest = el('div', 'rest');

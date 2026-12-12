@@ -242,6 +242,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
 }
+.xbox { display: grid; gap: 12px; }
+.xrow { display: flex; align-items: center; gap: 12px; }
+.xrow > div { flex: 1; min-width: 0; }
+.xrow b { display: block; }
+.xrow span { display: block; font-size: 14px; opacity: .7; }
+.xrow img { width: 54px; height: 40px; object-fit: cover; border-radius: 8px; }
+.xrow .btn { margin: 0; }
 </style>
 </head>
 <body>
@@ -586,6 +593,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<p class="sub lead">Every card saved online, newest first. To change what one says, open it in Tagsmith and save: the customer\'s card updates straight away.</p>'
       + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
   }
+  // A cover photo or logo they asked for on their page: uploaded here and put straight into the card.
+  function extrasBox(c) {
+    var F = window.EtchwellFlair, o = F ? F.parse((K.decode(c.type, c.payload) || {}).fx || '') : null;
+    if (!o || (!o.cv && !o.lg)) return '';
+    var row = function (k, what, hint) {
+      var v = o[k], has = v && v !== 'ask';
+      return '<div class="xrow"><div><b>' + what + '</b><span>' + (has ? 'On their page.' : 'They asked for one. ' + hint) + '</span></div>'
+        + (has ? '<img src="/p/' + esc(v) + '" alt="">' : '') + '<button class="btn line" type="button" data-extra="' + k + '" data-code="' + esc(c.code) + '">' + (has ? 'Replace' : 'Add') + '</button></div>';
+    };
+    return '<h3>ON THEIR PAGE</h3><div class="box xbox">' + (o.cv ? row('cv', 'Cover photo', 'Ask them to send a wide photo.') : '') + (o.lg ? row('lg', 'Logo', 'Ask them to send it, ideally on a plain background.') : '') + '</div>';
+  }
+  // Shrinks the picture on this device first (the server takes up to 1.5 MB), then uploads it.
+  function uploadExtra(code, key) {
+    var c = S.d.cards.filter(function (x) { return x.code === code; })[0]; if (!c) return;
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var im = new Image(), url = URL.createObjectURL(f);
+      im.onload = function () {
+        var max = key === 'cv' ? 1800 : 600, k = Math.min(1, max / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        cv.toBlob(function (blob) {
+          if (!blob) return toast('That picture could not be used. Try another one.');
+          if (blob.size > 1500000) return toast('That picture is too large. Try a smaller one.');
+          toast('Uploading…');
+          act(fetch('/api/photos', { method: 'POST', headers: { authorization: 'Bearer ' + S.key, 'content-type': 'image/webp' }, body: blob })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'The upload did not go through.'); return j; }); })
+            .then(function (j) {
+              var d = K.decode(c.type, c.payload) || {}; d.fx = window.EtchwellFlair.set(d.fx || '', key, j.id);
+              return api('PUT', '/api/cards/' + code, { name: c.name, payload: K.encode(c.type, d) });
+            }), key === 'cv' ? 'Cover photo added to their page' : 'Logo added to their page');
+        }, 'image/webp', 0.88);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); toast('That file is not a picture we can use.'); };
+      im.src = url;
+    };
+    inp.click();
+  }
   function cardDetail(c) {
     var sale = S.d.sales.filter(function (x) { return x.cardCode === c.code && x.product !== 'change'; })[0];
     var HK = { create: 'Saved', edit: 'Changed', off: 'Switched off', on: 'Switched on' }, link = c.type === 'u' ? '/go/' + c.code : '/c/?k=' + c.code;
@@ -596,6 +642,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (owner() ? '<p class="small">Switching a card off shows a notice instead of their page, for a card that was never paid for or was lost. You can switch it back on any time.</p>' : '')
       + (sale ? '<div class="box">Sold ' + esc(day(sale.createdAt)) + (owner() ? ' by ' + esc(sale.sellerName) : '') + ' for ' + money(sale.price) + (sale.paid ? ', paid.' : ', not paid yet.') + ' <button class="tx" type="button" data-open="order:' + sale.id + '">See the order</button></div>' : '')
       + '<div class="small">Its tag opens etchwelltap.com' + esc(link) + '</div>'
+      + extrasBox(c)
       + '<h3>HISTORY</h3><ul class="hist">' + (c.history || []).slice().reverse().map(function (h) { return '<li>' + HK[h.kind] + (h.by ? ' by ' + esc(h.by) : '') + ' <span>' + esc(day(h.at)) + ', ' + esc(time(h.at)) + '</span></li>'; }).join('') + '</ul>';
   }
 
@@ -848,6 +895,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (a === 'editOrder') { S.edit = id; return renderDetail(); }
     if (a === 'cancelEdit') { if (S.sel === 'neworder') return closeDetail(); S.edit = null; return renderDetail(); }
     if (a === 'csv') return ordersCsv();
+    if (d.extra) return uploadExtra(d.code, d.extra);
     if (d.card) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/' + d.card), d.card === 'off' ? 'Card switched off' : 'Card switched on'); }
     if (a === 'pay') { S.pay = id; renderDetail(); var pa = $('p-amt'); if (pa) pa.focus(); return; }
     if (a === 'cancelPay') { S.pay = null; return renderDetail(); }

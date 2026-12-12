@@ -225,7 +225,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <section id="how" class="wrap more"><h2>How it works</h2>
 <ol class="steps">
 <li><b>Tell us what goes on it</b><span>Fill in Build your card: your name, number, links, and a photo or logo if you have one. It takes about five minutes.</span></li>
-<li><b>Pick your look</b><span>Twelve themes in sixty-two colours, plus banners, badges and effects, with a live preview as you go.</span></li>
+<li><b>Pick your look</b><span>Twelve themes in sixty-two colours, plus layouts, covers, frames, type and nameplates, with a live preview as you go.</span></li>
 <li><b>Try it, then we lock it</b><span>You test it on your phone first. Once you're happy we lock it, so nobody else can change it.</span></li>
 </ol></section>
 <section id="details" class="wrap more"><h2>The details</h2>
@@ -235,7 +235,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <div><dt>Replacements</dt><dd>If it stops working within a year, we replace it free.</dd></div>
 <div><dt>Changing your details</dt><dd>One change is free in the first 30 days. After that each change is $5.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
-<div><dt>Styling your page</dt><dd>Themes, banners, frames, name styles, badges, a status line and an opening effect are free. Profile Plus is $5 once and adds the moving banners, frame pieces like crowns and wings, the bigger effects, and a song that plays when your page opens.</dd></div>
+<div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour covers, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once and adds moving covers filmed for Etchwell, your own cover photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
 </main>

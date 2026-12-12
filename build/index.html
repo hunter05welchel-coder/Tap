@@ -125,11 +125,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .pack:active { transform: scale(.97); }
 .pack .pk { position: relative; display: block; height: 64px; overflow: hidden; }
 .pack .pk .bn { height: 100%; border-radius: 0; }
-.pack .pkb { position: absolute; left: 10px; bottom: -14px; display: flex; gap: 4px; z-index: 2; }
-.pack .pkb img { width: 26px; height: 26px; padding: 3px; border-radius: 8px; background: #141415; }
-.pack b { display: block; margin: 20px 12px 0; font: 600 19px/1.2 var(--serif); }
+.pack b { display: block; margin: 12px 12px 0; font-size: 21px; line-height: 1.15; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pack b.nf-headline { font-size: 19px; } .pack b.nf-statement { font-size: 16px; } .pack b.nf-signature { font-size: 25px; } .pack b.nf-gallery { font-size: 24px; }
+.pack .pkn { position: absolute; inset: 0; background: linear-gradient(135deg, #2a2a30, #4a4a52); }
+.mv { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 8px; padding-left: 1px; }
+.pack .mv { right: 8px; bottom: 8px; }
+.sw .mv { top: 30px; bottom: auto; right: 6px; }
 .pack .tag { position: absolute; right: 8px; top: 8px; z-index: 2; }
-.pack[aria-pressed="true"], .sw[aria-pressed="true"], .fsw[aria-pressed="true"], .bdb[aria-pressed="true"], .opt2[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.pack[aria-pressed="true"], .sw[aria-pressed="true"], .fsw[aria-pressed="true"], .opt2[aria-pressed="true"], .lay[aria-pressed="true"], .lk[aria-pressed="true"], .bts[aria-pressed="true"], .fnt[aria-pressed="true"], .plt[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .swatches { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
 .sw { position: relative; display: block; min-height: 82px; padding: 0; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; overflow: hidden; cursor: pointer; text-align: left; }
 .sw .bn { height: 52px; border-radius: 0; }
@@ -152,16 +155,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .opt2 { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 15px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 23px; background: #141415; cursor: pointer; font-size: 15.5px; }
 .opt2 .em { font-size: 20px; line-height: 1; }
 .opt2.big { font-size: 22px; min-height: 54px; padding: 0 18px; }
-.opt2.big.nf-pixel { font-size: 13px; }
-.opt2.big.nf-neon { font-size: 19px; }
-.opt2.big.nf-spooky { font-size: 25px; }
 .opt2 .nm { --fa: var(--fx1); --fb: var(--fx2); }
 .sub2 { margin: 22px 0 10px; font: 600 19px/1.2 var(--serif); color: var(--gold-2); }
-.badgegrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
-.bdb { display: grid; justify-items: center; gap: 5px; padding: 10px 2px 8px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: #141415; cursor: pointer; font-size: 11.5px; color: var(--mute); }
-.bdb img { width: 30px; height: 30px; }
-.bdb[aria-pressed="true"] { color: var(--ink); }
-.count { float: right; font-size: 14px; color: var(--mute); }
 .songs { margin-top: 10px; display: grid; gap: 8px; }
 .song { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; }
 .song img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #222; }
@@ -173,6 +168,54 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .song .ewic { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 8px; background: linear-gradient(135deg, var(--fx1), var(--fx2)); font-size: 22px; color: #fff; }
 .song .am { display: inline-block; margin-top: 2px; font-size: 12.5px; color: #ff8a95; text-decoration: none; }
 .ex { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: #57524a; color: #fff; font-size: 10.5px; vertical-align: 1px; }
+.opt2.small { min-height: 38px; padding: 0 13px; font-size: 14px; }
+.lays { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lay, .lk, .bts, .fnt, .plt { position: relative; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; cursor: pointer; color: var(--ink); font-size: 14px; }
+.lay { display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; }
+.lay svg { width: 58px; height: 76px; }
+.lay svg rect:first-child { fill: #1d1c1f; stroke: #5d584f; stroke-width: 1.5; }
+.lay svg .f { fill: #6f6a60; }
+.lay[aria-pressed="true"] svg .f { fill: var(--gold); }
+.lay .tag, .lk .tag, .bts .tag, .plt .tag { position: absolute; right: 6px; top: 6px; }
+.looks { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.lk { display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; font-size: 13px; text-align: center; }
+.lk .ph { position: relative; display: block; width: 60px; height: 60px; border-radius: 50%; overflow: hidden; isolation: isolate; background: #222; }
+.lk .ph img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.lk-bw img { filter: grayscale(1) contrast(1.12) brightness(1.03); }
+.lk-studio img { filter: contrast(1.08) saturate(.9) brightness(1.04); }
+.lk-studio .ph::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 28% 16%, rgba(255, 250, 240, .24), transparent 55%), radial-gradient(closest-side, transparent 64%, rgba(0, 0, 0, .3)); }
+.lk-duo .ph { background: var(--fx2); }
+.lk-duo img { filter: grayscale(1) contrast(1.2); mix-blend-mode: multiply; }
+.lk-duo .ph::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--fx1) 60%, #000); mix-blend-mode: lighten; }
+.lk-wash img { filter: grayscale(1) contrast(1.1) brightness(1.06); }
+.lk-wash .ph::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, var(--fx1), var(--fx2)); mix-blend-mode: color; opacity: .92; }
+.btns { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+.bts { display: grid; gap: 9px; padding: 26px 12px 10px; text-align: center; }
+.bsm { display: grid; gap: 6px; }
+.bsm i { display: block; height: 15px; border-radius: 5px; }
+.bs-theme i { background: #2d2c30; } .bs-theme i:first-child { background: linear-gradient(110deg, #7d5a1e, #f3e2a2, #c9a24a); }
+.bs-solid i:first-child { background: var(--fx1); } .bs-solid i:last-child { background: color-mix(in srgb, var(--fx1) 20%, transparent); }
+.bs-outline i { border: 1.5px solid #77726a; } .bs-outline i:first-child { border: 2px solid var(--fx1); }
+.bs-soft i { border-radius: 7px; background: color-mix(in srgb, var(--fx1) 18%, transparent); } .bs-soft i:first-child { background: color-mix(in srgb, var(--fx1) 34%, transparent); }
+.bs-pill i { border-radius: 99px; border: 1.5px solid color-mix(in srgb, var(--fx1) 60%, transparent); } .bs-pill i:first-child { background: var(--fx1); border: 0; }
+.bs-sharp i { border-radius: 0; border: 1px solid #8a857c; } .bs-sharp i:first-child { background: var(--fx1); border: 0; }
+.bs-glass i { border-radius: 7px; border: 1px solid rgba(255, 255, 255, .3); background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05)); } .bs-glass i:first-child { background: linear-gradient(180deg, color-mix(in srgb, var(--fx1) 60%, rgba(255, 255, 255, .3)), color-mix(in srgb, var(--fx1) 35%, transparent)); }
+.bs-raised i { border-radius: 6px; background: #e8e3da; box-shadow: 0 3px 0 color-mix(in srgb, var(--fx1) 45%, transparent); } .bs-raised i:first-child { background: var(--fx1); box-shadow: 0 3px 0 color-mix(in srgb, var(--fx1) 55%, #000); }
+.mcard { position: relative; display: block; width: 62px; height: 82px; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #26252a, #18171b); --ink: #e8e2d6; --fa: var(--fx1); --fb: var(--fx2); }
+.cfsw { padding-top: 16px !important; }
+.mcard .cfr-gallery { inset: 6px; } .mcard .cfr-neon { inset: 6px; border-radius: 6px; } .mcard .cfr-gilded, .mcard .cfr-marble { padding: 5px; } .mcard .cfr-carbon, .mcard .cfr-holo { padding: 4px; }
+.fonts { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+.fnt { display: grid; gap: 3px; padding: 12px 14px 10px; text-align: left; overflow: hidden; }
+.fnt b { display: block; font-size: 24px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fnt b:not([class]) { font-family: var(--serif); font-weight: 500; }
+.fnt b.nf-signature { font-size: 30px; line-height: 1.15; } .fnt b.nf-statement { font-size: 18px; } .fnt b.nf-typewriter { font-size: 19px; } .fnt b.nf-gallery { font-size: 28px; } .fnt b.nf-headline { font-size: 23px; }
+.fnt small { font-size: 12.5px; color: var(--mute); }
+.plates { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.plt { display: grid; gap: 8px; padding: 12px 10px 10px; text-align: center; font-size: 13.5px; }
+.plt .pl { display: block; padding: 9px 6px; border-radius: 10px; background: var(--npbg, #222) center / cover; color: var(--npink, var(--ink)); text-shadow: var(--npts, none); font: 600 16px/1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .3), 0 4px 10px -4px rgba(0, 0, 0, .6); }
+.plt .pl-none { background: #1f1e22; box-shadow: none; color: var(--mute); }
+.plt .np-neon { background: rgba(0, 0, 0, .5); box-shadow: 0 0 0 1.5px var(--fx1), 0 0 10px var(--fx1); --fa: var(--fx1); }
+.plt .tag { top: auto; bottom: 34px; }
 .plusbar { position: relative; margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(240, 220, 160, .14), rgba(207, 169, 83, .08)); border: 1px solid var(--line); font-size: 15.5px; color: var(--mute); animation: rise .35s var(--ease) both; }
 .plusbar b { color: var(--gold-2); font-weight: 600; }
 .plusbar .btn { min-height: 40px; margin: 10px 0 0; font-size: 15px; }
@@ -226,7 +269,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     return d;
   }
   function payload() { return K.encode(S.type, card()); }
-  function showPreview() { if (S.type) pv.src = '/c/?pv=1#' + payload(); }
+  function showPreview() {
+    if (!S.type) return;
+    var d = card(), o = F.parse(d.fx), x = d;
+    if (!d.img && KINDS[S.type].img && (o.ly === 'poster' || o.ph)) x = Object.assign({}, d, { img: 'sample-photo.webp' });   // they send their photo later
+    pv.src = '/c/?pv=1#' + K.encode(S.type, x);
+  }
   // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
   var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
   var stepsOf = function () { return S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; };
@@ -273,63 +321,105 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     }).join('');
   }
   // ---------------------------------------------------------------- the look step: packs, theme and every style option
-  var TABS = [['packs', 'Packs'], ['theme', 'Theme'], ['banner', 'Banner'], ['avatar', 'Frame'], ['name', 'Name'], ['badges', 'Badges'], ['effect', 'Effect'], ['sound', 'Sound']];
+  var TABS = [['packs', 'Packs'], ['theme', 'Theme'], ['layout', 'Layout'], ['banner', 'Cover'], ['avatar', 'Frames'], ['name', 'Name'], ['effect', 'Effect'], ['sound', 'Sound']];
   var pressed = function (b) { return ' aria-pressed="' + !!b + '"'; };
   var tag = function (plus) { return plus ? ' <i class="tag">Plus</i>' : ''; };
   function plusPrice() { var p = (PRODUCTS || []).filter(function (x) { return x.id === 'plus'; })[0]; return p ? p.price : 500; }
   function themeOf(d) { var th = /^([a-z]?)(\d)$/.exec(d.theme || '0') || ['', '', '0'], fi = 0; K.LOOKS.forEach(function (f, i) { if (f[0] === th[1]) fi = i; }); return { fi: fi, ci: Math.min(+th[2], K.LOOKS[fi][2].length - 1) }; }
-  // The two colours the frame and name effects are tinted with: the banner's, or the theme's accent.
+  // The two colours the frame and name effects are tinted with: the cover's, or the theme's accent.
   function tint(o, d) { var c = F.colours(o); if (c) return c; var t = themeOf(d), acc = K.LOOKS[t.fi][2][t.ci][2]; return [/^#[0-9a-f]{6}$/i.test(acc) ? acc : '#cfa953', '#f0dca0']; }
   function bnEl(id) { return id ? F.bannerHTML(id, true, 'span') : ''; }
   function initialsOf(d) { var w = String(d.name || '').trim().split(/\s+/).filter(Boolean); return w.length ? (w[0].charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase() : 'AB'; }
   function setFx(k, v) { var d = card(); d.fx = F.set(d.fx, k, v); d.pack = ''; save(); }
+  // small drawings of the three layouts
+  var LAYOUT_ART = {
+    '': '<rect x="6" y="6" width="52" height="72" rx="6"/><circle class="f" cx="32" cy="24" r="8"/><rect class="f" x="18" y="38" width="28" height="5" rx="2.5"/><rect class="f" x="22" y="47" width="20" height="3" rx="1.5"/><rect class="f" x="14" y="58" width="36" height="7" rx="3.5"/>',
+    left: '<rect x="6" y="6" width="52" height="72" rx="6"/><circle class="f" cx="20" cy="22" r="7"/><rect class="f" x="13" y="36" width="28" height="5" rx="2.5"/><rect class="f" x="13" y="45" width="18" height="3" rx="1.5"/><rect class="f" x="13" y="58" width="38" height="7" rx="3.5"/>',
+    poster: '<rect x="6" y="6" width="52" height="72" rx="6"/><path class="f" d="M6 12a6 6 0 0 1 6-6h40a6 6 0 0 1 6 6v36H6z"/><rect x="12" y="38" width="26" height="5" rx="2.5" style="fill:#e8e2d6;stroke:none"/><rect class="f" x="14" y="58" width="36" height="7" rx="3.5"/>'
+  };
   function lookStep() {
     var d = card(), o = F.parse(d.fx), tab = S.tab || 'packs', c = tint(o, d);
-    var used = { theme: !!d.theme && d.theme !== '0', banner: !!o.bn, avatar: !!o.fr, name: !!(o.nf || o.ne), badges: !!(o.bd.length || o.st), effect: !!o.ef, sound: !!o.au };
+    var used = { theme: !!d.theme && d.theme !== '0', layout: !!(o.ly || o.ph || o.bt || o.lg), banner: !!(o.bn || o.cv), avatar: !!(o.fr || o.sr || o.cf), name: !!(o.nf || o.nw || o.ne || o.np || o.st), effect: !!o.ef, sound: !!o.au };
     var h = '<h2>Style your page</h2><p class="sub">Start from a pack or pick each part yourself. Most of this is free. Anything tagged <i class="tag">Plus</i> is ' + money(plusPrice()) + ' once, however many you use.</p>';
     h += '<div class="tabs" role="tablist" aria-label="Style">' + TABS.map(function (t) { return '<button class="tab" type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + (used[t[0]] ? '<span class="dot" title="Picked"></span>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="pane" role="tabpanel" style="--fx1:' + c[0] + ';--fx2:' + c[1] + '">' + paneFor(tab, d, o, c) + '</div>';
+    return h + '<div id="plusslot">' + plusBar(o) + '</div>';
+  }
+  function plusBar(o) {
     var plus = F.plusItems(o);
-    if (plus.length) h += '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button></div>';
-    return h;
+    return plus.length ? '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button></div>' : '';
+  }
+  // typing in the status ring box updates the ideas and the Plus note without redrawing the box
+  function ringTyped() {
+    var o = F.parse(card().fx), slot = document.getElementById('plusslot');
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-ring]'), function (b) { if (b.dataset.ring) b.setAttribute('aria-pressed', String(b.dataset.ring === o.sr)); });
+    if (slot) slot.innerHTML = plusBar(o);
   }
   function paneFor(tab, d, o, c) {
-    var h = '', ini = esc(initialsOf(d));
+    var h = '', ini = esc(initialsOf(d)), photoOk = !!KINDS[S.type].img;
     if (tab === 'packs') {
-      h += '<p class="hint">A pack sets the theme, banner, frame, name style, badges and effect in one go. You can change any part after.</p><div class="grid2">';
+      h += '<p class="hint">A pack sets the theme, cover, frames, type and effect in one go. You can change any part after.</p><div class="grid2">';
       F.PACKS.forEach(function (p) {
         var st = F.parse(F.packStyle(p));
-        h += '<button class="pack" type="button" data-pack="' + p[0] + '"' + pressed(d.pack === p[0]) + '><span class="pk">' + bnEl(st.bn) + '<span class="pkb">' + st.bd.map(function (id) { return '<img src="/c/bd/' + id + '.svg" alt="">'; }).join('') + '</span></span><b>' + esc(p[1]) + '</b>' + tag(F.isPlus(st)) + '</button>';
+        h += '<button class="pack" type="button" data-pack="' + p[0] + '"' + pressed(d.pack === p[0]) + '><span class="pk">' + (st.bn ? bnEl(st.bn) : '<span class="pkn"></span>') + (F.banner(st.bn) && F.banner(st.bn).video ? '<span class="mv" aria-hidden="true">▶</span>' : '') + '</span><b class="nf-' + (st.nf || 'elegant') + '">' + esc(p[1]) + '</b>' + tag(F.isPlus(st)) + '</button>';
       });
-      h += '</div><button class="btn line small" type="button" data-act="plain" style="margin-top:14px">Remove all styling</button><p class="hint" style="margin-top:8px">Takes off the banner, frame, name style, badges, status, effect and sound. Your theme stays.</p>';
+      h += '</div><button class="btn line small" type="button" data-act="plain" style="margin-top:14px">Remove all styling</button><p class="hint" style="margin-top:8px">Takes off everything you picked here. Your theme stays.</p>';
     } else if (tab === 'theme') {
       var t = themeOf(d);
       h += '<p class="hint">Colours, fonts and buttons for the whole page.</p><div class="fams" role="group" aria-label="Theme">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === t.fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
       h += '<div class="cols" role="group" aria-label="Colour">' + K.LOOKS[t.fi][2].map(function (cl, i) { return '<button class="col" type="button" data-col="' + i + '" data-fi="' + t.fi + '" aria-pressed="' + (i === t.ci) + '" aria-label="' + esc(cl[0]) + '" title="' + esc(cl[0]) + '" style="background:linear-gradient(135deg,' + cl[1] + ' 50%,' + cl[2] + ' 50%)"></button>'; }).join('') + '</div>';
       h += '<div class="lookname">' + esc(K.LOOKS[t.fi][1] + ', ' + K.LOOKS[t.fi][2][t.ci][0].toLowerCase()) + '</div>';
+    } else if (tab === 'layout') {
+      h += '<div class="sub2" style="margin-top:0">Layout</div><div class="lays">';
+      F.LAYOUTS.forEach(function (l) { h += '<button class="lay" type="button" data-fx="ly" data-v="' + l[0] + '"' + pressed(o.ly === l[0]) + '><svg viewBox="0 0 64 84" aria-hidden="true">' + LAYOUT_ART[l[0]] + '</svg>' + esc(l[1]) + tag(l[2]) + '</button>'; });
+      h += '</div>' + (o.ly === 'poster' ? '<p class="hint" style="margin-top:10px">Poster puts your photo across the top with your name over it. It needs a photo, so it shows a sample until you send yours.</p>' : '');
+      if (photoOk) {
+        h += '<div class="sub2">Photo look</div><p class="hint">How your photo is shown. You send us the photo after you order, so these use a sample.</p><div class="looks"><button class="lk" type="button" data-fx="ph" data-v=""' + pressed(!o.ph) + '><span class="ph"><img src="/c/img/sample-photo.webp" alt=""></span>Natural</button>';
+        F.LOOKS.forEach(function (l) { h += '<button class="lk lk-' + l[0] + '" type="button" data-fx="ph" data-v="' + l[0] + '"' + pressed(o.ph === l[0]) + '><span class="ph"><img src="/c/img/sample-photo.webp" alt="" loading="lazy"></span>' + esc(l[1]) + tag(l[2]) + '</button>'; });
+        h += '</div>';
+      }
+      h += '<div class="sub2">Buttons</div><div class="btns"><button class="bts" type="button" data-fx="bt" data-v=""' + pressed(!o.bt) + '><span class="bsm bs-theme"><i></i><i></i></span>Same as theme</button>';
+      F.BUTTONS.forEach(function (b) { h += '<button class="bts" type="button" data-fx="bt" data-v="' + b[0] + '"' + pressed(o.bt === b[0]) + '><span class="bsm bs-' + b[0] + '"><i></i><i></i></span>' + esc(b[1]) + tag(b[2]) + '</button>'; });
+      h += '</div>';
+      if (photoOk) h += '<div class="sub2">Logo</div><label class="check"><input type="checkbox" id="f-lg"' + (o.lg ? ' checked' : '') + '><span>Add my logo beside my photo <span class="opt">Free. We\'ll ask you to send it.</span></span></label>';
     } else if (tab === 'banner') {
-      h += '<div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No banner</button>';
-      F.BANNERS.forEach(function (b) { h += '<button class="sw" type="button" data-fx="bn" data-v="' + b[0] + '"' + pressed(o.bn === b[0]) + ' aria-label="' + esc(b[1] + (b[2] ? ', Plus' : '')) + '">' + bnEl(b[0]) + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2]) + '</button>'; });
+      var sw = function (b, id) { return '<button class="sw" type="button" data-fx="bn" data-v="' + id + '"' + pressed(o.bn === id) + ' aria-label="' + esc(b[1] + (b[2] || /^m-/.test(id) ? ', Plus' : '')) + '">' + bnEl(id) + (/^m-/.test(id) ? '<span class="mv" aria-hidden="true">▶</span>' : '') + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2] || /^m-/.test(id)) + '</button>'; };
+      h += '<p class="hint">Runs across the top of your page.</p><div class="sub2" style="margin-top:4px">Moving</div><p class="hint">Real footage that loops softly. Tap one to watch it in the preview.</p><div class="swatches">';
+      F.MOVING.forEach(function (id) { h += sw(F.find(F.BANNERS, id), 'm-' + id); });
+      h += '</div><div class="sub2">Still artwork</div><div class="swatches">';
+      F.BANNERS.filter(function (b) { return b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
+      h += '</div><div class="sub2">Colours</div><div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No cover</button>';
+      F.BANNERS.filter(function (b) { return !b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
       var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
-      h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frame and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
+      h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frames and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
+      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">We\'ll ask you to send it. Wide photos work best.</span></span></label>';
     } else if (tab === 'avatar') {
-      h += '<p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
+      h += '<div class="sub2" style="margin-top:0">Around your photo</div><p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
       F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
+      h += '</div><div class="sub2">Status ring' + tag(1) + '</div><p class="hint">A few words on a band around your photo. Up to ' + F.MAX_RING + ' letters.</p>';
+      h += '<input type="text" id="f-sr" maxlength="' + F.MAX_RING + '" value="' + esc(o.sr) + '" placeholder="Booking now" autocomplete="off"><div class="chips" style="margin-top:10px">' + F.RING_IDEAS.map(function (r) { return '<button class="opt2 small" type="button" data-ring="' + esc(r) + '"' + pressed(o.sr === r) + '>' + esc(r) + '</button>'; }).join('') + (o.sr ? '<button class="opt2 small" type="button" data-ring="">Remove</button>' : '') + '</div>';
+      h += '<div class="sub2">Around your card</div><div class="swatches"><button class="fsw cfsw" type="button" data-fx="cf" data-v=""' + pressed(!o.cf) + '><span class="mcard"></span>None</button>';
+      F.CARD_FRAMES.forEach(function (f) { h += '<button class="fsw cfsw" type="button" data-fx="cf" data-v="' + f[0] + '"' + pressed(o.cf === f[0]) + '><span class="mcard"><span class="cfr cfr-' + f[0] + '"></span></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
       h += '</div>';
     } else if (tab === 'name') {
-      var nm = esc(Array.from(String(d.name || d.msg || '').trim() || 'Your name').slice(0, 14).join(''));
-      h += '<div class="sub2" style="margin-top:0">Font</div><div class="chips"><button class="opt2 big" type="button" data-fx="nf" data-v=""' + pressed(!o.nf) + '>Same as theme</button>';
-      F.NAME_FONTS.forEach(function (f) { h += '<button class="opt2 big nf-' + f[0] + '" type="button" data-fx="nf" data-v="' + f[0] + '"' + pressed(o.nf === f[0]) + ' aria-label="' + esc(f[1]) + '" title="' + esc(f[1]) + '">' + nm + '</button>'; });
+      var nm = esc(Array.from(String(d.name || d.msg || '').trim() || 'Your name').slice(0, 16).join(''));
+      h += '<div class="sub2" style="margin-top:0">Type</div><p class="hint">A face for your name, paired with one for the rest of the page. All free.</p><div class="fonts"><button class="fnt" type="button" data-fx="nf" data-v=""' + pressed(!o.nf) + '><b>' + nm + '</b><small>Same as theme</small></button>';
+      F.NAME_FONTS.forEach(function (f) { h += '<button class="fnt" type="button" data-fx="nf" data-v="' + f[0] + '"' + pressed(o.nf === f[0]) + '><b class="nf-' + f[0] + '">' + nm + '</b><small>' + esc(f[1]) + '</small></button>'; });
+      h += '</div>';
+      var cur = F.find(F.NAME_FONTS, o.nf);
+      if (cur && cur[2]) {
+        h += '<div class="sub2">Weight</div><div class="chips"><button class="opt2" type="button" data-fx="nw" data-v=""' + pressed(!o.nw) + '>Regular</button>';
+        F.NAME_WEIGHTS.forEach(function (w) { h += '<button class="opt2" type="button" data-fx="nw" data-v="' + w[0] + '"' + pressed(o.nw === w[0]) + '>' + esc(w[1]) + '</button>'; });
+        h += '</div>';
+      }
+      h += '<div class="sub2">Nameplate</div><p class="hint">Your name set on a plate cut from a real material.</p><div class="plates"><button class="plt" type="button" data-fx="np" data-v=""' + pressed(!o.np) + '><span class="pl pl-none">' + nm + '</span>None</button>';
+      F.NAMEPLATES.forEach(function (n) { h += '<button class="plt" type="button" data-fx="np" data-v="' + n[0] + '"' + pressed(o.np === n[0]) + '><span class="pl np-' + n[0] + '">' + nm + '</span>' + esc(n[1]) + tag(n[2]) + '</button>'; });
       h += '</div><div class="sub2">Effect</div><div class="chips"><button class="opt2" type="button" data-fx="ne" data-v=""' + pressed(!o.ne) + '>None</button>';
       F.NAME_FX.forEach(function (f) { h += '<button class="opt2" type="button" data-fx="ne" data-v="' + f[0] + '"' + pressed(o.ne === f[0]) + ' aria-label="' + esc(f[1] + (f[2] ? ', Plus' : '')) + '"><span data-ne="' + f[0] + '">' + esc(f[1]) + '</span>' + tag(f[2]) + '</button>'; });
-      h += '</div>';
-    } else if (tab === 'badges') {
-      h += '<p class="hint">Pick up to ' + F.MAX_BADGES + '. They show under your name. <span class="count">' + o.bd.length + ' of ' + F.MAX_BADGES + '</span></p><div class="badgegrid">';
-      F.BADGES.forEach(function (b) { h += '<button class="bdb" type="button" data-badge="' + b[0] + '"' + pressed(o.bd.indexOf(b[0]) >= 0) + '><img src="/c/bd/' + b[0] + '.svg" alt="" loading="lazy">' + esc(b[1]) + '</button>'; });
-      h += '</div><label for="f-st">Status <span class="opt">(optional, up to ' + F.MAX_STATUS + ' letters)</span></label><input type="text" id="f-st" maxlength="' + F.MAX_STATUS + '" value="' + esc(o.st) + '" placeholder="Booking for spring" autocomplete="off">';
+      h += '</div><label for="f-st" style="margin-top:22px">Status <span class="opt">(optional, up to ' + F.MAX_STATUS + ' letters)</span></label><input type="text" id="f-st" maxlength="' + F.MAX_STATUS + '" value="' + esc(o.st) + '" placeholder="Back Monday" autocomplete="off">';
     } else if (tab === 'effect') {
       h += '<p class="hint">Plays when someone opens your page. Tap one to see it in the preview.</p><div class="chips"><button class="opt2" type="button" data-fx="ef" data-v=""' + pressed(!o.ef) + '>None</button>';
-      F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '><span class="em" aria-hidden="true">' + e[3] + '</span>' + esc(e[1]) + tag(e[2]) + '</button>'; });
+      F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '>' + esc(e[1]) + tag(e[2]) + '</button>'; });
       h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play again</button>' : '');
     } else if (tab === 'sound') {
       var a = F.audioInfo(o.au);
@@ -469,7 +559,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (t.id === 'wantsPhoto') d.wantsPhoto = t.checked;
       save(); showPreview();
     } else if (S.step === 2) {
-      if (t.id === 'f-st') { var dd = card(); dd.fx = F.set(dd.fx, 'st', t.value); save(); showPreview(); }
+      if (t.id === 'f-st' || t.id === 'f-sr') { var dd = card(); dd.fx = F.set(dd.fx, t.id.slice(2), t.value); dd.pack = ''; save(); showPreview(); if (t.id === 'f-sr') ringTyped(); }
       if (t.id === 'songq') searchSongs(t.value);
     } else if (S.step === 3) {
       if (t.id === 'f-qty') S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2);
@@ -481,6 +571,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     var t = e.target;
     if (S.step === 1 && t.dataset.li) { card().links[+t.dataset.li][0] = t.value; save(); render(); var nx = panel.querySelector('[data-lv="' + t.dataset.li + '"]'); if (nx) nx.focus(); }
     if (S.step === 1 && t.id === 'wantsPhoto') { card().wantsPhoto = t.checked; save(); }
+    if (S.step === 2 && (t.id === 'f-cv' || t.id === 'f-lg')) { setFx(t.id.slice(2), t.checked ? 'ask' : ''); render(); refocus('#' + t.id); }
   });
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -505,13 +596,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (b.dataset.fx === 'ef' && b.dataset.v) previewEffect(b.dataset.v);
       return;
     }
-    if (b.dataset.badge) {
-      var ob = F.parse(card().fx), at = ob.bd.indexOf(b.dataset.badge);
-      if (at >= 0) ob.bd.splice(at, 1);
-      else if (ob.bd.length >= F.MAX_BADGES) { errMsg = 'That\'s ' + F.MAX_BADGES + ' already. Tap one of yours to take it off first.'; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return; }
-      else ob.bd.push(b.dataset.badge);
-      setFx('bd', ob.bd); errMsg = ''; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return;
-    }
+    if (b.dataset.ring != null) { setFx('sr', b.dataset.ring); errMsg = ''; render(); refocus(b.dataset.ring ? '[data-ring="' + b.dataset.ring + '"]' : '#f-sr'); return; }
     if (b.dataset.song) { var sg = songCache[b.dataset.song]; setFx('au', 'a.' + b.dataset.song); stopTest(); render(); if (sg) refocus('#songpick .btn.gold'); return; }
     if (b.dataset.play) { playTest(b); return; }
     if (b.dataset.act === 'free') { card().fx = F.free(card().fx); card().pack = ''; save(); render(); return; }
