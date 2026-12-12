@@ -604,7 +604,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var m = S.d.money, h = '';
     if (!owner()) {
       var me = m.me, on = m.ownerName || 'The owner';
-      h += '<p class="sub lead">You take the payment and keep ' + (100 - m.share) + '% of each sale. ' + esc(on) + '\'s share is ' + m.share + '%. Pay ' + esc(on) + ' his share and he records it here.</p>'
+      h += '<p class="sub lead">You take the payment and keep ' + (100 - m.share) + '% of each sale. ' + esc(on) + '\'s share is ' + m.share + '%. Pay ' + esc(on) + ' their share and he records it here.</p>'
         + '<div class="tiles"><div class="tile hero"><b>' + money(me.theirs) + '</b><span>Yours to keep</span></div><div class="tile"><b>' + money(me.collected) + '</b><span>You collected</span></div><div class="tile"><b>' + money(me.yours) + '</b><span>' + esc(on) + '\'s share</span></div>'
         + '<div class="tile"><b>' + money(me.received) + '</b><span>Paid to ' + esc(on) + '</span></div><div class="tile' + (me.owes > 0 ? ' alert' : '') + '"><b>' + money(Math.max(0, me.owes)) + '</b><span>You still owe</span></div></div>'
         + '<p class="small">' + me.sold + (me.sold === 1 ? ' item' : ' items') + ' sold and paid for.' + (me.unpaidSales ? ' ' + me.unpaidSales + (me.unpaidSales === 1 ? ' order is' : ' orders are') + ' not paid yet and will count once marked paid. <button class="tx" type="button" data-goto="orders:unpaid">See them</button>' : '') + '</p>';

@@ -24,14 +24,14 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.check('#wantsPhoto'); await noOverflow('details');
   await frameSees('Zoe Park'); await frameSees('Florist');
   // step 3: the look picker restyles the live preview
-  await p.click('#next'); assert.match(await panel(), /Make it yours/); await p.click('[data-tab="theme"]');
+  await p.click('#next'); assert.match(await panel(), /Style your page/); await p.click('[data-tab="theme"]');
   await p.click('[data-fam="4"]'); await p.click('[data-col="2"]');
   assert.match(await panel(), /Cozy, honey/);
   await p.waitForFunction(() => document.getElementById('pv').contentDocument.documentElement.getAttribute('data-f') === 'cozy');
   for (const h of await p.locator('.col, .fam').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().height))) assert.ok(h >= 44, 'tap target ' + h);
   await noOverflow('look');
   // step 4: who to reach; the hidden robot trap is not shown
-  await p.click('#next'); assert.match(await panel(), /Where should Hunter reach you/); assert.match(await panel(), /page is public/); assert.match(await panel(), /pay when you order/);
+  await p.click('#next'); assert.match(await panel(), /Where can we reach you/); assert.match(await panel(), /page is public/); assert.match(await panel(), /pay when you order/);
   assert.ok((await p.locator('#f-website').boundingBox()).x < -1000, 'the robot trap sits off-screen');
   await p.click('#next'); assert.match(await panel(), /Add your name/);
   await p.fill('#f-cname', 'Zoe'); await p.click('#next'); assert.match(await panel(), /phone number or email/);
@@ -41,7 +41,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next'); await p.waitForFunction(() => /check your signal/.test(document.getElementById('panel').innerText));
   await p.unrouteAll({ behavior: 'wait' }); await p.reload();
   assert.strictEqual(await p.inputValue('#f-cname'), 'Zoe'); assert.strictEqual(await p.inputValue('#f-cphone'), '386 555 0123');
-  await p.click('#next'); await p.waitForFunction(() => /Sent to Hunter/.test(document.getElementById('panel').innerText));
+  await p.click('#next'); await p.waitForFunction(() => /Request sent/.test(document.getElementById('panel').innerText));
   const ref = (await p.locator('.ref').innerText()).trim(); assert.match(ref, /^R-\d{4}$/);
   let r = (await reqs()).find(x => x.ref === ref);
   assert.deepStrictEqual([r.type, r.name, r.contact.name, r.contact.phone, r.note, r.wantsPhoto], ['b', 'Zoe Park', 'Zoe', '386 555 0123', 'Two please', true]);
@@ -51,7 +51,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   // emergency cards skip the look step
   await p.click('.tile[data-type="m"]'); assert.strictEqual(await p.locator('#steps li:visible').count(), 3);
   await p.fill('#f-name', 'Sam Lee'); await p.click('#next'); assert.match(await panel(), /at least one detail/);
-  await p.fill('#f-allergies', 'Peanuts'); await p.click('#next'); assert.match(await panel(), /Where should Hunter reach you/);
+  await p.fill('#f-allergies', 'Peanuts'); await p.click('#next'); assert.match(await panel(), /Where can we reach you/);
   await frameSees('Peanuts');
   // a product's Build yours button opens its form; the sample card's look comes along
   await p.goto(BASE + '/build/?type=p&look=b3'); assert.match(await panel(), /Pet tag/); assert.match(await panel(), /Pet's name/);
@@ -70,19 +70,19 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next'); assert.match(await panel(), /Pick what it goes on/);
   await p.click('[data-pick="on"][data-v="band"]'); await p.click('#next'); assert.match(await panel(), /Pick what a tap does/);
   await p.click('[data-pick="mode"][data-v="link"]'); assert.strictEqual(await p.locator('[data-pick="on"][data-v="band"]').getAttribute('aria-pressed'), 'true');
-  assert.match(await panel(), /Linking your own video or song\?[\s\S]*taken down or made private[\s\S]*one change is free in the first 30 days, then \$5/);
+  assert.match(await panel(), /Linking your own video or song\?[\s\S]*taken down or made private[\s\S]*The first change in 30 days is free, after that it.s \$5/);
   assert.strictEqual(await p.locator('#f-msg').count(), 0, 'message box only for a surprise message');
   await p.fill('#f-name', 'Gym playlist'); await p.click('#next'); assert.match(await panel(), /Paste the link you want it to open/);
   await p.fill('#f-link', 'my playlist'); await p.click('#next'); assert.match(await panel(), /doesn't look right/);
   await p.fill('#f-link', 'https://open.spotify.com/playlist/37i9dQ?si=abc'); await frameSees('A tap opens this link straight away');
   assert.match(await p.frameLocator('#pv').locator('a.save').getAttribute('href'), /^https:\/\/open\.spotify\.com\/playlist\/37i9dQ\?si=abc$/);
-  await p.click('#next'); assert.match(await panel(), /Where should Hunter reach you/, 'no look step for a link');
+  await p.click('#next'); assert.match(await panel(), /Where can we reach you/, 'no look step for a link');
   await p.click('#back'); await p.click('[data-pick="mode"][data-v="rick"]'); assert.match(await panel(), /nothing gives it away until it plays/); assert.strictEqual(await p.locator('#f-link').count(), 0);
   await frameSees('A tap opens a Rickroll');
   // a surprise message gets a look, and the preview shows the real page
   await p.click('[data-pick="mode"][data-v="msg"]'); await p.click('#next'); assert.match(await panel(), /Write your message/);
   await p.fill('#f-msg', "You've been tapped!"); await p.fill('#f-from', 'Sam'); await frameSees("You've been tapped!"); await frameSees('From Sam');
-  await p.click('#next'); assert.match(await panel(), /Make it yours/); await p.click('[data-tab="theme"]'); await p.click('[data-fam="5"]'); await p.click('#next');
+  await p.click('#next'); assert.match(await panel(), /Style your page/); await p.click('[data-tab="theme"]'); await p.click('[data-fam="5"]'); await p.click('#next');
   await p.fill('#f-cname', 'Lee'); await p.fill('#f-cphone', '386 555 0177'); await p.click('#next'); await p.waitForSelector('.ref');
   const funReq = (await reqs()).find(r => r.type === 'u'); assert.ok(funReq && funReq.name === 'Gym playlist');
   assert.deepStrictEqual(await p.evaluate(pl => EtchwellKinds.answers('u', pl), funReq.payload), [['What it goes on', 'Bracelet'], ['What a tap does', 'Surprise message'], ['Name it', 'Gym playlist'], ['Your message', "You've been tapped!"], ['Signed', 'Sam']]);

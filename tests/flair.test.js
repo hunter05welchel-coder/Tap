@@ -1,5 +1,5 @@
 // Profile styles: the rules, every option on the card page, the Tap to open screen and sound player, the song search,
-// and the Make it yours step of the builder through to a request marked Profile Plus.
+// and the Style your page step of the builder through to a request marked Profile Plus.
 // Run against `wrangler dev --var SONG_API:http://127.0.0.1:8799` with an empty database; this test answers on 8799 as Apple's song search.
 const { chromium } = require('playwright'); const assert = require('assert'); const http = require('http');
 require('../c/flair.js'); const F = globalThis.EtchwellFlair;
@@ -23,14 +23,17 @@ const apple = http.createServer((req, res) => {
   await new Promise(ok => apple.listen(8799, '127.0.0.1', ok));
   // ---- the rules: only known values survive, Plus is worked out the same way everywhere
   const all = F.pack({ bn: 'aurora', fr: 'neon', nf: 'script', ne: 'glow', bd: ['fire', 'star'], st: 'Back Monday', ef: 'hearts', au: 'a.102' });
-  assert.deepStrictEqual(F.plusItems(all), ['Aurora banner', 'Neon pulse frame', 'Song clip']);
+  assert.deepStrictEqual(F.plusItems(all), ['Northern lights banner', 'Neon pulse frame', 'Song clip']);
   assert.strictEqual(F.free(all), 'nf:script|ne:glow|bd:fire,star|st:Back Monday|ef:hearts');
   assert.ok(!F.isPlus(F.free(all)) && !F.isPlus('bn:sunset|fr:ring|ef:confetti|au:s.s-tada|au:l.youtu.be/x'));
   const bad = F.parse('bn:"><script>|fr:x|nf:Comic Sans|ne:blink|bd:fire,fire,nope,star,heart,crown,gem|st:<b>' + 'x'.repeat(60) + '|ef:boom|au:l.javascript:alert(1)');
   assert.deepStrictEqual([bad.bn, bad.fr, bad.nf, bad.ne, bad.ef, bad.au], ['', '', '', '', '', '']);
   assert.deepStrictEqual(bad.bd, ['fire', 'star', 'heart', 'crown']); assert.strictEqual(bad.st.length, F.MAX_STATUS);
   assert.strictEqual(F.parse('bn:C-FF0000-00ff00').bn, 'c-ff0000-00ff00'); assert.deepStrictEqual(F.colours(F.parse('bn:c-ff0000-00ff00')), ['#ff0000', '#00ff00']);
-  F.PACKS.forEach(pk => assert.ok(F.packStyle(pk).length > 10 && !/au:s\./.test(F.packStyle(pk)), 'pack ' + pk[0] + ' offers a sound that is not on the site'));
+  F.PACKS.forEach(pk => assert.ok(F.packStyle(pk).length > 10 && (F.SOUNDS_READY || !/au:s\./.test(F.packStyle(pk))), 'pack ' + pk[0] + ' offers a sound that is not on the site'));
+  assert.ok(F.SOUNDS_READY, 'the Etchwell sounds are on');
+  for (const x of F.SOUNDS) assert.ok(require('fs').statSync(__dirname + '/../c/snd/' + x[0] + '.mp3').size > 10000, x[0]);
+  for (const id of Object.keys(F.DECOS)) assert.ok(require('fs').statSync(__dirname + '/../c/deco/' + id + '.webp').size > 4000, id);
 
   // ---- the song search through the server
   const get = async u => { const r = await fetch(BASE + u); return { status: r.status, j: await r.json() }; };
@@ -70,7 +73,7 @@ const apple = http.createServer((req, res) => {
   };
   for (const [k, pl] of Object.entries(kinds)) {
     await card(pl); const l = await look();
-    assert.match(l.bn, /bn bn-aurora/, k + ' banner'); assert.strictEqual(l.fr, 'fr-crown', k + ' frame'); assert.ok(l.deco, k + ' crown drawn');
+    assert.match(l.bn, /bn pic bn-aurora/, k + ' banner'); assert.strictEqual(l.fr, 'fr-crown', k + ' frame'); assert.ok(l.deco, k + ' crown drawn');
     assert.match(l.h, /nm/); assert.match(l.h, /nf-spooky/); assert.match(l.h, /ne-shimmer/, k + ' name');
     assert.strictEqual(l.badges, 3, k + ' badges'); assert.strictEqual(l.status, 'Open late tonight', k + ' status'); assert.ok(!l.wide, k + ' wider than the screen');
   }
@@ -93,8 +96,13 @@ const apple = http.createServer((req, res) => {
   // ---- the opening effect: straight away with no sound, never with reduced motion, on request in the builder preview
   await card(with_('', 'ef:confetti'), false); await p.waitForTimeout(1200); assert.strictEqual(await p.locator('canvas').count(), 1, 'confetti canvas');
   assert.strictEqual(await p.locator('.gate').count(), 0);
-  await card(with_('', 'ef:confetti|au:s.j-royal'), false); await p.waitForTimeout(1200);
-  assert.strictEqual(await p.locator('.gate').count(), 0, F.SOUNDS_READY ? 'expected a gate' : 'no Tap to open for a sound that is not on the site yet');
+  // an Etchwell sound: Tap to open plays the file from the site
+  await card(with_('', 'ef:confetti|au:s.j-royal|fr:crown'), false); await p.waitForTimeout(700);
+  assert.strictEqual(await p.locator('.gate').count(), 1); assert.strictEqual(await p.locator('.gate .deco-crown img').count(), 1, 'the crown shows on Tap to open too');
+  await p.evaluate(() => { window.__plays = []; }); await p.click('.gate'); await p.waitForTimeout(900);
+  assert.deepStrictEqual(await p.evaluate(() => window.__plays), [BASE + '/c/snd/j-royal.mp3']);
+  assert.strictEqual(await p.locator('.ewp.on .ewp-t b').innerText(), 'Royal fanfare'); assert.strictEqual(await p.locator('.ewp-am').count(), 0);
+  assert.ok(await p.evaluate(() => { const a = [...document.querySelectorAll('img')].find(i => /deco\/crown/.test(i.src)); return a && a.complete && a.naturalWidth > 0; }), 'crown artwork loads');
   await card(with_('', 'ef:stars'), true); await p.waitForTimeout(900); assert.strictEqual(await p.locator('canvas').count(), 0, 'preview waits'); assert.ok(await p.evaluate(() => typeof window.__ewEffect === 'function'));
   await p.evaluate(() => window.__ewEffect('stars')); await p.waitForTimeout(500); assert.strictEqual(await p.locator('canvas').count(), 1);
   const still = await b.newContext({ viewport: { width: 360, height: 760 }, reducedMotion: 'reduce' }); const q = await still.newPage(); q.on('pageerror', e => errs.push(e.message));
@@ -124,18 +132,18 @@ const apple = http.createServer((req, res) => {
   const owner = (await (await fetch(BASE + '/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"Hunter"}' })).json()).key;
   await p.goto(BASE + '/build/?type=s'); await p.evaluate(() => localStorage.clear()); await p.goto(BASE + '/build/?type=s');
   await p.fill('#f-name', 'Mia Chen'); await p.fill('[data-lv="0"]', 'miachen'); await p.click('#next');
-  assert.match(await p.locator('#panel').innerText(), /Make it yours/);
+  assert.match(await p.locator('#panel').innerText(), /Style your page/);
   const pvHash = () => p.evaluate(() => decodeURIComponent(document.getElementById('pv').getAttribute('src').split('#')[1] || ''));
   await p.click('[data-pack="neon"]'); await p.waitForTimeout(300);
-  assert.match(await pvHash(), /~n0~.*bn:synth\|fr:neon\|nf:neon\|ne:glow\|bd:bolt,headphones,game\|ef:fireworks$/);
-  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Synthwave banner, Neon pulse frame, Fireworks effect/);
-  await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /synth|fr:neon|fireworks/);
+  assert.match(await pvHash(), /~n0~.*bn:synth\|fr:neon\|nf:neon\|ne:glow\|bd:bolt,headphones,game\|ef:fireworks\|au:s\.j-synthwave$/);
+  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Synthwave banner, Neon pulse frame, Fireworks effect, Synthwave jingle/);
+  await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /synth|fr:neon|fireworks|au:/);
   await p.click('[data-tab="banner"]'); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 1);
   await p.click('[data-tab="avatar"]'); assert.ok(await p.locator('.fsw .mav.fr-crown .deco').count() === 1, 'frame swatches drawn with the card code');
   await p.click('[data-tab="badges"]');
   assert.strictEqual(await p.locator('.bdb[aria-pressed="true"]').count(), 3, 'the pack\'s badges are free, so they stay');
   for (const id of ['bolt', 'headphones', 'game', 'fire', 'star', 'heart', 'crown']) await p.click('[data-badge="' + id + '"]');
-  await p.click('[data-badge="gem"]'); assert.match(await p.locator('.err').innerText(), /You can pick 4/);
+  await p.click('[data-badge="gem"]'); assert.match(await p.locator('.err').innerText(), /That's 4 already/);
   await p.click('[data-badge="fire"]'); assert.strictEqual(await p.locator('.err').count(), 0);
   await p.fill('#f-st', 'New mix out Friday');
   for (let i = 0; i < 30; i++) { if (/New mix out Friday/.test(await p.frameLocator('#pv').locator('.status').innerText().catch(() => ''))) break; await p.waitForTimeout(100); }
@@ -148,11 +156,11 @@ const apple = http.createServer((req, res) => {
   await p.click('#songres [data-play]'); await p.waitForTimeout(300); assert.ok((await p.evaluate(() => window.__plays)).includes('http://127.0.0.1:8799/clip.wav'), 'clip plays in the builder');
   await p.click('[data-song="102"]'); await p.waitForSelector('#songpick .song.chosen');
   assert.match(await p.locator('#songpick').innerText(), /Night Drive[\s\S]*Listen on Apple Music/);
-  assert.match(await p.locator('.plusbar').innerText(), /Aurora banner, Song clip/);
+  assert.match(await p.locator('.plusbar').innerText(), /Northern lights banner, Song clip/);
   await p.fill('#f-songlink', 'not a link'); await p.click('[data-act="songlink"]'); assert.match(await p.locator('.err').innerText(), /doesn't look right/);
   assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
   await p.click('#next');
-  assert.match(await p.locator('#panel').innerText(), /Profile Plus · \$5, once for this page: Aurora banner, Song clip/);
+  assert.match(await p.locator('#panel').innerText(), /Profile Plus · \$5, once for this page: Northern lights banner, Song clip/);
   await p.fill('#f-cname', 'Mia'); await p.fill('#f-cphone', '386 555 0123'); await p.click('#next'); await p.waitForSelector('.done');
   const reqs = (await (await fetch(BASE + '/api/requests', { headers: { authorization: 'Bearer ' + owner } })).json()).requests;
   assert.strictEqual(reqs.length, 1); assert.strictEqual(reqs[0].plus, true);
@@ -163,7 +171,7 @@ const apple = http.createServer((req, res) => {
   assert.match(await p.locator('[data-open^="req:"]').first().innerText(), /\+ Plus/);
   await p.click('[data-open^="req:"]'); await p.waitForTimeout(400);
   const det = await p.locator('#detail').innerText();
-  assert.match(det, /Profile Plus covers: Aurora banner, Song clip/); assert.match(det, /Banner\s+Aurora \(Plus\)/); assert.match(det, /Badges\s+Star, Heart, Crown/); assert.match(det, /Intro sound\s+Apple Music song 102 \(Plus\)/);
+  assert.match(det, /Profile Plus covers: Northern lights banner, Song clip/); assert.match(det, /Banner\s+Northern lights \(Plus\)/); assert.match(det, /Badges\s+Star, Heart, Crown/); assert.match(det, /Intro sound\s+Apple Music song 102 \(Plus\)/);
 
   assert.strictEqual(errs.length, 0, errs.join('\n'));
   console.log('flair ok: rules, 8 kinds, ' + F.BANNERS.length + ' banners, ' + F.FRAMES.length + ' frames, ' + (F.NAME_FONTS.length + F.NAME_FX.length) + ' name styles, 12 new looks, effects, Tap to open, song search, builder to a Plus request');

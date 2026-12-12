@@ -23,7 +23,7 @@
     ['y', 'Y2K', [['Bubble pink', '#e6ecff', '#ff5fd2'], ['Lime', '#ebffe0', '#8fe000'], ['Butterfly', '#f0e4ff', '#b45fff'], ['Bubblegum', '#ffe6f0', '#ff6a9f'], ['Chrome', '#e9ecf2', '#7c86a0']]]
   ];
   var TIP_NETS = [['ca', 'Cash App'], ['vm', 'Venmo'], ['pp', 'PayPal'], ['w', 'Other tip link']];
-  // Fun tags: what it goes on, and what a tap does. Rickroll and random prank links are set by Hunter on the dev side.
+  // Fun tags: what it goes on, and what a tap does. Rickroll and random prank links are set on the dev side.
   var FORMS = [['fob', 'Fob'], ['band', 'Bracelet'], ['sticker', 'Sticker'], ['card', 'Card']];
   var MODES = [['link', 'Opens your link'], ['rick', 'Rickroll'], ['random', 'Random prank each tap'], ['msg', 'Surprise message']];
   var LINK_HINT = { ig: 'Username', tt: 'Username', yt: 'Channel name', fb: 'Username or page', x: 'Username', li: 'Profile name from the link', sc: 'Username', th: 'Username', tw: 'Username', dc: 'Invite code', gh: 'Username', sp: 'Paste the Spotify link', sd: 'Username', pn: 'Username', rd: 'Username', tg: 'Username', wa: 'Phone number with country code', ca: '$cashtag', vm: 'Username', pp: 'paypal.me name', w: 'example.com' };
@@ -44,7 +44,7 @@
     p: { label: 'Pet tag', group: 'Fobs, bands and keychains', use: 'Whoever finds your pet taps it and can call you.', img: true, themes: true,
       fields: [['name', 'Pet\'s name', 'text', ''], ['bio', 'Breed or description', 'text', 'Golden retriever', 1], ['owner', 'Your first name', 'text', '', 1], ['phone', 'Phone number to call', 'tel', ''], ['phone2', 'Second number', 'tel', '', 1], ['notes', 'Good to know', 'area', 'Medication, shy with strangers, microchipped', 1]] },
     f: { label: 'If-found tag', group: 'Fobs, bands and keychains', use: 'For keys and bags: the finder can reach you.', img: false, themes: true,
-      fields: [['name', 'What it is attached to', 'text', 'Hunter\'s keys'], ['owner', 'Your first name', 'text', '', 1], ['phone', 'Phone number', 'tel', ''], ['email', 'Email', 'email', '', 1], ['bio', 'Message to the finder', 'area', 'Reward if returned. Thank you!', 1]] },
+      fields: [['name', 'What it is attached to', 'text', 'House keys'], ['owner', 'Your first name', 'text', '', 1], ['phone', 'Phone number', 'tel', ''], ['email', 'Email', 'email', '', 1], ['bio', 'Message to the finder', 'area', 'Reward if returned. Thank you!', 1]] },
     t: { label: 'Tip band', group: 'Fobs, bands and keychains', use: 'Customers tap your wristband to tip you.', img: true, themes: true,
       fields: [['name', 'Your name', 'text', ''], ['bio', 'One line about you', 'text', 'Bartender at The Anchor', 1]],
       links: { label: 'Ways to tip (at least one)', nets: TIP_NETS, required: true } },

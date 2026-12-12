@@ -213,11 +213,11 @@ export class Store extends DurableObject {
         if (!(type in TYPE_DIGIT)) return fail(400, 'Choose what you would like made.');
         if (!name) return fail(400, 'Fill in the name for the card.');
         if (!payload || payload.length > MAX_PAYLOAD) return fail(400, 'Your answers are too long. Please shorten them.');
-        if (!cname) return fail(400, 'Add your name so Hunter knows who to contact.');
+        if (!cname) return fail(400, 'Add your name so we know who to ask for.');
         const item = str(body.item, 30), qty = body.qty === undefined ? 1 : Number(body.qty);
         if (item && !this.settings().products.some(x => x.id === item && !x.hidden)) return fail(400, 'Choose what you would like to order.');
         if (!(Number.isInteger(qty) && qty >= 1 && qty <= 99)) return fail(400, 'Choose how many, from 1 to 99.');
-        if (phone.replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Add a phone number or email so Hunter can reach you.');
+        if (phone.replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Add a phone number or email so we can reach you.');
         // A few requests an hour from one connection, and a cap a day, so nobody can flood the inbox.
         const now = Date.now(), day = Math.floor(now / 86400000);
         const sender = (await sha256('etchwell:' + day + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 24);

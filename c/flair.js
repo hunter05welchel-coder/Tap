@@ -10,28 +10,33 @@
 (function (root) {
   'use strict';
   // The Etchwell sounds live in /c/snd/. Until those files are in, none of them is offered or played.
-  var SOUNDS_READY = false;
+  var SOUNDS_READY = true;
   var MAX_BADGES = 4, MAX_STATUS = 40;
   var CUSTOM = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/;
 
-  // [id, name, plus, colour 1, colour 2]. The two colours also tint the frame and the name effects.
+  // [id, name, plus, colour 1, colour 2, picture focus]. The two colours also tint the frame and the name effects.
+  // Plus banners are artwork in /c/bn/ (made for Etchwell), drifting slowly with a light moving layer on top.
   var BANNERS = [
     ['sunset', 'Sunset', 0, '#ff5f6d', '#ffc371'], ['candy', 'Cotton candy', 0, '#f9a8d4', '#a5b4fc'], ['ocean', 'Ocean', 0, '#0ea5e9', '#1e3a8a'],
     ['forest', 'Forest', 0, '#134e4a', '#65a30d'], ['citrus', 'Citrus', 0, '#facc15', '#f97316'], ['mint', 'Mint', 0, '#a7f3d0', '#22d3ee'],
     ['dusk', 'Dusk', 0, '#312e81', '#db2777'], ['crimson', 'Crimson moon', 0, '#450a0a', '#dc2626'], ['blossom', 'Blossom', 0, '#fbcfe8', '#fde68a'],
     ['midnight', 'Midnight', 0, '#0f172a', '#6366f1'], ['lofi', 'Lofi', 0, '#c4b5fd', '#fda4af'], ['desert', 'Desert', 0, '#d6b38a', '#8c5a3c'],
     ['gold', 'Gold leaf', 0, '#7d5a1e', '#f3e2a2'], ['mono', 'Graphite', 0, '#18181b', '#71717a'],
-    ['aurora', 'Aurora', 1, '#2dd4bf', '#a855f7'], ['stars', 'Starfield', 1, '#93c5fd', '#c4b5fd'], ['fog', 'Graveyard fog', 1, '#94a3b8', '#475569'],
-    ['hearts', 'Floating hearts', 1, '#f472b6', '#fb7185'], ['synth', 'Synthwave', 1, '#ff4fa3', '#8b5cf6'], ['holo', 'Holographic', 1, '#a5f3fc', '#f0abfc'],
-    ['lava', 'Lava lamp', 1, '#f97316', '#db2777'], ['rain', 'Midnight rain', 1, '#94a3b8', '#1e293b'], ['pixels', 'Pixel hills', 1, '#22c55e', '#0ea5e9'],
-    ['embers', 'Embers', 1, '#f59e0b', '#b91c1c']
+    ['aurora', 'Northern lights', 1, '#34e3a0', '#a35cf0', 40], ['stars', 'Deep space', 1, '#9b6bff', '#4f7dff', 50], ['fog', 'Graveyard', 1, '#b8c4d6', '#5b6b82', 62],
+    ['sakura', 'Cherry blossom', 1, '#f59ac0', '#8fbfea', 35], ['hearts', 'Floating hearts', 1, '#ff8fb8', '#ffb3cf', 40], ['clouds', 'Pastel clouds', 1, '#f29ad3', '#9fbfff', 50],
+    ['synth', 'Synthwave', 1, '#ff4fa3', '#ffb13d', 45], ['rain', 'Rainy night', 1, '#2fd4c4', '#ff5fa2', 50], ['city', 'City lights', 1, '#5b8cff', '#ffc56b', 58],
+    ['seaset', 'Sunset sea', 1, '#ff8a4c', '#ff5f8f', 50], ['holo', 'Holographic', 1, '#cf9bff', '#7fdcf5', 50], ['lava', 'Lava lamp', 1, '#ff7a2b', '#ff3d8f', 50],
+    ['pixels', 'Pixel hills', 1, '#6cc04a', '#ff9a5c', 55], ['embers', 'Embers', 1, '#ff9a3c', '#c2410c', 72], ['marble', 'Black and gold', 1, '#e6c36a', '#8a6a2a', 50]
   ];
-  // [id, name, plus]. Frames go around the photo or initials.
+  var BANNER_ART = { aurora: 'aurora', stars: 'stars', fog: 'fog', sakura: 'sakura', hearts: 'hearts', clouds: 'clouds', synth: 'synth', rain: 'rain', city: 'city', seaset: 'ocean', holo: 'holo', lava: 'lava', pixels: 'pixels', embers: 'embers', marble: 'marble' };
+  // [id, name, plus]. Frames go around the photo or initials; the Plus pieces from crown on are artwork in /c/deco/.
   var FRAMES = [
     ['ring', 'Ring', 0], ['double', 'Double ring', 0], ['dashed', 'Stitched', 0], ['glow', 'Soft glow', 0], ['square', 'Rounded square', 0],
-    ['neon', 'Neon pulse', 1], ['rainbow', 'Rainbow spin', 1], ['orbit', 'Orbiting sparkles', 1], ['ears', 'Cat ears', 1], ['horns', 'Devil horns', 1],
-    ['halo', 'Halo', 1], ['crown', 'Crown', 1], ['flowers', 'Flower crown', 1]
+    ['neon', 'Neon pulse', 1], ['rainbow', 'Rainbow spin', 1], ['orbit', 'Orbiting sparkles', 1],
+    ['crown', 'Crown', 1], ['halo', 'Halo', 1], ['wings', 'Angel wings', 1], ['ears', 'Cat ears', 1], ['bunny', 'Bunny ears', 1],
+    ['horns', 'Devil horns', 1], ['flowers', 'Flower crown', 1], ['headphones', 'Headphones', 1], ['butterflies', 'Butterflies', 1]
   ];
+  var DECOS = { crown: 1, halo: 1, wings: 1, ears: 1, bunny: 1, horns: 1, flowers: 1, headphones: 1, butterflies: 1 };
   // [id, name]. Fonts for the name, all free.
   var NAME_FONTS = [['script', 'Script'], ['bubbly', 'Bubbly'], ['spooky', 'Spooky'], ['pixel', 'Pixel'], ['neon', 'Neon sign'], ['elegant', 'Elegant'], ['tall', 'Tall'], ['heavy', 'Heavy'], ['mono', 'Typewriter']];
   // [id, name, plus]
@@ -71,11 +76,11 @@
     ['neon', 'Neon nights', 'n0', { bn: 'synth', fr: 'neon', nf: 'neon', ne: 'glow', bd: ['bolt', 'headphones', 'game'], ef: 'fireworks', au: 's.j-synthwave' }],
     ['arcade', 'Arcade', 'a0', { bn: 'pixels', fr: 'square', nf: 'pixel', ne: 'pop', bd: ['game', 'trophy', 'star'], ef: 'stars', au: 's.j-chiptune' }],
     ['galaxy', 'Galaxy', 'g0', { bn: 'stars', fr: 'orbit', nf: '', ne: 'shimmer', bd: ['planet', 'rocket', 'alien'], ef: 'stars', au: 's.j-space' }],
-    ['y2k', 'Y2K', 'y0', { bn: 'holo', fr: 'rainbow', nf: 'heavy', ne: 'rainbow', bd: ['butterfly', 'sparkles', 'gem'], ef: 'confetti', au: 's.j-edm' }],
-    ['cozy', 'Cozy', 'c0', { bn: 'lofi', fr: 'flowers', nf: 'elegant', ne: '', bd: ['coffee', 'blossom', 'cat'], ef: 'petals', au: 's.j-lofi' }],
-    ['royal', 'Royal', '0', { bn: 'gold', fr: 'crown', nf: 'elegant', ne: 'shimmer', bd: ['crown', 'gem'], ef: 'gold', au: 's.j-royal' }],
-    ['hype', 'Hype', 'd3', { bn: 'embers', fr: 'glow', nf: 'heavy', ne: 'glitch', bd: ['fire', 'hundred', 'money'], ef: 'cannons', au: 's.j-hiphop' }],
-    ['winter', 'Winter', 'g4', { bn: 'midnight', fr: 'halo', nf: 'elegant', ne: 'glow', bd: ['sparkles', 'moon'], ef: 'snow', au: '' }]
+    ['y2k', 'Y2K', 'y0', { bn: 'holo', fr: 'butterflies', nf: 'heavy', ne: 'rainbow', bd: ['butterfly', 'sparkles', 'gem'], ef: 'confetti', au: 's.j-edm' }],
+    ['cozy', 'Cozy', 'c0', { bn: 'sakura', fr: 'flowers', nf: 'elegant', ne: '', bd: ['coffee', 'blossom', 'cat'], ef: 'petals', au: 's.j-lofi' }],
+    ['royal', 'Royal', '0', { bn: 'marble', fr: 'crown', nf: 'elegant', ne: 'shimmer', bd: ['crown', 'gem'], ef: 'gold', au: 's.j-royal' }],
+    ['hype', 'Hype', 'd3', { bn: 'embers', fr: 'headphones', nf: 'heavy', ne: 'glitch', bd: ['fire', 'hundred', 'money'], ef: 'cannons', au: 's.j-hiphop' }],
+    ['winter', 'Winter', 'g4', { bn: 'aurora', fr: 'wings', nf: 'elegant', ne: 'glow', bd: ['sparkles', 'moon'], ef: 'snow', au: 's.j-space' }]
   ];
   var KEYS = ['bn', 'fr', 'nf', 'ne', 'bd', 'st', 'ef', 'au'];
 
@@ -131,6 +136,15 @@
     var b = find(BANNERS, o.bn);
     return b ? [b[3], b[4]] : null;
   }
+  // A banner's markup: the colours, plus the artwork for Plus banners (small = the builder's swatch size)
+  function bannerHTML(id, small, tag) {
+    var o = parse('bn:' + id), c = colours(o), b = find(BANNERS, o.bn);
+    if (!c) return '';
+    var art = BANNER_ART[o.bn];
+    tag = tag || 'div';
+    return '<' + tag + ' class="bn' + (art ? ' pic bn-' + o.bn : '') + '" aria-hidden="true" style="--b1:' + c[0] + ';--b2:' + c[1] + (b && b[5] != null ? ';--by:' + b[5] + '%' : '') + '">'
+      + (art ? '<img class="bn-img" src="/c/bn/' + art + (small ? '-s' : '') + '.webp" alt="" decoding="async"' + (small ? ' loading="lazy"' : '') + '>' : '') + '</' + tag + '>';
+  }
   function plusItems(fx) {
     var o = typeof fx === 'string' || !fx ? parse(fx) : fx, out = [], x;
     if ((x = find(BANNERS, o.bn)) && x[2]) out.push(x[1] + ' banner');
@@ -175,37 +189,25 @@
     SOUNDS_READY: SOUNDS_READY, MAX_BADGES: MAX_BADGES, MAX_STATUS: MAX_STATUS,
     BANNERS: BANNERS, FRAMES: FRAMES, NAME_FONTS: NAME_FONTS, NAME_FX: NAME_FX, BADGES: BADGES, EFFECTS: EFFECTS, SOUNDS: SOUNDS, PACKS: PACKS,
     find: find, parse: parse, pack: pack, set: set, colours: colours, audioInfo: audioInfo, playable: playable,
-    plusItems: plusItems, isPlus: isPlus, describe: describe, packStyle: packStyle, free: free, webLink: webLink
+    plusItems: plusItems, isPlus: isPlus, bannerHTML: bannerHTML, DECOS: DECOS, describe: describe, packStyle: packStyle, free: free, webLink: webLink
   };
   root.EtchwellFlair = F;
   if (typeof document === 'undefined') return;   // the server only needs the lists and the rules above
 
   // ---------------------------------------------------------------- on a page
   var BASE = '/c/';
-  var DECO = {   // drawn in a 100 x 100 box over the photo; the circle is the whole box
-    ears: '<path d="M10 34 21 -14 46 7z" fill="var(--fx1)" stroke="rgba(0,0,0,.28)" stroke-width="2.5" stroke-linejoin="round"/><path d="M19 24 23 1 37 10z" fill="#ffc2d8"/><path d="M90 34 79 -14 54 7z" fill="var(--fx1)" stroke="rgba(0,0,0,.28)" stroke-width="2.5" stroke-linejoin="round"/><path d="M81 24 77 1 63 10z" fill="#ffc2d8"/>',
-    horns: '<path d="M27 12C14 4 9-9 15-24c3 12 10 20 23 26z" fill="#c1121f" stroke="#3b0306" stroke-width="2.5" stroke-linejoin="round"/><path d="M19-13c1 8 5 13 11 17" stroke="rgba(255,255,255,.45)" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M73 12c13-8 18-21 12-36-3 12-10 20-23 26z" fill="#c1121f" stroke="#3b0306" stroke-width="2.5" stroke-linejoin="round"/><path d="M81-13c-1 8-5 13-11 17" stroke="rgba(255,255,255,.45)" stroke-width="2" fill="none" stroke-linecap="round"/>',
-    halo: '<ellipse class="halo" cx="50" cy="-12" rx="31" ry="8" fill="none" stroke="#ffe08a" stroke-width="5"/>',
-    crown: '<path d="M20 9 25-21 39-6 50-29 61-6 75-21 80 9z" fill="url(#ewgold)" stroke="#7a5310" stroke-width="2.5" stroke-linejoin="round"/><circle cx="25" cy="-21" r="4" fill="#ff4d6d" stroke="#7a5310" stroke-width="1.5"/><circle cx="50" cy="-29" r="4.5" fill="#4dd2ff" stroke="#7a5310" stroke-width="1.5"/><circle cx="75" cy="-21" r="4" fill="#ff4d6d" stroke="#7a5310" stroke-width="1.5"/><path d="M24 2h52" stroke="#7a5310" stroke-width="2"/><defs><linearGradient id="ewgold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2b0"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#b9821c"/></linearGradient></defs>',
-    flowers: (function () {
-      var spots = [[14, 22, '#ff8fb8'], [29, 8, '#fff4f8'], [50, 2, '#ffd166'], [71, 8, '#fff4f8'], [86, 22, '#ff8fb8']], s = '';
-      spots.forEach(function (p, i) {
-        s += '<ellipse cx="' + (p[0] + (i % 2 ? -8 : 8)) + '" cy="' + (p[1] + 5) + '" rx="6" ry="3" fill="#5fae57" transform="rotate(' + (i % 2 ? 30 : -30) + ' ' + p[0] + ' ' + p[1] + ')"/>';
-        for (var k = 0; k < 5; k++) { var a = k * 72 * Math.PI / 180; s += '<circle cx="' + (p[0] + Math.cos(a) * 5.5).toFixed(1) + '" cy="' + (p[1] + Math.sin(a) * 5.5).toFixed(1) + '" r="4.6" fill="' + p[2] + '" stroke="rgba(0,0,0,.15)" stroke-width="1"/>'; }
-        s += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="3.2" fill="' + (p[2] === '#ffd166' ? '#ff8a3d' : '#ffd166') + '"/>';
-      });
-      return s;
-    })()
-  };
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function frameEl(o, target) {
     target.classList.add('av', 'fr-' + o.fr);
-    if (DECO[o.fr]) {
-      var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      s.setAttribute('class', 'deco deco-' + o.fr); s.setAttribute('viewBox', '0 0 100 100'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('overflow', 'visible');
-      s.innerHTML = DECO[o.fr];
-      target.appendChild(s);
-    }
+    addDeco(o.fr, target);
+  }
+  // The artwork piece for a frame (crown, wings...), placed over the photo by flair.css. The glint follows its outline.
+  function addDeco(fr, target) {
+    if (!DECOS[fr]) return;
+    var src = BASE + 'deco/' + fr + '.webp', s = el('span', 'deco deco-' + fr), im = new Image();
+    s.style.setProperty('--src', 'url("' + src + '")'); s.setAttribute('aria-hidden', 'true');
+    im.src = src; im.alt = ''; im.decoding = 'async'; s.appendChild(im);
+    target.appendChild(s);
   }
   function nameEl(o, h) {
     if (o.nf) h.classList.add('nm', 'nf-' + o.nf);
@@ -224,12 +226,11 @@
     var o = parse(fx), c = colours(o);
     if (c) { card.style.setProperty('--fx1', c[0]); card.style.setProperty('--fx2', c[1]); }
     if (o.bn) {
-      var b = find(BANNERS, o.bn), bn = el('div', 'bn' + (b && b[2] ? ' bn-' + o.bn : ''));
-      bn.style.setProperty('--b1', c[0]); bn.style.setProperty('--b2', c[1]); bn.setAttribute('aria-hidden', 'true');
-      card.insertBefore(bn, card.firstChild); card.classList.add('has-bn');
+      var box = document.createElement('div'); box.innerHTML = bannerHTML(o.bn);
+      if (box.firstChild) { card.insertBefore(box.firstChild, card.firstChild); card.classList.add('has-bn'); }
     }
     var crest = card.querySelector('.crest');
-    if (o.fr && crest) { frameEl(o, crest); card.classList.add('has-fr'); }
+    if (o.fr && crest) { frameEl(o, crest); card.classList.add('has-fr'); if (DECOS[o.fr]) card.classList.add('has-deco', 'has-deco-' + o.fr); }
     var h = card.querySelector('h1');
     if (h) nameEl(o, h);
     var after = h;
@@ -246,7 +247,30 @@
     cfLoad.then(function () { if (root.confetti) fn(root.confetti); }, function () { });
   }
   function rnd(a, b) { return Math.random() * (b - a) + a; }
-  function stream(ms, every, fn) { var end = Date.now() + ms; (function tick() { fn(); if (Date.now() < end) setTimeout(tick, every); })(); }
+  // Emoji effects use the same Twemoji pictures as the badges, so a bat looks the same on every phone.
+  // Each picture becomes a confetti "bitmap" shape, built the way canvas-confetti's own shapeFromText builds one.
+  var ART = { bat: 'bd/bat', ghost: 'bd/ghost', blossom: 'bd/blossom', money: 'bd/money', fire: 'bd/fire', balloon: 'fx/balloon', snow: 'fx/snowflake' }, artCache = {};
+  function artShape(cf, id, scalar, fallback, glow) {
+    var key = id + '@' + scalar + (glow || '');
+    if (!artCache[key]) artCache[key] = new Promise(function (ok) {
+      var im = new Image(), size = Math.round(12 * scalar), pad = glow ? Math.round(size * 0.12) : 0;
+      im.onload = function () {
+        try {
+          var c = new OffscreenCanvas(size, size), g = c.getContext('2d');
+          if (glow) { g.shadowColor = glow; g.shadowBlur = pad; }
+          g.drawImage(im, pad, pad, size - pad * 2, size - pad * 2);
+          ok({ type: 'bitmap', bitmap: c.transferToImageBitmap(), matrix: [1 / scalar, 0, 0, 1 / scalar, -size / scalar / 2, -size / scalar / 2] });
+        } catch (e) { ok(null); }
+      };
+      im.onerror = function () { ok(null); };
+      im.src = BASE + ART[id] + '.svg';
+    });
+    return artCache[key].then(function (s) { return s || cf.shapeFromText({ text: fallback, scalar: scalar }); });
+  }
+  // Only the newest effect keeps going: starting another (or drawing the card again) stops the one before.
+  var fxGen = 0;
+  function stream(B, ms, every, fn) { var end = Date.now() + ms; (function tick() { if (B.gen !== fxGen) return; fn(); if (Date.now() < end) setTimeout(tick, every); })(); }
+  function later(B, ms, fn) { setTimeout(function () { if (B.gen === fxGen) fn(); }, ms); }
   var HEART = 'M5 9C5 9 0 6 0 3 0 1 1.5 0 3 0 4 0 5 1 5 2 5 1 6 0 7 0 8.5 0 10 1 10 3 10 6 5 9 5 9z';
   var RUN = {
     confetti: function (cf, B) {
@@ -256,55 +280,64 @@
     hearts: function (cf, B) {
       var o = Object.assign({}, B, { shapes: [cf.shapeFromPath({ path: HEART, matrix: [1, 0, 0, 1, -5, -5] })], colors: ['#ff4d8d', '#ff8fb8', '#ffc2d6', '#e11d48'], scalar: 2.2, spread: 65, startVelocity: 42, ticks: 160, flat: true });
       cf(Object.assign({}, o, { particleCount: 22, angle: 60, origin: { x: 0, y: 0.85 } })); cf(Object.assign({}, o, { particleCount: 22, angle: 120, origin: { x: 1, y: 0.85 } }));
-      setTimeout(function () { cf(Object.assign({}, o, { particleCount: 28, spread: 110, origin: { y: 0.72 } })); }, 260);
+      later(B, 260, function () { cf(Object.assign({}, o, { particleCount: 28, spread: 110, origin: { y: 0.72 } })); });
     },
     stars: function (cf, B) {
       var o = Object.assign({}, B, { spread: 360, ticks: 70, gravity: 0, decay: 0.94, startVelocity: 30, colors: ['#ffe400', '#ffbd00', '#e89400', '#ffca6c', '#fdffb8'], origin: { y: 0.45 } });
-      [0, 120, 240].forEach(function (t) { setTimeout(function () { cf(Object.assign({}, o, { particleCount: 40, scalar: 1.25, shapes: ['star'] })); cf(Object.assign({}, o, { particleCount: 12, scalar: 0.75, shapes: ['circle'] })); }, t); });
+      [0, 120, 240].forEach(function (t) { later(B, t, function () { cf(Object.assign({}, o, { particleCount: 40, scalar: 1.25, shapes: ['star'] })); cf(Object.assign({}, o, { particleCount: 12, scalar: 0.75, shapes: ['circle'] })); }); });
     },
     fireworks: function (cf, B) {
       var o = Object.assign({}, B, { startVelocity: 30, spread: 360, ticks: 70 }), ms = 3200, end = Date.now() + ms;
-      stream(ms, 260, function () { var n = 55 * (end - Date.now()) / ms + 10; cf(Object.assign({}, o, { particleCount: n, origin: { x: rnd(0.1, 0.35), y: rnd(0.05, 0.45) } })); cf(Object.assign({}, o, { particleCount: n, origin: { x: rnd(0.65, 0.9), y: rnd(0.05, 0.45) } })); });
+      stream(B, ms, 260, function () { var n = 55 * (end - Date.now()) / ms + 10; cf(Object.assign({}, o, { particleCount: n, origin: { x: rnd(0.1, 0.35), y: rnd(0.05, 0.45) } })); cf(Object.assign({}, o, { particleCount: n, origin: { x: rnd(0.65, 0.9), y: rnd(0.05, 0.45) } })); });
     },
     cannons: function (cf, B, c) {
       var colors = (c || ['#c9a24a', '#f3e2a2']).concat(['#ffffff']), end = Date.now() + 2200;
-      (function frame() { cf(Object.assign({}, B, { particleCount: 3, angle: 60, spread: 55, origin: { x: 0, y: 0.85 }, colors: colors })); cf(Object.assign({}, B, { particleCount: 3, angle: 120, spread: 55, origin: { x: 1, y: 0.85 }, colors: colors })); if (Date.now() < end) requestAnimationFrame(frame); })();
+      (function frame() { cf(Object.assign({}, B, { particleCount: 3, angle: 60, spread: 55, origin: { x: 0, y: 0.85 }, colors: colors })); cf(Object.assign({}, B, { particleCount: 3, angle: 120, spread: 55, origin: { x: 1, y: 0.85 }, colors: colors })); if (Date.now() < end && B.gen === fxGen) requestAnimationFrame(frame); })();
     },
     gold: function (cf, B) {
       var colors = ['#7d5a1e', '#c9a24a', '#f3e2a2', '#fff6d0', '#e6b84a'];
       cf(Object.assign({}, B, { particleCount: 90, spread: 100, startVelocity: 45, origin: { y: 0.7 }, colors: colors, shapes: ['circle', 'square', 'star'], scalar: 1.1 }));
-      stream(1800, 40, function () { cf(Object.assign({}, B, { particleCount: 2, startVelocity: 0, ticks: 260, gravity: 0.7, origin: { x: Math.random(), y: -0.05 }, colors: colors, shapes: ['circle', 'star'], scalar: rnd(0.7, 1.2) })); });
+      stream(B, 1800, 40, function () { cf(Object.assign({}, B, { particleCount: 2, startVelocity: 0, ticks: 260, gravity: 0.7, origin: { x: Math.random(), y: -0.05 }, colors: colors, shapes: ['circle', 'star'], scalar: rnd(0.7, 1.2) })); });
     },
     snow: function (cf, B) {
-      var flake = cf.shapeFromText({ text: '❄️', scalar: 1.6 });
-      stream(5500, 30, function () { var big = Math.random() < 0.15; cf(Object.assign({}, B, { particleCount: 1, startVelocity: 0, ticks: 420, origin: { x: Math.random(), y: rnd(-0.15, 0.1) }, colors: ['#ffffff'], shapes: big ? [flake] : ['circle'], gravity: rnd(0.35, 0.55), scalar: big ? 1.6 : rnd(0.4, 1), drift: rnd(-0.4, 0.4), flat: big })); });
+      artShape(cf, 'snow', 1.5, '❄️').then(function (flake) {
+        stream(B, 5500, 34, function () { var big = Math.random() < 0.18; cf(Object.assign({}, B, { particleCount: 1, startVelocity: 0, ticks: 440, origin: { x: Math.random(), y: rnd(-0.15, 0.05) }, colors: ['#ffffff', '#eaf4ff'], shapes: big ? [flake] : ['circle'], gravity: rnd(0.3, 0.5), scalar: big ? rnd(1.1, 1.5) : rnd(0.35, 0.9), drift: rnd(-0.4, 0.4), flat: big })); });
+      });
     },
     bats: function (cf, B) {
-      var bat = cf.shapeFromText({ text: '🦇', scalar: 2.6 }), o = Object.assign({}, B, { shapes: [bat], scalar: 2.6, flat: true, ticks: 200, gravity: 0.55 });
-      cf(Object.assign({}, o, { particleCount: 14, angle: 90, spread: 80, startVelocity: 48, origin: { x: 0.5, y: 1 } }));
-      setTimeout(function () { cf(Object.assign({}, o, { particleCount: 9, angle: 70, spread: 50, startVelocity: 52, origin: { x: 0.1, y: 1 } })); cf(Object.assign({}, o, { particleCount: 9, angle: 110, spread: 50, startVelocity: 52, origin: { x: 0.9, y: 1 } })); }, 300);
+      artShape(cf, 'bat', 2.4, '🦇', 'rgba(220, 200, 255, .85)').then(function (bat) {
+        if (B.gen !== fxGen) return;
+        var o = Object.assign({}, B, { shapes: [bat], scalar: 2.4, flat: true, ticks: 220, gravity: 0.5 });
+        cf(Object.assign({}, o, { particleCount: 12, angle: 90, spread: 80, startVelocity: 46, origin: { x: 0.5, y: 1.05 } }));
+        later(B, 280, function () { cf(Object.assign({}, o, { particleCount: 8, angle: 65, spread: 45, startVelocity: 50, origin: { x: 0.05, y: 1.05 } })); cf(Object.assign({}, o, { particleCount: 8, angle: 115, spread: 45, startVelocity: 50, origin: { x: 0.95, y: 1.05 } })); });
+      });
     },
-    ghosts: function (cf, B) { floatUp(cf, B, '👻', 3200, 220, 2.6); },
-    balloons: function (cf, B) { floatUp(cf, B, '🎈', 3000, 160, 2.8); },
-    petals: function (cf, B) { fallDown(cf, B, '🌸', 4200, 90, 1.8); },
-    money: function (cf, B) { fallDown(cf, B, '💸', 3200, 80, 2.2); },
+    ghosts: function (cf, B) { floatUp(cf, B, 'ghost', '👻', 3200, 240, 2.4); },
+    balloons: function (cf, B) { floatUp(cf, B, 'balloon', '🎈', 3000, 170, 2.6); },
+    petals: function (cf, B) { fallDown(cf, B, 'blossom', '🌸', 4200, 100, 1.6); },
+    money: function (cf, B) { fallDown(cf, B, 'money', '💸', 3200, 90, 2); },
     fire: function (cf, B) {
-      var f = cf.shapeFromText({ text: '🔥', scalar: 2.4 });
-      stream(1600, 60, function () { cf(Object.assign({}, B, { particleCount: 2, angle: 90, spread: 70, startVelocity: rnd(35, 55), shapes: [f], scalar: 2.4, flat: true, ticks: 120, gravity: 0.9, origin: { x: rnd(0.2, 0.8), y: 1.05 } })); });
+      artShape(cf, 'fire', 2.2, '🔥').then(function (f) {
+        stream(B, 1600, 70, function () { cf(Object.assign({}, B, { particleCount: 2, angle: 90, spread: 60, startVelocity: rnd(35, 55), shapes: [f], scalar: rnd(1.8, 2.4), flat: true, ticks: 120, gravity: 0.9, origin: { x: rnd(0.15, 0.85), y: 1.05 } })); });
+      });
     }
   };
-  function floatUp(cf, B, ch, ms, every, sc) {
-    var s = cf.shapeFromText({ text: ch, scalar: sc });
-    stream(ms, every, function () { cf(Object.assign({}, B, { particleCount: 1, startVelocity: rnd(2, 6), angle: 90, spread: 30, ticks: 380, gravity: -0.35, decay: 0.99, drift: rnd(-0.5, 0.5), shapes: [s], scalar: sc, flat: true, origin: { x: rnd(0.05, 0.95), y: 1.08 } })); });
+  function floatUp(cf, B, id, ch, ms, every, sc) {
+    artShape(cf, id, sc, ch).then(function (s) {
+      stream(B, ms, every, function () { cf(Object.assign({}, B, { particleCount: 1, startVelocity: rnd(2, 6), angle: 90, spread: 30, ticks: 380, gravity: -0.35, decay: 0.99, drift: rnd(-0.5, 0.5), shapes: [s], scalar: sc * rnd(0.85, 1.1), flat: true, origin: { x: rnd(0.05, 0.95), y: 1.08 } })); });
+    });
   }
-  function fallDown(cf, B, ch, ms, every, sc) {
-    var s = cf.shapeFromText({ text: ch, scalar: sc });
-    stream(ms, every, function () { cf(Object.assign({}, B, { particleCount: 1, startVelocity: 0, ticks: 380, gravity: rnd(0.4, 0.7), drift: rnd(-0.6, 0.6), shapes: [s], scalar: sc * rnd(0.8, 1.15), flat: true, origin: { x: Math.random(), y: -0.1 } })); });
+  function fallDown(cf, B, id, ch, ms, every, sc) {
+    artShape(cf, id, sc, ch).then(function (s) {
+      stream(B, ms, every, function () { cf(Object.assign({}, B, { particleCount: 1, startVelocity: 0, ticks: 380, gravity: rnd(0.4, 0.7), drift: rnd(-0.6, 0.6), shapes: [s], scalar: sc * rnd(0.8, 1.15), flat: true, origin: { x: Math.random(), y: -0.1 } })); });
+    });
   }
   var still = function () { return !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); };
   function effect(id, c) {
+    var gen = ++fxGen;
+    if (root.confetti && root.confetti.reset) root.confetti.reset();
     if (!RUN[id] || still()) return;
-    withConfetti(function (cf) { try { RUN[id](cf, { zIndex: 60, disableForReducedMotion: true }, c); } catch (e) { } });
+    withConfetti(function (cf) { if (gen !== fxGen) return; try { RUN[id](cf, { zIndex: 60, disableForReducedMotion: true, gen: gen }, c); } catch (e) { } });
   }
 
   // ---------------------------------------------------------------- songs from Apple Music
@@ -364,7 +397,8 @@
     var o = opts.o || blank(), c = colours(o), a = audioInfo(o.au);
     var old = document.querySelectorAll('.gate, .ewp'); for (var i = 0; i < old.length; i++) old[i].remove();
     document.documentElement.classList.remove('gated');
-    if (playing) { playing.pause(); playing = null; }   // a card drawn again stops the sound of the one before
+    if (playing) { playing.pause(); playing = null; }   // a card drawn again stops the sound and effect of the one before
+    fxGen++; if (root.confetti && root.confetti.reset) root.confetti.reset();
     if (a && a.kind === 'l' && opts.rest) {   // their own song link can't play by itself, so it is the first button on the page
       var sl = el('a', 'ghost songlink'); sl.href = a.url; sl.rel = 'noopener'; sl.target = '_blank';
       sl.appendChild(el('i', null, '▶')); sl.appendChild(document.createTextNode(' Play ' + (opts.first ? opts.first + '’s' : 'my') + ' song'));
@@ -385,6 +419,7 @@
     var inner = el('div', 'gate-in'), av = el('div', 'gate-av');
     if (opts.img) { var im = document.createElement('img'); im.alt = ''; im.src = opts.img; im.onerror = function () { im.remove(); }; av.appendChild(im); }
     av.appendChild(el('b', null, opts.initials || ''));
+    addDeco(o.fr, av);
     inner.appendChild(av);
     var h = el('h2', null, opts.name || ''); if (o.nf) h.className = 'nm nf-' + o.nf; inner.appendChild(h);
     inner.appendChild(el('span', 'gate-tap', 'Tap to open'));

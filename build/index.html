@@ -142,7 +142,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .own span { flex: 1 1 100%; font-size: 15px; color: var(--mute); }
 .fsw { display: grid; justify-items: center; gap: 10px; padding: 26px 8px 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; cursor: pointer; font-size: 14px; position: relative; }
 .fsw .tag { margin-left: 2px; }
-.fsw { padding-top: 30px; }
+.fsw { padding-top: 50px; overflow: visible; }
+.swatches.card { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); row-gap: 14px; }
+.sw .bn-img { border-radius: 0; }
 .mav { display: block; width: 62px; height: 62px; border-radius: 50%; padding: 2px; background: #3a362f; }
 .mav > i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #1b1b1d; font-style: normal; }
 .mav b { font: 600 21px/1 var(--serif); color: var(--ink); }
@@ -186,7 +188,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 <div class="wrap">
 <header class="brand"><a href="/shop/"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a></header>
 <h1>Build your card</h1>
-<p class="lede">Fill in what goes on it and pick your look. Hunter makes it, tests it on your phone with you, and hands it over ready to tap.</p>
+<p class="lede">Fill in what goes on it and pick a look. We make it, test it on your phone with you, and hand it over ready to tap.</p>
 <ol class="steps" id="steps"><li>What</li><li>Details</li><li>Look</li><li>Send</li></ol>
 <div class="grid" id="grid">
 <section id="panel" aria-live="polite"></section>
@@ -278,72 +280,72 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   function themeOf(d) { var th = /^([a-z]?)(\d)$/.exec(d.theme || '0') || ['', '', '0'], fi = 0; K.LOOKS.forEach(function (f, i) { if (f[0] === th[1]) fi = i; }); return { fi: fi, ci: Math.min(+th[2], K.LOOKS[fi][2].length - 1) }; }
   // The two colours the frame and name effects are tinted with: the banner's, or the theme's accent.
   function tint(o, d) { var c = F.colours(o); if (c) return c; var t = themeOf(d), acc = K.LOOKS[t.fi][2][t.ci][2]; return [/^#[0-9a-f]{6}$/i.test(acc) ? acc : '#cfa953', '#f0dca0']; }
-  function bnEl(id) { if (!id) return ''; var c = F.colours(F.parse('bn:' + id)), b = F.find(F.BANNERS, id); return c ? '<span class="bn' + (b && b[2] ? ' bn-' + id : '') + '" style="--b1:' + c[0] + ';--b2:' + c[1] + '"></span>' : ''; }
+  function bnEl(id) { return id ? F.bannerHTML(id, true, 'span') : ''; }
   function initialsOf(d) { var w = String(d.name || '').trim().split(/\s+/).filter(Boolean); return w.length ? (w[0].charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase() : 'AB'; }
   function setFx(k, v) { var d = card(); d.fx = F.set(d.fx, k, v); d.pack = ''; save(); }
   function lookStep() {
     var d = card(), o = F.parse(d.fx), tab = S.tab || 'packs', c = tint(o, d);
     var used = { theme: !!d.theme && d.theme !== '0', banner: !!o.bn, avatar: !!o.fr, name: !!(o.nf || o.ne), badges: !!(o.bd.length || o.st), effect: !!o.ef, sound: !!o.au };
-    var h = '<h2>Make it yours</h2><p class="sub">Start with a pack, then change anything. Most of it is free. Things marked <i class="tag">Plus</i> add ' + money(plusPrice()) + ' once, for the whole page.</p>';
+    var h = '<h2>Style your page</h2><p class="sub">Start from a pack or pick each part yourself. Most of this is free. Anything tagged <i class="tag">Plus</i> is ' + money(plusPrice()) + ' once, however many you use.</p>';
     h += '<div class="tabs" role="tablist" aria-label="Style">' + TABS.map(function (t) { return '<button class="tab" type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + (used[t[0]] ? '<span class="dot" title="Picked"></span>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="pane" role="tabpanel" style="--fx1:' + c[0] + ';--fx2:' + c[1] + '">' + paneFor(tab, d, o, c) + '</div>';
     var plus = F.plusItems(o);
-    if (plus.length) h += '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Take out the Plus options</button></div>';
+    if (plus.length) h += '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button></div>';
     return h;
   }
   function paneFor(tab, d, o, c) {
     var h = '', ini = esc(initialsOf(d));
     if (tab === 'packs') {
-      h += '<p class="hint">One tap sets the theme, banner, frame, name style, badges and effect together.</p><div class="grid2">';
+      h += '<p class="hint">A pack sets the theme, banner, frame, name style, badges and effect in one go. You can change any part after.</p><div class="grid2">';
       F.PACKS.forEach(function (p) {
         var st = F.parse(F.packStyle(p));
         h += '<button class="pack" type="button" data-pack="' + p[0] + '"' + pressed(d.pack === p[0]) + '><span class="pk">' + bnEl(st.bn) + '<span class="pkb">' + st.bd.map(function (id) { return '<img src="/c/bd/' + id + '.svg" alt="">'; }).join('') + '</span></span><b>' + esc(p[1]) + '</b>' + tag(F.isPlus(st)) + '</button>';
       });
-      h += '</div><button class="btn line small" type="button" data-act="plain" style="margin-top:14px">Clear the style</button>';
+      h += '</div><button class="btn line small" type="button" data-act="plain" style="margin-top:14px">Remove all styling</button><p class="hint" style="margin-top:8px">Takes off the banner, frame, name style, badges, status, effect and sound. Your theme stays.</p>';
     } else if (tab === 'theme') {
       var t = themeOf(d);
-      h += '<p class="hint">The page itself: its colours, type and buttons.</p><div class="fams" role="group" aria-label="Theme">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === t.fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
+      h += '<p class="hint">Colours, fonts and buttons for the whole page.</p><div class="fams" role="group" aria-label="Theme">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === t.fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
       h += '<div class="cols" role="group" aria-label="Colour">' + K.LOOKS[t.fi][2].map(function (cl, i) { return '<button class="col" type="button" data-col="' + i + '" data-fi="' + t.fi + '" aria-pressed="' + (i === t.ci) + '" aria-label="' + esc(cl[0]) + '" title="' + esc(cl[0]) + '" style="background:linear-gradient(135deg,' + cl[1] + ' 50%,' + cl[2] + ' 50%)"></button>'; }).join('') + '</div>';
       h += '<div class="lookname">' + esc(K.LOOKS[t.fi][1] + ', ' + K.LOOKS[t.fi][2][t.ci][0].toLowerCase()) + '</div>';
     } else if (tab === 'banner') {
       h += '<div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No banner</button>';
       F.BANNERS.forEach(function (b) { h += '<button class="sw" type="button" data-fx="bn" data-v="' + b[0] + '"' + pressed(o.bn === b[0]) + ' aria-label="' + esc(b[1] + (b[2] ? ', Plus' : '')) + '">' + bnEl(b[0]) + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2]) + '</button>'; });
       var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
-      h += '</div><div class="own"><span>Or your own two colours, free. They tint your frame and name effects too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use my colours</button></div>';
+      h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frame and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
     } else if (tab === 'avatar') {
-      h += '<p class="hint">Goes around your photo, or your initials when there is no photo.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
+      h += '<p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
       F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
       h += '</div>';
     } else if (tab === 'name') {
       var nm = esc(Array.from(String(d.name || d.msg || '').trim() || 'Your name').slice(0, 14).join(''));
-      h += '<div class="sub2" style="margin-top:0">Font</div><div class="chips"><button class="opt2 big" type="button" data-fx="nf" data-v=""' + pressed(!o.nf) + '>Theme font</button>';
+      h += '<div class="sub2" style="margin-top:0">Font</div><div class="chips"><button class="opt2 big" type="button" data-fx="nf" data-v=""' + pressed(!o.nf) + '>Same as theme</button>';
       F.NAME_FONTS.forEach(function (f) { h += '<button class="opt2 big nf-' + f[0] + '" type="button" data-fx="nf" data-v="' + f[0] + '"' + pressed(o.nf === f[0]) + ' aria-label="' + esc(f[1]) + '" title="' + esc(f[1]) + '">' + nm + '</button>'; });
       h += '</div><div class="sub2">Effect</div><div class="chips"><button class="opt2" type="button" data-fx="ne" data-v=""' + pressed(!o.ne) + '>None</button>';
       F.NAME_FX.forEach(function (f) { h += '<button class="opt2" type="button" data-fx="ne" data-v="' + f[0] + '"' + pressed(o.ne === f[0]) + ' aria-label="' + esc(f[1] + (f[2] ? ', Plus' : '')) + '"><span data-ne="' + f[0] + '">' + esc(f[1]) + '</span>' + tag(f[2]) + '</button>'; });
       h += '</div>';
     } else if (tab === 'badges') {
-      h += '<p class="hint">Pick up to ' + F.MAX_BADGES + '. They sit under your name. <span class="count">' + o.bd.length + ' of ' + F.MAX_BADGES + '</span></p><div class="badgegrid">';
+      h += '<p class="hint">Pick up to ' + F.MAX_BADGES + '. They show under your name. <span class="count">' + o.bd.length + ' of ' + F.MAX_BADGES + '</span></p><div class="badgegrid">';
       F.BADGES.forEach(function (b) { h += '<button class="bdb" type="button" data-badge="' + b[0] + '"' + pressed(o.bd.indexOf(b[0]) >= 0) + '><img src="/c/bd/' + b[0] + '.svg" alt="" loading="lazy">' + esc(b[1]) + '</button>'; });
       h += '</div><label for="f-st">Status <span class="opt">(optional, up to ' + F.MAX_STATUS + ' letters)</span></label><input type="text" id="f-st" maxlength="' + F.MAX_STATUS + '" value="' + esc(o.st) + '" placeholder="Booking for spring" autocomplete="off">';
     } else if (tab === 'effect') {
-      h += '<p class="hint">Plays when someone opens your card. Tap one to see it in the preview.</p><div class="chips"><button class="opt2" type="button" data-fx="ef" data-v=""' + pressed(!o.ef) + '>None</button>';
+      h += '<p class="hint">Plays when someone opens your page. Tap one to see it in the preview.</p><div class="chips"><button class="opt2" type="button" data-fx="ef" data-v=""' + pressed(!o.ef) + '>None</button>';
       F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '><span class="em" aria-hidden="true">' + e[3] + '</span>' + esc(e[1]) + tag(e[2]) + '</button>'; });
-      h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play it again</button>' : '');
+      h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play again</button>' : '');
     } else if (tab === 'sound') {
       var a = F.audioInfo(o.au);
-      h += '<p class="hint">Phones only play sound after a tap, so a card with a sound opens on a Tap to open screen. That tap plays the sound and your effect.</p><div class="chips"><button class="opt2" type="button" data-fx="au" data-v=""' + pressed(!o.au) + '>No sound</button></div>';
+      h += '<p class="hint">Phones won\'t play sound until someone taps, so a page with a sound opens on a Tap to open screen first. That tap starts the sound and your effect.</p><div class="chips"><button class="opt2" type="button" data-fx="au" data-v=""' + pressed(!o.au) + '>No sound</button></div>';
       if (F.SOUNDS_READY) ['Jingles', 'Sound effects', 'Songs'].forEach(function (g) {
         h += '<div class="sub2">' + g + '</div><div class="songs">';
         F.SOUNDS.filter(function (x) { return x[2] === g; }).forEach(function (x) {
           var v = 's.' + x[0], on = o.au === v;
-          h += '<div class="song' + (on ? ' chosen' : '') + '"><span class="ewic" aria-hidden="true">♪</span><span><b>' + esc(x[1]) + tag(x[3]) + '</b><small>Made for Etchwell</small></span><span class="acts"><button class="btn line" type="button" data-play="/c/snd/' + x[0] + '.mp3" aria-label="Play ' + esc(x[1]) + '">▶</button><button class="btn ' + (on ? 'gold' : 'line') + '" type="button" data-fx="au" data-v="' + (on ? '' : v) + '">' + (on ? 'Remove' : 'Use') + '</button></span></div>';
+          h += '<div class="song' + (on ? ' chosen' : '') + '"><span class="ewic" aria-hidden="true">♪</span><span><b>' + esc(x[1]) + tag(x[3]) + '</b><small>Made by Etchwell</small></span><span class="acts"><button class="btn line" type="button" data-play="/c/snd/' + x[0] + '.mp3" aria-label="Play ' + esc(x[1]) + '">▶</button><button class="btn ' + (on ? 'gold' : 'line') + '" type="button" data-fx="au" data-v="' + (on ? '' : v) + '">' + (on ? 'Remove' : 'Use') + '</button></span></div>';
         });
         h += '</div>';
       });
-      h += '<div class="sub2">Real songs' + tag(1) + '</div><p class="hint">A 30-second clip from Apple Music, shown with a Listen on Apple Music link.</p>';
+      h += '<div class="sub2">Real songs' + tag(1) + '</div><p class="hint">Search any song. Your page plays a 30-second clip from Apple Music, with a link to the full song.</p>';
       if (a && a.kind === 'a') h += '<div class="songs" id="songpick">' + songRow(songCache[a.id] || { id: a.id, title: 'Your song', artist: 'Loading…' }, true) + '</div>';
-      h += '<input type="text" id="songq" placeholder="Search a song or artist" autocomplete="off" value="' + esc(songQ) + '" style="margin-top:10px"><div class="songs" id="songres">' + songList() + '</div>';
-      h += '<div class="sub2">Your own song link</div><p class="hint">Free. A YouTube, Spotify, SoundCloud or any other link becomes a Play button at the top of your page, because those apps can\'t start by themselves.</p>';
+      h += '<input type="text" id="songq" placeholder="Song or artist" autocomplete="off" value="' + esc(songQ) + '" style="margin-top:10px"><div class="songs" id="songres">' + songList() + '</div>';
+      h += '<div class="sub2">Your own song link</div><p class="hint">Free. Paste a YouTube, Spotify or SoundCloud link and it becomes a Play button at the top of your page. Those apps can\'t start playing on their own.</p>';
       h += '<div class="qty"><input type="url" id="f-songlink" placeholder="Paste the share link" value="' + esc(a && a.kind === 'l' ? a.id : '') + '" autocapitalize="off" spellcheck="false" style="flex:1;width:auto"><button class="btn line small" type="button" data-act="songlink">Use</button></div>';
     }
     return h;
@@ -371,7 +373,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (songBusy) return '<p class="hint">Searching…</p>';
     if (songErr) return '<p class="hint">' + esc(songErr) + '</p>';
     var cur = F.audioInfo(F.parse(card().fx).au);
-    return songResults.filter(function (s) { return !(cur && cur.kind === 'a' && cur.id === s.id); }).map(function (s) { return songRow(s, false); }).join('') || (songQ.trim().length >= 2 ? '<p class="hint">No songs found. Try the artist\'s name.</p>' : '');
+    return songResults.filter(function (s) { return !(cur && cur.kind === 'a' && cur.id === s.id); }).map(function (s) { return songRow(s, false); }).join('') || (songQ.trim().length >= 2 ? '<p class="hint">Nothing found. Try the artist\'s name.</p>' : '');
   }
   function searchSongs(q) {
     songQ = q; clearTimeout(songTimer);
@@ -420,11 +422,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       var d = card();
       h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>';
       h += K0.fields.filter(function (f) { return K.shown(f, d); }).map(function (f) { return field(f, d[f[0]] || ''); }).join('');
-      if (S.type === 'u' && d.mode === 'link') h += '<div class="note"><b>Linking your own video or song?</b> If it is ever taken down or made private, your tag will still go to that link, but there will be nothing there to play. Your tag goes through etchwelltap.com, so Hunter can point it to a new link: one change is free in the first 30 days, then $5.</div>';
+      if (S.type === 'u' && d.mode === 'link') h += '<div class="note"><b>Linking your own video or song?</b> If it is ever taken down or made private, your tag will still go to that link, but there will be nothing there to play. Your tag goes through etchwelltap.com, so we can point it at a new link. The first change in 30 days is free, after that it\'s $5.</div>';
       if (S.type === 'u' && d.mode === 'rick') h += '<div class="note">A tap opens the Rickroll through an etchwelltap.com link, so nothing gives it away until it plays.</div>';
-      if (S.type === 'u' && d.mode === 'random') h += '<div class="note">Every tap opens a different classic prank video, picked by Etchwell.</div>';
+      if (S.type === 'u' && d.mode === 'random') h += '<div class="note">Every tap opens a different classic prank video. We pick them.</div>';
       if (K0.links) h += '<label>' + esc(K0.links.label) + (K0.links.required ? '' : ' <span class="opt">(optional)</span>') + '</label>' + linkRows(d, K0.links) + '<button class="btn line small" type="button" id="addlink">Add another</button>';
-      if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). Hunter will ask you for it.</span></span></label>';
+      if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). We\'ll ask you to send it.</span></span></label>';
       if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
     } else if (S.step === 2) {
       h = lookStep();
@@ -435,15 +437,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
         + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + '</button>'; }).join('') + '</div>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
-        + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can take these out on the Look step.</div>' : '')
-        + '<p class="sub" style="margin-top:8px">Hunter confirms the total with you, including deals like three for $25.</p>'
-        + '<h2 style="margin-top:28px">Where should Hunter reach you?</h2><p class="sub">He will text you to confirm your card, the price and payment.</p>'
+        + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
+        + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
+        + '<h2 style="margin-top:28px">Where can we reach you?</h2><p class="sub">We\'ll text you to confirm your card, the price and how you\'re paying.</p>'
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
-        + field(['cnote', 'Anything else Hunter should know', 'area', 'When you need it by, or anything special', 1], S.note)
+        + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
-        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> Hunter makes your card once payment is in: cash, or Cash App.</div>';
+        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, by cash or Cash App.</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Sent to Hunter</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">Hunter will text you to confirm your card and payment. Once it\'s paid, he makes it and tests it on your phone with you.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>';
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>';
     }
     if (errMsg) h += '<div class="err" role="alert">' + esc(errMsg) + '</div>';
     panel.innerHTML = h;
@@ -454,7 +456,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     document.getElementById('bar').style.display = S.step === 0 || S.step === 4 ? 'none' : '';
     back.style.display = pos > 0 && S.step < 4 ? '' : 'none';
     var after = steps[pos + 1];
-    next.textContent = S.step === 3 ? 'Send to Hunter' : after === 2 ? 'Next: pick a look' : 'Next: your details';
+    next.textContent = S.step === 3 ? 'Send request' : after === 2 ? 'Next: pick a look' : 'Next: your details';
   }
   function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
@@ -506,19 +508,19 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (b.dataset.badge) {
       var ob = F.parse(card().fx), at = ob.bd.indexOf(b.dataset.badge);
       if (at >= 0) ob.bd.splice(at, 1);
-      else if (ob.bd.length >= F.MAX_BADGES) { errMsg = 'You can pick ' + F.MAX_BADGES + '. Tap one you picked to take it off first.'; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return; }
+      else if (ob.bd.length >= F.MAX_BADGES) { errMsg = 'That\'s ' + F.MAX_BADGES + ' already. Tap one of yours to take it off first.'; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return; }
       else ob.bd.push(b.dataset.badge);
       setFx('bd', ob.bd); errMsg = ''; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return;
     }
     if (b.dataset.song) { var sg = songCache[b.dataset.song]; setFx('au', 'a.' + b.dataset.song); stopTest(); render(); if (sg) refocus('#songpick .btn.gold'); return; }
     if (b.dataset.play) { playTest(b); return; }
     if (b.dataset.act === 'free') { card().fx = F.free(card().fx); card().pack = ''; save(); render(); return; }
-    if (b.dataset.act === 'plain') { var op = F.parse(card().fx); card().fx = F.pack({ bd: op.bd, st: op.st }); card().pack = ''; save(); render(); return; }
+    if (b.dataset.act === 'plain') { card().fx = ''; card().pack = ''; errMsg = ''; stopTest(); save(); render(); refocus('[data-act="plain"]'); return; }   // everything in the style goes; the theme stays
     if (b.dataset.act === 'fxplay') { previewEffect(F.parse(card().fx).ef); return; }
     if (b.dataset.act === 'owncol') { var c1 = (panel.querySelector('#oc1') || {}).value || '', c2 = (panel.querySelector('#oc2') || {}).value || ''; if (/^#[0-9a-f]{6}$/i.test(c1) && /^#[0-9a-f]{6}$/i.test(c2)) { setFx('bn', ('c-' + c1.slice(1) + '-' + c2.slice(1)).toLowerCase()); render(); } return; }
     if (b.dataset.act === 'songlink') {
       var lv = String((panel.querySelector('#f-songlink') || {}).value || '').trim();
-      if (!F.webLink(lv)) { errMsg = lv ? 'That link doesn\'t look right. Copy it with the app\'s Share button, then paste it here.' : 'Paste your song\'s link first.'; render(); return; }
+      if (!F.webLink(lv)) { errMsg = lv ? 'That link doesn\'t look right. Copy it with the app\'s Share button and paste it here.' : 'Paste your song\'s link first.'; render(); return; }
       setFx('au', 'l.' + lv.replace(/^https?:\/\//i, '')); errMsg = ''; render(); return;
     }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
@@ -535,8 +537,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     var c = S.contact;
     var q = parseInt(S.qty, 10);
     if (!(q >= 1 && q <= 99)) { errMsg = 'Choose how many, from 1 to 99.'; return render(); }
-    if (!String(c.name).trim()) { errMsg = 'Add your name so Hunter knows who to contact.'; return render(); }
-    if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so Hunter can reach you.'; return render(); }
+    if (!String(c.name).trim()) { errMsg = 'Add your name so we know who to ask for.'; return render(); }
+    if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so we can reach you.'; return render(); }
     if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
     var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, website: (document.getElementById('f-website') || {}).value || '' };
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
