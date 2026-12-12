@@ -288,6 +288,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var P = {
     today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', requests: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     cards: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>', money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18"/>',
+    stock: '<path d="M3.5 8.5L12 4l8.5 4.5L12 13z"/><path d="M3.5 8.5v7L12 20l8.5-4.5v-7"/><path d="M12 13v7"/>',
     covers: '<rect x="2.5" y="6" width="15" height="10" rx="1.8"/><path d="M7 20h12.5a2 2 0 0 0 2-2V10.5"/><path d="M6 13l2.6-2.6 2.2 2.2 3.2-3.6"/>',
     deals: '<path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8.4 8.4-9 9z"/><circle cx="8.2" cy="8.2" r="1.6"/><path d="M10.5 16.5l5-5"/>',
     customers: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.5 1.8-2.2 3.2-2.2s2.6.7 3.2 2.2M14.5 10h3.5M14.5 13.5h2.5"/>',
@@ -373,15 +374,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!m || !S.d) return;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
     if (m[1] === 'go') { if (VIEWS[m[2]]) goView(m[2]); return; }
-    var k = m[2].split(':')[0], view = { req: 'requests', card: 'cards', deal: 'deals', cust: 'customers', order: 'orders' }[k];
+    var k = m[2].split(':')[0], view = { req: 'requests', card: 'cards', deal: 'deals', cust: 'customers', order: 'orders', stock: 'stock' }[k];
     if (view && S.view !== view) goView(view);
     openDetail(m[2]);
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [] };
       S.err = ''; render(); applyHash();
     }).catch(fail);
   }
@@ -401,7 +402,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Covers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Covers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -535,13 +536,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
+      + (r.toApply ? '<div class="box"><b>' + (r.item === 'plus' ? 'Profile Plus for their page' : 'A change they made themselves') + '</b><div class="small">' + (r.item === 'plus' ? 'The styles they picked are attached. ' : 'What they want is attached, ready to go. ') + 'Once they\'ve paid ' + money(r.price || 0) + ', put it on their tag.</div><div class="acts"><button class="btn gold" type="button" data-apply="' + r.id + '">Put it on their tag</button></div></div>' : '')
       + '<div class="box"><b>' + esc(r.contact.name) + '</b><div class="acts" style="margin-top:10px">'
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '')
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
-      + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers Profile Plus and changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
+      + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers their changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
       + (r.free ? '<div class="note" style="margin-top:12px"><b>Your own card.</b> Ordered from your account, so there\'s no charge.</div>' : '')
-      + (r.creditOff ? '<div class="note" style="margin-top:12px"><b>Free card.</b> They used a free card, so one is free (' + money(r.creditOff) + ' off)' + (r.qty > 1 ? '. Charge for the other ' + (r.qty - 1) + '.' : ' and there\'s nothing to charge for it.') + '</div>' : '')
+      + (r.creditOff ? '<div class="note" style="margin-top:12px"><b>Free card.</b> They used a free card, so one is free (' + money(r.creditOff) + ' off)' + (r.qty > 1 ? '. Charge for the other ' + (r.qty - 1) + '.' : ' and there\'s nothing to charge for it.') + (r.freePlus ? ' Their Profile Plus is free too.' : '') + '</div>' : '')
       + coverBox(r)
       + (r.price != null && r.item ? '<div class="small">Quoted ' + money(r.price) + ' each when they ordered' + (r.price < (find(products(), 'id', r.item) || {}).price ? ', a sale price' : '') + '.</div>' : '')
       + (r.forWhom === 'gift' ? '<div class="small" style="color:var(--gold-2)">A gift: it waits in their account until they hand it over with a link.</div>' : '')
@@ -750,13 +752,46 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var list = c.credits || [], waiting = list.filter(function (x) { return !x.usedAt; }), used = list.filter(function (x) { return x.usedAt; });
     var h = '<h3>FREE CARDS</h3>';
     if (list.length) h += '<div class="box xbox">' + waiting.map(function (x) {
-      return '<div class="xrow"><div><b>Free card, not used yet</b><span>' + esc('Given ' + day(x.createdAt) + (x.by ? ' by ' + x.by : '') + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (owner() ? '<button class="btn line" type="button" data-takecredit="' + x.id + '" data-cust="' + c.id + '">Take back</button>' : '') + '</div>';
+      return '<div class="xrow"><div><b>Free card' + (x.plus ? ' with Profile Plus' : '') + ', not used yet</b><span>' + esc('Given ' + day(x.createdAt) + (x.by ? ' by ' + x.by : '') + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (owner() ? '<button class="btn line" type="button" data-takecredit="' + x.id + '" data-cust="' + c.id + '">Take back</button>' : '') + '</div>';
     }).join('') + used.map(function (x) {
-      return '<div class="xrow"><div><b>Used' + (x.request ? ' on ' + esc(x.request.ref) + (x.request.itemName ? ' · ' + esc(x.request.itemName) : '') : '') + '</b><span>' + esc('Given ' + day(x.createdAt) + ', used ' + day(x.usedAt) + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (x.request ? '<button class="btn line" type="button" data-open="req:' + x.request.id + '">Open</button>' : '') + '</div>';
+      return '<div class="xrow"><div><b>' + (x.plus ? 'Free card with Profile Plus, used' : 'Used') + (x.request ? ' on ' + esc(x.request.ref) + (x.request.itemName ? ' · ' + esc(x.request.itemName) : '') : '') + '</b><span>' + esc('Given ' + day(x.createdAt) + ', used ' + day(x.usedAt) + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (x.request ? '<button class="btn line" type="button" data-open="req:' + x.request.id + '">Open</button>' : '') + '</div>';
     }).join('') + '</div>';
     if (!owner()) return h + (list.length ? '' : '<div class="small">No free cards in this account.</div>');
-    return h + '<form class="box" data-form="givecredit" data-cust="' + c.id + '" novalidate><label for="gc-note" style="margin-top:0">Give a free card</label><div class="small" style="margin-top:4px">They pick any one item the next time they order while logged in, and it\'s free. We\'ll tell them on their phone, and by email once their email is checked.</div>'
-      + '<input type="text" id="gc-note" name="note" maxlength="140" placeholder="A note for them (optional), like Thanks for the referral" autocomplete="off" style="margin-top:10px"><div class="acts" style="margin-top:10px"><button class="btn gold" type="submit">Give a free card</button></div><div class="err" id="gc-err" role="alert" hidden style="margin-top:10px"></div></form>';
+    return h + '<form class="box" data-form="givecredit" data-cust="' + c.id + '" novalidate><label for="gc-note" style="margin-top:0">Give a free card</label><div class="small" style="margin-top:4px">They pick any one item the next time they order while logged in, and it\'s free. With Profile Plus, the Plus styles on that tag are free too. We\'ll tell them on their phone, and by email once their email is checked.</div>'
+      + '<input type="text" id="gc-note" name="note" maxlength="140" placeholder="A note for them (optional), like Thanks for the referral" autocomplete="off" style="margin-top:10px"><div class="acts" style="margin-top:10px"><button class="btn gold" type="submit" name="plus" value="0">Give a free card</button><button class="btn gold" type="submit" name="plus" value="1">With Profile Plus</button></div><div class="err" id="gc-err" role="alert" hidden style="margin-top:10px"></div></form>';
+  }
+  // Stock: tags written ahead in Tagsmith, already the right kind and stickered, set up by whoever buys them.
+  var SSTATE = { stock: ['In stock', ''], sold: ['Sold, not tapped yet', 'gold'], claimed: ['Being set up', 'gold'], '': ['Set up', 'ok'] };
+  function stockRow(x) {
+    var st = SSTATE[x.state] || SSTATE[''], sub = x.state === 'stock' ? 'Written ' + day(x.createdAt) + (x.createdBy ? ' by ' + x.createdBy : '') : x.state === 'sold' ? 'Sold ' + day(x.soldAt) + (x.soldBy ? ' by ' + x.soldBy : '') : x.claimedBy ? x.claimedBy.name + (x.state === 'claimed' ? ' is setting it up' : ' set it up ' + day(x.setupAt)) : '';
+    return '<button class="row" type="button" data-open="stock:' + esc(x.code) + '"' + cur('stock:' + x.code) + '><span class="av">' + ic('stock') + '</span><span class="rt"><b>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</b><small>' + esc(x.num + ' · ' + kindName(x.type) + (sub ? ' · ' + sub : '')) + '</small></span><span class="rr"><i class="chip ' + st[1] + '">' + st[0] + '</i></span></button>';
+  }
+  function stockView() {
+    var all = S.d.stock, by = function (st) { return all.filter(function (x) { return x.state === st; }); }, asleep = by('stock'), sold = by('sold'), claimed = by('claimed');
+    var kinds = {}; asleep.forEach(function (x) { var k = x.itemName || kindName(x.type); kinds[k] = (kinds[k] || 0) + 1; });
+    var h = '<p class="sub lead">Write tags ahead of time in Tagsmith (Cards tab, Make stock), sticker them, and sell them. Whoever buys one taps it, makes their account and sets it up themselves.</p>'
+      + '<div class="tiles">' + [['In stock', asleep.length], ['Sold, not tapped yet', sold.length], ['Being set up', claimed.length], ['Set up this month', S.d.setUp.length]].map(function (t) { return '<div class="tile"><b>' + t[1] + '</b><small>' + t[0] + '</small></div>'; }).join('') + '</div>';
+    if (Object.keys(kinds).length) h += '<div class="box"><b>On hand</b><div class="small">' + esc(Object.keys(kinds).map(function (k) { return kinds[k] + ' × ' + k; }).join(' · ')) + '</div></div>';
+    var sec = function (title, list) { return list.length ? '<h3>' + title + '</h3><div class="list">' + list.map(stockRow).join('') + '</div>' : ''; };
+    h += sec('SOLD, WAITING FOR THEIR FIRST TAP', sold) + sec('BEING SET UP', claimed) + sec('SET UP BY THE CUSTOMER', S.d.setUp) + sec('IN STOCK', asleep);
+    if (!all.length && !S.d.setUp.length) h += '<div class="empty">No stock yet. In Tagsmith, open Cards and tap Make stock, pick the kind, then tap blank tags one after another.</div>';
+    return h;
+  }
+  function stockDetail(x) {
+    var st = SSTATE[x.state] || SSTATE[''], prod = find(products(), 'id', x.item) || {}, price = prod.now != null ? prod.now : prod.price || 0, mineToUndo = owner() || (S.me && x.soldBy === S.me.name);
+    var h = head('<span>' + esc(x.num) + '</span><i class="chip ' + st[1] + '">' + st[0] + '</i>') + '<h2>' + esc(x.state === '' && x.name ? x.name : x.itemName || kindName(x.type)) + '</h2><div class="line2">' + esc(kindName(x.type) + (x.itemName ? ' · ' + x.itemName : '')) + '</div>'
+      + '<div class="box xbox"><div class="xrow"><div><b>Written</b><span>' + esc(day(x.createdAt) + (x.createdBy ? ' by ' + x.createdBy : '')) + '</span></div></div>'
+      + (x.soldAt ? '<div class="xrow"><div><b>Sold</b><span>' + esc(day(x.soldAt) + (x.soldBy ? ' by ' + x.soldBy : '')) + '</span></div>' + (x.saleId ? '<button class="btn line" type="button" data-open="order:' + x.saleId + '">Order</button>' : '') + '</div>' : '')
+      + (x.claimedBy ? '<div class="xrow"><div><b>' + (x.state === 'claimed' ? 'Being set up by' : 'Set up by') + '</b><span>' + esc(x.claimedBy.name + ' · ' + x.claimedBy.email) + '</span></div><button class="btn line" type="button" data-open="cust:' + x.claimedBy.id + '">Account</button></div>' : '')
+      + '</div>';
+    if (x.state === 'stock') h += '<form class="box" data-form="sellstock" data-code="' + esc(x.code) + '" novalidate><b>Sell it</b><div class="small">Once it\'s marked sold, the buyer\'s first tap asks them to make an account and set it up. Tagsmith does this too when you scan it.</div>'
+      + '<div class="grid2"><div><label for="ss-price">Price <small>($)</small></label><input type="text" id="ss-price" name="price" inputmode="decimal" value="' + dollars(price) + '"></div><div><label for="ss-who">Who to <small>(optional)</small></label><input type="text" id="ss-who" name="customer" placeholder="Walk-in" autocomplete="off"></div></div>'
+      + '<div class="acts"><button class="btn gold" type="submit" name="method" value="cash">Paid cash</button><button class="btn gold" type="submit" name="method" value="cashapp">Paid Cash App</button><button class="btn line" type="submit" name="method" value="">Not paid yet</button></div><div class="err" id="ss-err" role="alert" hidden style="margin-top:10px"></div></form>';
+    if (x.state === 'sold' && mineToUndo) h += '<div class="acts"><button class="btn line" type="button" data-unsell="' + esc(x.code) + '">Undo the sale</button></div><div class="small">Puts it back in stock and takes the sale out of Orders.</div>';
+    if (x.state === '') h += '<div class="acts"><button class="btn line" type="button" data-open="card:' + esc(x.code) + '">Open the card</button><a class="btn line" href="/c/?k=' + esc(x.code) + '" target="_blank" rel="noopener">' + ic('ext') + 'Their page</a></div>';
+    if (x.state === 'stock' && owner()) h += '<div class="acts"><button class="btn line bad" type="button" data-delask="' + esc(x.code) + '">Delete</button></div>'
+      + (S.delAsk === x.code ? '<div class="confirm" role="alert"><b>Delete this stock tag?</b><div class="small">Its code stops working. Wipe the tag in Tagsmith before you write it again.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(x.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : '');
+    return h;
   }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. To change what one says, open it in Tagsmith and save: the customer\'s card updates straight away.</p>'
@@ -902,7 +937,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
   }
 
-  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, customers: customersView, deals: dealsView, covers: coversView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, stock: stockView, customers: customersView, deals: dealsView, covers: coversView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
   var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList, customers: customersList };
 
   // ---------------------------------------------------------------- the detail panel / sheet
@@ -921,6 +956,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (k === 'order' && (x = find(S.d.sales, 'id', id))) return orderDetail(x);
     if (k === 'card' && (x = find(S.d.cards, 'code', id))) return cardDetail(x);
     if (k === 'cust' && (x = find(S.d.customers, 'id', id))) return custDetail(x);
+    if (k === 'stock' && (x = find(S.d.stock.concat(S.d.setUp), 'code', id))) return stockDetail(x);
     if (k === 'deal' && (x = find(products(), 'id', id))) return dealDetail(x);
     if (k === 'person' && (x = find(S.d.money.team, 'id', id))) return personDetail(x);
     if (k === 'member' && (x = find(S.d.people, 'id', id))) return memberDetail(x);
@@ -1013,9 +1049,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/cards/' + hits[0].code + '/owner', { customer: +form.dataset.cust, role: form.elements.role.value }).then(function () { return act(Promise.resolve(), hits[0].num + ' is in their account'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('oh-err', e.message); });
     }
+    if (kind === 'sellstock') {
+      var sp = cents(form.elements.price.value), how = e.submitter ? e.submitter.value : '';
+      if (sp === null) return formErr('ss-err', 'Type the price, like 25.');
+      Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (x) { x.disabled = true; });
+      return api('POST', '/api/stock/' + form.dataset.code + '/sell', { price: sp, method: how, customer: form.elements.customer.value.trim() }).then(function () { return act(Promise.resolve(), 'Sold. Their first tap sets it up.'); }).catch(function (er) { if (er.status === 401) return fail(er); Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (x) { x.disabled = false; }); formErr('ss-err', er.message); });
+    }
     if (kind === 'givecredit') {
       form.querySelector('[type=submit]').disabled = true;
-      return api('POST', '/api/customers/' + form.dataset.cust + '/credits', { note: form.elements.note.value.trim() }).then(function () { return act(Promise.resolve(), 'Free card given'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('gc-err', e.message); });
+      var withPlus = !!(e.submitter && e.submitter.value === '1');
+      return api('POST', '/api/customers/' + form.dataset.cust + '/credits', { note: form.elements.note.value.trim(), plus: withPlus }).then(function () { return act(Promise.resolve(), withPlus ? 'Free card with Profile Plus given' : 'Free card given'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('gc-err', e.message); });
     }
     if (kind === 'orderhere') {
       var ref = form.elements.ref.value.trim();
@@ -1137,6 +1180,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.delask) { S.delAsk = d.delask; renderDetail(); var cf = document.querySelector('.confirm'); if (cf) cf.scrollIntoView({ block: 'nearest' }); return; }
     if (d.delkeep !== undefined) { S.delAsk = null; return renderDetail(); }
     if (d.delcard) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/cards/' + d.delcard), 'Card deleted'); }
+    if (d.unsell) { b.disabled = true; return act(api('POST', '/api/stock/' + d.unsell + '/unsell', {}), 'Back in stock'); }
+    if (d.apply) { b.disabled = true; return act(api('POST', '/api/requests/' + d.apply + '/apply', {}), 'It\'s on their tag'); }
     if (d.takecredit) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/credits', { remove: +d.takecredit }), 'Free card taken back'); }
     if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');

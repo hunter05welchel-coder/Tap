@@ -66,6 +66,32 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual((await call('POST', '/api/customers/' + kimId + '/credits', { remove: spare }, dana)).status, 403);
   r = await call('POST', '/api/customers/' + kimId + '/credits', { remove: spare }, owner);
   assert.strictEqual(r.data.customer.freeCards, 0);
+  // ---- a free card with Profile Plus: picked for a look with Plus styles (a plain one is kept for plain looks), and the tag keeps Profile Plus
+  await call('POST', '/api/customers/' + kimId + '/credits', { plus: true, note: 'For the launch' }, owner);
+  await call('POST', '/api/customers/' + kimId + '/credits', {}, owner);
+  let m2 = await me(kim.cookie); assert.deepStrictEqual([m2.freeCards, m2.freePlusCards], [2, 1]);
+  await order({ type: 'p', payload: '~p~Rex~~~~~~~~~~ef:fireflies', item: 'pettag', useCredit: true }, kim.cookie);
+  q = await last(); assert.deepStrictEqual([q.plus, q.creditOff, q.freePlus], [true, 1500, true], 'the Plus one went on the Plus look');
+  m2 = await me(kim.cookie); assert.deepStrictEqual([m2.freeCards, m2.freePlusCards], [1, 0]);
+  const tagP = (await call('POST', '/api/cards', { type: 'p', name: 'Rex', payload: q.payload }, owner)).data.card;
+  await call('POST', '/api/requests/' + q.id, { status: 'done', cardCode: tagP.code }, owner);
+  const kimTag = (await call('GET', '/api/account/cards/' + tagP.code, null, null, null, kim.cookie)).data.card;
+  assert.strictEqual(kimTag.rules.plusOk, true, 'Profile Plus stays with that tag');
+  // a plain look uses a plain free card first
+  await call('POST', '/api/customers/' + kimId + '/credits', { plus: true }, owner);
+  await order({ type: 'p', payload: '~p~Pip~', item: 'pettag', useCredit: true }, kim.cookie);
+  q = await last(); assert.deepStrictEqual([q.creditOff, q.freePlus], [1500, false]);
+  m2 = await me(kim.cookie); assert.deepStrictEqual([m2.freeCards, m2.freePlusCards], [1, 1], 'the Plus one is kept');
+  // Etchwell Plus is a plan for changes, never for Profile Plus
+  await call('POST', '/api/customers/' + kimId + '/plans', { kind: 'plus', months: 1 }, owner);
+  const plain = (await call('POST', '/api/cards', { type: 'p', name: 'Pip', payload: '~p~Pip~' }, owner)).data.card;
+  await call('POST', '/api/cards/' + plain.code + '/owner', { customer: kimId, role: 'owner' }, owner);
+  assert.strictEqual((await call('GET', '/api/account/cards/' + plain.code, null, null, null, kim.cookie)).data.card.rules.plusOk, false);
+  r = await call('PUT', '/api/account/cards/' + plain.code, { name: 'Pip', payload: '~p~Pip~~~~~~~~~~ef:fireflies' }, null, null, kim.cookie);
+  assert.deepStrictEqual([r.status, r.data.need], [402, 'plus']);
+  // tidy up for the pages below: take back the spare one
+  const spareP = (await call('GET', '/api/customers', null, owner)).data.customers.find(c => c.id === kimId).credits.find(x => !x.usedAt);
+  await call('POST', '/api/customers/' + kimId + '/credits', { remove: spareP.id }, owner);
   console.log('free cards api ok');
 
   // ---- deleting a card for good: the owner only; out of every account, and its page says it no longer works
@@ -80,7 +106,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.strictEqual((await call('DELETE', '/api/cards/' + biscuit.code, null, owner)).status, 404);
   r = await call('GET', '/api/card/' + biscuit.code); assert.deepStrictEqual([r.status, r.data.gone], [410, true]);
   assert.ok(!(await call('GET', '/api/cards', null, owner)).data.cards.some(c => c.code === biscuit.code));
-  assert.deepStrictEqual((await call('GET', '/api/account', null, null, null, kim.cookie)).data.tags.map(t => t.code), [keys.code]);
+  const kimTags = (await call('GET', '/api/account', null, null, null, kim.cookie)).data.tags.map(t => t.code);
+  assert.ok(kimTags.includes(keys.code) && !kimTags.includes(biscuit.code), 'gone from her account');
   assert.strictEqual((await call('GET', '/api/requests', null, owner)).data.requests.find(x => x.id === q.id).cardCode || '', '');
   assert.ok((await call('GET', '/api/activity', null, owner)).data.activity.some(a => /Deleted card .* \(Biscuit\) for good/.test(a.text)));
   console.log('delete card api ok');
@@ -100,12 +127,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert.match(await p.innerText('.confirm'), /Delete Keys for good\?[\s\S]*can't be undone/);
   await p.click('[data-delkeep]'); await p.waitForSelector('.confirm', { state: 'detached' });
   await p.click('[data-delask="' + keys.code + '"]'); await p.click('[data-delcard="' + keys.code + '"]');
-  await p.waitForFunction(() => /No tags in this account yet/.test(document.getElementById('detail').innerText));
+  await p.waitForFunction(code => !document.querySelector('[data-delask="' + code + '"]'), keys.code);
   assert.strictEqual((await call('GET', '/api/card/' + keys.code)).status, 410);
   // a free card with a note
   await p.fill('#gc-note', 'Happy birthday'); await p.click('[data-form="givecredit"] [type=submit]');
   await p.waitForFunction(() => /Free card, not used yet[\s\S]*Happy birthday/.test(document.getElementById('detail').innerText));
   await p.locator('[data-form="givecredit"]').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/wr/free-dev.png' });
+  // with Profile Plus
+  await p.click('[data-form="givecredit"] [name=plus][value="1"]');
+  await p.waitForFunction(() => /Free card with Profile Plus, not used yet/.test(document.getElementById('detail').innerText));
+  const withP = (await call('GET', '/api/customers', null, owner)).data.customers.find(c => c.id === kimId).credits.find(x => x.plus && !x.usedAt);
+  assert.ok(withP, 'given with Profile Plus');
+  await call('POST', '/api/customers/' + kimId + '/credits', { remove: withP.id }, owner);
   // a teammate sees the list but can't give or delete
   const tp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(tp);
   await tp.goto(BASE + '/dev/'); await tp.evaluate(k => localStorage.setItem('ew.key', k), dana); await tp.goto(BASE + '/dev/#open=cust:' + kimId); await tp.reload();

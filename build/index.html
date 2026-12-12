@@ -58,6 +58,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(207, 169, 83, .18); }
 .linkrow { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 11fr) 50px; gap: 8px; margin-top: 8px; }
 .x { min-height: 50px; border: 1px solid #34302a; border-radius: 12px; background: none; cursor: pointer; font-size: 22px; color: var(--mute); }
+.upbox { margin-top: 18px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 14px; }
+.uprow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.upimg { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 1px solid var(--line); }
+.upimg.wide { width: 112px; }
 .check { display: flex; gap: 12px; align-items: flex-start; margin-top: 18px; font-size: 16px; cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
 .freecard .check { margin-top: 0; }
@@ -68,6 +72,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -12px rgba(207, 169, 83, .8); }
 .btn.line { background: none; border: 1px solid var(--line); color: var(--gold-2); }
 .btn.small { min-height: 44px; margin-top: 10px; }
+.btn.quiet { background: none; border: 1px solid transparent; color: var(--mute); }
 .err { margin-top: 18px; padding: 12px 14px; border-radius: 0 12px 12px 0; animation: shake .4s var(--ease); border-left: 3px solid var(--bad); background: rgba(240, 138, 122, .1); color: #f6c9c1; }
 .note { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; animation: rise .4s var(--ease) both; font-size: 15.5px; color: var(--mute); }
 .note b { color: var(--ink); font-weight: 500; }
@@ -261,10 +266,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var back = document.getElementById('back'), next = document.getElementById('next');
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   // Answers are kept in this browser until they are sent, so nothing is lost if the page closes or the signal drops.
+  // ?own=CODE: setting up a stock tag they've just claimed, or changing a page of theirs, straight onto the tag.
+  var OWN = (/[?&]own=([A-Z0-9]{10})(?:&|$)/.exec(location.search) || [])[1] || '', OC = null, ownErr = '', ownDone = null;
+  var KEY = OWN ? 'ew.own.' + OWN : 'ew.build';
   var S = null;
-  try { S = JSON.parse(localStorage.getItem('ew.build')); } catch (e) { }
-  if (!S || typeof S !== 'object' || !S.data) S = { step: 0, type: '', data: {}, contact: { name: '', phone: '', email: '' }, note: '', look: '' };
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+  if (!S || typeof S !== 'object' || !S.data) S = { step: OWN ? 1 : 0, type: '', data: {}, contact: { name: '', phone: '', email: '' }, note: '', look: '' };
   if (!S.qty) S.qty = 1;
+  if (!OWN) {
   var askItem = /[?&]item=([a-z]+)(?:&|$)/.exec(location.search);
   if (askItem) S.item = askItem[1];
   var look = /[?&]look=([a-z]?\d)(?:&|$)/.exec(location.search);
@@ -273,7 +282,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   // A product's "Build yours" button opens straight on its form.
   var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
   if (askType && KINDS[askType[1]] && (S.step === 0 || S.type !== askType[1])) { S.type = askType[1]; S.step = 1; }
-  function save() { try { localStorage.setItem('ew.build', JSON.stringify(S)); } catch (e) { } }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   document.addEventListener('etchwell-dev', function () { if (S.ref) render(); });   // the owner's Open in dev button
   // Logged in on etchwelltap.com? Then the order goes in their account, and their details fill themselves in.
   var ME = null;
@@ -281,9 +291,108 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (!j || !j.me) return;
     ME = j.me; var c = S.contact || (S.contact = { name: '', phone: '', email: '' });
     if (!String(c.name || '').trim()) c.name = ME.name; if (!String(c.phone || '').trim()) c.phone = ME.phone || ''; if (!String(c.email || '').trim()) c.email = ME.email;
-    if (ME.founder) founderFill();
+    if (ME.founder && !OWN) founderFill();
+    ownFill();
     if (S.step >= 1 && S.step <= 3) render();
   }).catch(function () { });
+  // Their own tag: what's on it now (or nothing yet, for a new stock tag), and the rules for changing it.
+  if (OWN) {
+    document.querySelector('h1').textContent = 'Your tag';
+    var steps0 = document.querySelectorAll('#steps li'); steps0[3].textContent = 'Save';
+    fetch('/api/account/cards/' + OWN, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); }).then(function (res) {
+      if (!res.ok) { ownErr = res.status === 401 ? 'login' : res.j.error || 'This tag couldn\'t open.'; return render(); }
+      OC = res.j.card;
+      if (S.type !== OC.type || !S.data[OC.type] || S.base !== OC.payload) { S = { step: 1, type: OC.type, item: OC.item, data: {}, contact: S.contact, note: '', look: '', qty: 1, base: OC.payload }; S.data[OC.type] = OC.payload ? K.decode(OC.type, OC.payload) : {}; }
+      if (!(S.step >= 1 && S.step <= 3)) S.step = 1;
+      document.querySelector('h1').textContent = OC.payload ? 'Change your page' : 'Set up your ' + ((KINDS[OC.type] || {}).label || 'tag').toLowerCase();
+      document.querySelector('.lede').textContent = OC.payload ? 'Make your changes and save. They show on your tag straight away.' : 'Add your details and pick a look. What you see on the right is exactly what people see when they tap it.';
+      ownFill(); save(); render();
+    }).catch(function () { ownErr = 'Check your signal and try again.'; render(); });
+  }
+  // A new stock tag starts with what their account already knows.
+  function ownFill() {
+    if (!OWN || !OC || OC.payload || !ME || S.filled) return;
+    var d = card(), put = function (k, v) { if (!String(d[k] || '').trim() && v) d[k] = v; };
+    if ({ b: 1, s: 1, t: 1 }[S.type]) put('name', ME.name);
+    if (S.type === 'b') { put('phone', ME.phone); put('email', ME.email); }
+    if (S.type === 'p' || S.type === 'f') { put('owner', ME.name); put('phone', ME.phone); }
+    if (S.type === 'f') put('email', ME.email);
+    if (S.type === 'm') put('name', ME.name);
+    S.filled = true; save();
+  }
+  // Their own photos, uploaded straight from their phone: made smaller first so they load fast on any phone.
+  function shrink(file, max, png) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (b) { if (b) ok(b); else no(new Error('That photo couldn\'t be read. Try another.')); }, png ? 'image/png' : 'image/jpeg', .86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); no(new Error('That file isn\'t a photo we can use. Try a JPEG or PNG.')); };
+      img.src = url;
+    });
+  }
+  var upFor = '';
+  function photoBox(k, label, hint) {
+    var d = card(), o = F.parse(d.fx), v = k === 'img' ? d.img : o[k], has = k === 'img' ? /\/p\/[A-Z0-9]{12}$/.test(String(v || '')) || /^https?:/.test(String(v || '')) : /^[A-Z0-9]{12}$/.test(String(v || ''));
+    var src = has ? (k === 'img' ? v : '/p/' + v) : '';
+    return '<div class="upbox" data-upbox="' + k + '">' + (label ? '<div class="sub2" style="margin-top:0">' + esc(label) + '</div>' : '') + (hint ? '<p class="sub" style="margin:4px 0 0">' + esc(hint) + '</p>' : '')
+      + '<div class="uprow">' + (has ? '<img src="' + esc(src) + '" alt="" class="upimg' + (k === 'cv' ? ' wide' : '') + '">' : '')
+      + '<button class="btn line small" type="button" data-up="' + k + '"' + (upFor === k ? ' disabled' : '') + '>' + (upFor === k ? 'Uploading…' : has ? 'Change' : k === 'img' ? 'Add a photo' : k === 'lg' ? 'Upload your logo' : 'Upload a photo') + '</button>'
+      + (has ? '<button class="btn quiet small" type="button" data-unup="' + k + '">Remove</button>' : '') + '</div></div>';
+  }
+  function upload(k, file) {
+    upFor = k; render();
+    shrink(file, k === 'cv' ? 1600 : k === 'lg' ? 700 : 1100, k === 'lg' && /png|webp|svg/.test(file.type))
+      .then(function (blob) { return fetch('/api/account/cards/' + OWN + '/photo', { method: 'POST', headers: { 'content-type': blob.type }, body: blob, credentials: 'same-origin' }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That photo didn\'t upload. Try again.'); return j; }); })
+      .then(function (j) { upFor = ''; if (k === 'img') card().img = location.origin + '/p/' + j.id; else setFx(k, j.id); errMsg = ''; save(); render(); })
+      .catch(function (e) { upFor = ''; errMsg = e.message; render(); });
+  }
+  // What saving costs right now, in plain words.
+  function rulesLine(r) {
+    var t = function (ts) { return new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }, d = function (ts) { return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+    if (r.why === 'setup') return '<b>Setting it up is free</b>, and so is every change for the rest of today.';
+    if (r.why === 'firstday') return '<b>Changes are free until ' + esc(t(r.until)) + '</b>, while you get it just right.';
+    if (r.why === 'plus') return '<b>Etchwell Plus:</b> change it whenever you like.';
+    if (r.why === 'freechange') return '<b>This uses your free change</b> for this tag (it\'s yours until ' + esc(d(r.until)) + '). After it, changes are ' + money(r.changePrice) + ', or free with Etchwell Plus.';
+    return '<b>Changes to this tag are ' + money(r.changePrice) + ' now.</b> Send it and we put it on as soon as it\'s paid, by cash or Cash App. With <a href="/plans/">Etchwell Plus</a> you can change every tag you own whenever you like.';
+  }
+  function ownSave() {
+    var r = OC.rules, fx = card().fx || '', extras = F.plusItems(fx), needPlus = extras.length && !r.plusOk;
+    var h = '<h2>' + (OC.payload ? 'Save your changes' : 'Ready to go live') + '</h2><div class="note" style="margin-top:6px">' + rulesLine(r) + '</div>';
+    if (needPlus) h += '<div class="note"><b>Your look uses Profile Plus: ' + esc(extras.join(', ')) + '.</b> Profile Plus is ' + money(r.plusPrice) + ', paid once and yours on this tag for good.'
+      + '<label class="check"><input type="radio" name="pluschoice" value="get"' + (S.plusChoice !== 'drop' ? ' checked' : '') + '><span>Get Profile Plus. Your page goes live now without the extras, and we switch them on once it\'s paid.</span></label>'
+      + '<label class="check"><input type="radio" name="pluschoice" value="drop"' + (S.plusChoice === 'drop' ? ' checked' : '') + '><span>Leave the extras off</span></label></div>';
+    h += '<p class="sub" style="margin-top:16px">Your tag shows what you save here as soon as you save it. Anyone who taps it can see it, so only include what you\'re happy to hand out.</p>';
+    return h;
+  }
+  function ownDoneHtml() {
+    var x = ownDone, link = (OC.type === 'u' ? '/go/' : '/c/?k=') + OWN;
+    var h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div>';
+    if (x.live) h += '<h2>' + (x.first ? 'Your tag is live' : 'Saved') + '</h2><p class="sub">' + (x.first ? 'Tap it with your phone to see it. You can change it from your account.' : 'Your tag shows the new version now.') + '</p>';
+    else h += '<h2>Change sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(x.ref) + '</div>';
+    if (x.ref && x.live) h += '<div class="note" style="text-align:left"><b>Profile Plus is on its way (' + esc(x.ref) + ').</b> Pay ' + money(x.price) + ' by cash or Cash App and we switch your extras on.</div>';
+    else if (x.ref) h += '<p class="sub">It\'s ' + money(x.price) + '. Pay by cash or Cash App and we put it on your tag straight away. You\'ll see it in your account.</p>';
+    return h + '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px">' + (x.live ? '<a class="btn gold" href="' + link + '">See your page</a>' : '') + '<a class="btn line" href="/account/">Your account</a></div></div>';
+  }
+  var saving = false;
+  function saveOwn() {
+    var r = OC.rules, d = card(), name = String(d.name || '').trim(), full = payload(), extras = F.plusItems(d.fx || '').length && !r.plusOk;
+    var lite = extras ? K.encode(S.type, Object.assign({}, d, { fx: F.free(d.fx) })) : full, wantPlus = extras && S.plusChoice !== 'drop';
+    var call = function (method, path, body) { return fetch(path, { method: method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { if (!res.ok) { var e = new Error(j.error || 'That didn\'t save. Try again.'); e.status = res.status; throw e; } return j; }); }); };
+    if (saving) return; saving = true; next.disabled = true; next.textContent = 'Saving…'; errMsg = '';
+    var first = !OC.payload, done = function (x) { saving = false; next.disabled = false; try { localStorage.removeItem(KEY); } catch (e) { } ownDone = x; S.step = 4; document.querySelector('h1').textContent = x.live ? 'All set' : 'Sent'; document.querySelector('.lede').textContent = ''; render(); window.scrollTo(0, 0); };
+    var step = r.free ? call('PUT', '/api/account/cards/' + OWN, { name: name, payload: lite }).then(function () { return wantPlus ? call('POST', '/api/account/cards/' + OWN + '/request', { kind: 'plus', name: name, payload: full }) : null; }).then(function (q) { done({ live: true, first: first, ref: q && q.ref, price: q && q.price }); })
+      : call('POST', '/api/account/cards/' + OWN + '/request', { kind: wantPlus ? 'plus' : 'change', name: name, payload: wantPlus ? full : lite }).then(function (q) { done({ live: false, ref: q.ref, price: q.price }); });
+    step.catch(function (e) {
+      saving = false; next.disabled = false; errMsg = e.message;
+      if (e.status === 402) return fetch('/api/account/cards/' + OWN, { credentials: 'same-origin', cache: 'no-store' }).then(function (x) { return x.json(); }).then(function (j) { if (j.card) OC = j.card; render(); });
+      render();
+    });
+  }
   // The owner, signed in to his own account: his business card starts filled in as Etchwell's founder.
   function founderFill() {
     if (!ME || !ME.founder || S.type !== 'b') return;
@@ -306,7 +415,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   }
   // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
   var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
-  var stepsOf = function () { return S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; };
+  var stepsOf = function () { var st = S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; return OWN ? st.slice(1) : st; };
   // A small drawing for each kind of thing, the same style as the products page.
   var ART = { b: '<rect x="4" y="16" width="36" height="23" rx="2.5"/><path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/>', s: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><circle cx="28" cy="18" r="2.4"/>',
     r: '<rect x="14" y="9" width="34" height="22" rx="2.5"/><rect x="9" y="15" width="34" height="22" rx="2.5" fill="#141412"/><rect x="4" y="21" width="34" height="22" rx="2.5" fill="#141412"/>', m: '<rect x="4" y="16" width="36" height="23" rx="2.5"/><path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/><circle cx="11" cy="15" r="7.5" fill="#141412"/><path d="M11 11v8M7 15h8"/>',
@@ -329,6 +438,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var NOT_FREE = ['change', 'plus', 'plusyear', 'plusmonth', 'shopyear', 'shopmonth', 'careyear', 'caremonth'];
   var FREECARD = function () { var it = itemNow(); return !!(ME && ME.freeCards > 0 && !FOUNDER() && it && NOT_FREE.indexOf(it.id) < 0); };
   var USEFREE = function () { return FREECARD() && S.useFree !== false; };
+  var FREEPLUS = function () { return !!(ME && ME.freePlusCards > 0 && F.isPlus(card().fx)); };   // a free card with Profile Plus, and a look that uses it
   function coverNow() { var it = itemNow(); return CV && it ? CV.pick(S.type, it.id, (card() || {}).on, S.cover, FOUNDER()) : null; }
   function coverPicker() {
     var it = itemNow(), on = (card() || {}).on, g = CV && it ? CV.groupFor(S.type, it.id, on) : null;
@@ -427,7 +537,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       h += '<div class="sub2">Buttons</div><div class="btns"><button class="bts" type="button" data-fx="bt" data-v=""' + pressed(!o.bt) + '><span class="bsm bs-theme"><i></i><i></i></span>Same as theme</button>';
       F.BUTTONS.forEach(function (b) { h += '<button class="bts" type="button" data-fx="bt" data-v="' + b[0] + '"' + pressed(o.bt === b[0]) + '><span class="bsm bs-' + b[0] + '"><i></i><i></i></span>' + esc(b[1]) + tag(b[2]) + '</button>'; });
       h += '</div>';
-      if (photoOk) h += '<div class="sub2">Logo</div><label class="check"><input type="checkbox" id="f-lg"' + (o.lg ? ' checked' : '') + '><span>Add my logo beside my photo <span class="opt">Free. We\'ll ask you to send it.</span></span></label>';
+      if (photoOk) h += '<div class="sub2">Logo</div><label class="check"><input type="checkbox" id="f-lg"' + (o.lg ? ' checked' : '') + '><span>Add my logo beside my photo <span class="opt">Free. ' + (OWN ? 'Upload it below.' : 'We\'ll ask you to send it.') + '</span></span></label>' + (OWN && o.lg ? photoBox('lg') : '');
     } else if (tab === 'banner') {
       var sw = function (b, id) { return '<button class="sw" type="button" data-fx="bn" data-v="' + id + '"' + pressed(o.bn === id) + ' aria-label="' + esc(b[1] + (b[2] || /^m-/.test(id) ? ', Plus' : '')) + '">' + bnEl(id) + (/^m-/.test(id) ? '<span class="mv" aria-hidden="true">▶</span>' : '') + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2] || /^m-/.test(id)) + '</button>'; };
       h += '<p class="hint">Runs across the top of your page.</p><div class="sub2" style="margin-top:4px">Moving</div><p class="hint">Real footage that loops softly. Tap one to watch it in the preview.</p><div class="swatches">';
@@ -438,7 +548,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       F.BANNERS.filter(function (b) { return !b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
       var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
       h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frames and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
-      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">We\'ll ask you to send it. Wide photos work best.</span></span></label>';
+      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">' + (OWN ? 'Upload it below.' : 'We\'ll ask you to send it.') + ' Wide photos work best.</span></span></label>' + (OWN && o.cv ? photoBox('cv') : '');
     } else if (tab === 'avatar') {
       h += '<div class="sub2" style="margin-top:0">Around your photo</div><p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
       F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
@@ -546,6 +656,11 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       li.style.display = steps.indexOf(i) < 0 ? 'none' : '';
     });
     var h = '', K0 = KINDS[S.type];
+    if (OWN && (!OC || ownErr) && !ownDone) {
+      panel.innerHTML = ownErr === 'login' ? '<h2>Log in first</h2><p class="sub">Log in to the Etchwell account this tag is in, then open it again from your account.</p><div class="acts"><a class="btn gold" href="/account/">Log in</a></div>'
+        : ownErr ? '<h2>That tag didn\'t open</h2><p class="sub">' + esc(ownErr) + '</p><div class="acts"><a class="btn line" href="/account/">Your account</a></div>' : '<p class="sub">Opening your tag…</p>';
+      document.getElementById('bar').style.display = 'none'; grid.classList.remove('has-pv'); return;
+    }
     if (S.step === 0) {
       h = '<h2>What would you like made?</h2><p class="sub">Pick one. Prices are on the <a href="/shop/">products page</a>.</p>';
       var tileN = 0;
@@ -562,10 +677,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (S.type === 'u' && d.mode === 'rick') h += '<div class="note">A tap opens the Rickroll through an etchwelltap.com link, so nothing gives it away until it plays.</div>';
       if (S.type === 'u' && d.mode === 'random') h += '<div class="note">Every tap opens a different classic prank video. We pick them.</div>';
       if (K0.links) h += '<label>' + esc(K0.links.label) + (K0.links.required ? '' : ' <span class="opt">(optional)</span>') + '</label>' + linkRows(d, K0.links) + '<button class="btn line small" type="button" id="addlink">Add another</button>';
-      if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). We\'ll ask you to send it.</span></span></label>';
+      if (K0.img && OWN) h += photoBox('img', 'Your photo (optional)', S.type === 'p' ? 'A clear photo of your pet.' : S.type === 'r' ? 'Your logo or a photo of the place.' : 'A photo of you, or your logo.');
+      else if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). We\'ll ask you to send it.</span></span></label>';
       if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
     } else if (S.step === 2) {
       h = lookStep();
+    } else if (S.step === 3 && OWN) {
+      h = ownSave();
+    } else if (S.step === 4 && OWN) {
+      h = ownDoneHtml();
     } else if (S.step === 3) {
       var c = S.contact;
       var list = items(), cur = itemNow();
@@ -574,9 +694,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
           : cur && FOUNDER() ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · <b>free</b>, it\'s your own</p>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each' + (cur.was != null ? ' <s style="opacity:.6">' + money(cur.was) + '</s> <i class="tag">Sale' + (cur.note ? ': ' + esc(cur.note) : '') + '</i>' : '') + '</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
-        + (FREECARD() ? '<div class="note freecard"><label class="check"><input type="checkbox" id="f-usefree"' + (USEFREE() ? ' checked' : '') + '><span><b>Use my free card</b>' + (S.qty > 1 ? 'One of these is free; we\'ll charge for the rest.' : 'This ' + esc(itemNow().name) + ' is free.') + (ME.freeCards > 1 ? ' You have ' + ME.freeCards + ', and this uses one.' : '') + '</span></label></div>' : '')
+        + (FREECARD() ? '<div class="note freecard"><label class="check"><input type="checkbox" id="f-usefree"' + (USEFREE() ? ' checked' : '') + '><span><b>Use my free card</b>' + (S.qty > 1 ? 'One of these is free; we\'ll charge for the rest.' : 'This ' + esc(itemNow().name) + ' is free.') + (FREEPLUS() ? ' Your free card includes Profile Plus, so your Plus styles are free too.' : '') + (ME.freeCards > 1 ? ' You have ' + ME.freeCards + ', and this uses one.' : '') + '</span></label></div>' : '')
         + (FOUNDER() ? '<div class="note"><b>This one\'s yours, so it\'s free.</b> It goes in your account like any order, Profile Plus included.</div>' : '')
-        + (F.isPlus(card().fx) && !FOUNDER() ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
+        + (F.isPlus(card().fx) && !FOUNDER() && !(USEFREE() && FREEPLUS()) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
         + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
@@ -602,7 +722,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     next.style.display = S.step === 0 ? 'none' : '';   // the first step moves on when they pick; Back stays, so nobody is stuck
     back.style.display = S.step < 4 ? '' : 'none';   // on the first step it leaves, back to where they came from
     var after = steps[pos + 1];
-    next.textContent = S.step === 3 ? 'Send request' : after === 2 ? 'Next: pick a look' : 'Next: your details';
+    next.textContent = S.step === 3 ? (OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
   }
   function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
@@ -628,10 +748,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (S.step === 1 && t.dataset.li) { card().links[+t.dataset.li][0] = t.value; save(); render(); var nx = panel.querySelector('[data-lv="' + t.dataset.li + '"]'); if (nx) nx.focus(); }
     if (S.step === 1 && t.id === 'wantsPhoto') { card().wantsPhoto = t.checked; save(); }
     if (S.step === 3 && t.id === 'f-usefree') { S.useFree = t.checked; save(); }
+    if (S.step === 3 && t.name === 'pluschoice') { S.plusChoice = t.value; save(); }
     if (S.step === 2 && (t.id === 'f-cv' || t.id === 'f-lg')) { setFx(t.id.slice(2), t.checked ? 'ask' : ''); render(); refocus('#' + t.id); }
   });
+  // their own photos (own-tag mode): one hidden file picker for whichever photo they're adding
+  var picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.hidden = true; document.body.appendChild(picker);
+  picker.addEventListener('change', function () { var f = picker.files && picker.files[0], k = picker.dataset.k; picker.value = ''; if (f && k) upload(k, f); });
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.up) { picker.dataset.k = b.dataset.up; picker.click(); return; }
+    if (b.dataset.unup) { if (b.dataset.unup === 'img') card().img = ''; else setFx(b.dataset.unup, 'ask'); save(); render(); return; }
     if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; founderFill(); go(1); return; }
     if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
     if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
@@ -669,11 +795,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (b.dataset.for) { S.forWhom = b.dataset.for === 'gift' ? 'gift' : 'me'; save(); render(); refocus('[data-for="' + S.forWhom + '"]'); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
-  back.addEventListener('click', function () { var st = stepsOf(), pos = st.indexOf(S.step); if (pos <= 0) { if (window.EtchwellNav) EtchwellNav.back('/shop/'); else location.href = '/shop/'; return; } go(st[pos - 1]); });
+  back.addEventListener('click', function () { var st = stepsOf(), pos = st.indexOf(S.step); if (pos <= 0) { if (OWN) location.href = '/account/'; else if (window.EtchwellNav) EtchwellNav.back('/shop/'); else location.href = '/shop/'; return; } go(st[pos - 1]); });
   next.addEventListener('click', function () {
     var st = stepsOf();
     if (S.step === 1) { var err = K.check(S.type, card()); if (err) { errMsg = err; render(); return; } }
     if (S.step < 3) return go(st[st.indexOf(S.step) + 1]);
+    if (OWN) return saveOwn();
     send();
   });
   var sending = false;

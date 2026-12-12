@@ -71,6 +71,12 @@ h1.foil-text { color: var(--name); }
 a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-offset: 3px; }
 .tile:active, .save:active, .links a:active, .ghost:active, .share:active { opacity: .7; }
 .empty { text-align: center; padding: 30vh 24px 0; font: 400 italic 22px/1.4 var(--serif); color: var(--mute); }
+.setup { max-width: 26em; margin: 0 auto; padding: 22vh 26px 40px; text-align: center; }
+.setup svg { width: 46px; height: 46px; }
+.setup h1 { margin: 22px 0 0; font: 400 34px/1.15 var(--serif); color: #f3ebda; }
+.setup p { margin: 14px 0 0; font: 400 16.5px/1.55 var(--sans); color: var(--mute); }
+.setup a.go { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 28px; padding: 0 30px; border-radius: 999px; background: linear-gradient(135deg, #f0dca0, #cfa953 55%, #a57f2b); color: #17130a; font: 600 16px/1 var(--sans); text-decoration: none; }
+.setup small { display: block; margin-top: 16px; font: 400 14px/1.5 var(--sans); color: var(--mute); }
 .empty small { display: block; max-width: 30em; margin: 12px auto 0; font: 400 16px/1.5 var(--sans); font-style: normal; }
 .empty .acts { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; font-style: normal; }
 .empty .acts a, .empty .acts button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--ink); font: 500 16px/1 var(--sans); text-decoration: none; cursor: pointer; }
@@ -754,12 +760,27 @@ body.demo-top #app { margin-top: 46px; }
     };
     box.appendChild(b); box.appendChild(said); rest.appendChild(box);
   }
+  // A stock tag: asleep until it's sold; then its first tap makes the buyer's account and they set it up themselves.
+  function blank(j, code) {
+    var what = j.itemName || 'Etchwell tag';
+    if (j.blank === 'stock') return notice('This tag is still asleep', 'It wakes up once it has been sold. If you just bought it, ask whoever sold it to you to finish the sale, then tap it again.');
+    if (j.blank === 'claimed' && !j.mine) return notice('This tag is being set up', 'Its new owner is adding their details. Tap it again a little later.');
+    app.textContent = '';
+    var box = el('div', 'setup');
+    box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#cfa953" stroke-opacity=".6"/><path d="M17 14h14M17 24h11M17 34h14M17 14v20" stroke="#e7cf8b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+    box.appendChild(el('h1', null, j.blank === 'sold' ? 'Your new ' + what : 'Finish setting up your ' + what));
+    box.appendChild(el('p', null, j.blank === 'sold' ? 'Set it up in a few minutes: make your Etchwell account, add your details and pick a look. Once you start, it\'s yours and nobody else can claim it.' : 'It\'s in your account. Add your details and pick a look, and it goes live.'));
+    var go = el('a', 'go', j.blank === 'sold' ? 'Set it up' : 'Carry on'); go.href = j.blank === 'sold' ? '/account/#setup=' + code : '/build/?own=' + code; box.appendChild(go);
+    if (j.blank === 'sold') box.appendChild(el('small', null, 'Already have an account? You can log in on the next screen.'));
+    app.appendChild(box);
+  }
   function loadCard(code) {
     app.textContent = ''; app.appendChild(el('div', 'empty', 'Opening card…'));
     fetch('/api/card/' + code, { cache: 'no-store' }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
-      if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; draw(res.j.payload); }
+      if (res.status === 200 && res.j.blank) blank(res.j, code);
+      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; draw(res.j.payload); }
       else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });

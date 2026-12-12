@@ -107,9 +107,10 @@ export const accountMixin = {
     return row;
   },
   spend(row) { this.sql.exec('UPDATE tokens SET used_at = ? WHERE hash = ?', Date.now(), row.hash); },
-  customerOut(c) { return Object.assign({ id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at, freeCards: this.freeCards(c.id) }, c.id === this.ownerAccount() ? { founder: true } : {}); },
+  customerOut(c) { return Object.assign({ id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at, freeCards: this.freeCards(c.id), freePlusCards: this.freePlusCards(c.id) }, c.id === this.ownerAccount() ? { founder: true } : {}); },
   // Free cards Etchwell has given an account and it hasn't used yet: each makes one item free on an order.
   freeCards(customerId) { return (this.row('SELECT COUNT(*) AS n FROM credits WHERE customer = ? AND used_at IS NULL', customerId) || {}).n; },
+  freePlusCards(customerId) { return (this.row('SELECT COUNT(*) AS n FROM credits WHERE customer = ? AND used_at IS NULL AND with_plus = 1', customerId) || {}).n; },
   // A note to one customer: a notification on each phone they turned alerts on for, and an email once it's checked.
   async tell(c, title, body, link) {
     const vapid = await this.vapid(), origin = this.env.SITE || 'https://etchwelltap.com';
@@ -278,6 +279,8 @@ export const accountMixin = {
     const me = await this.customer(request);
     if (!me && method === 'GET' && (path === '/api/account/me' || path === '/api/account')) return J({ me: null });   // pages ask quietly whether someone is logged in
     if (!me) return F(401, 'Log in to see your account.');
+    const own = await this.ownCardApi(me, request, url, path, method);   // stock tags and their own pages (stock.js)
+    if (own) return own;
     if (method === 'POST' && path === '/api/account/logout') {
       const m2 = new RegExp('(?:^|;\\s*)' + COOKIE + '=(es_[A-Z0-9]{32})').exec(request.headers.get('cookie') || '');
       if (m2) this.sql.exec('DELETE FROM csessions WHERE token_hash = ?', await sha256(m2[1]));
@@ -396,12 +399,12 @@ export const accountMixin = {
   // Everything the account page shows.
   accountOut(me) {
     const now = Date.now(), today = Math.floor(now / DAY);
-    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
+    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at, c.state FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
       const byDay = {}; for (const r of this.rows('SELECT day, n FROM taps WHERE code = ? AND day > ?', t.code, today - 14)) byDay[r.day] = r.n;
       const days = []; for (let d = today - 13; d <= today; d++) days.push(byDay[d] || 0);
       const loc = this.row('SELECT at, lat, lng FROM taplog WHERE code = ? AND lat IS NOT NULL AND at > ? ORDER BY id DESC', t.code, now - 7 * DAY);
       return {
-        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, since: t.since, alerts: !!ALERT_TYPES[t.type],
+        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', since: t.since, alerts: !!ALERT_TYPES[t.type],
         taps: { total: (this.row('SELECT COALESCE(SUM(n), 0) AS n FROM taps WHERE code = ?', t.code) || {}).n, week: days.slice(7).reduce((a, b) => a + b, 0), days, last: (this.row('SELECT MAX(at) AS at FROM taplog WHERE code = ?', t.code) || {}).at || null },
         location: loc ? { at: loc.at, lat: loc.lat, lng: loc.lng } : null,
         people: t.role === 'owner' ? this.rows("SELECT c.id, c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role = 'shared'", t.code) : [],
@@ -415,7 +418,7 @@ export const accountMixin = {
         logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
-    const credits = this.rows('SELECT id, note, created_at FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at }));
+    const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
     return { me: this.customerOut(me), credits, mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans };
   },
 
@@ -428,7 +431,7 @@ export const accountMixin = {
       orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n,
       credits: this.rows('SELECT * FROM credits WHERE customer = ? ORDER BY id DESC LIMIT 50', c.id).map(x => {
         const r = x.request_id ? this.row('SELECT id, item FROM requests WHERE id = ?', x.request_id) : null;
-        return { id: x.id, note: x.note, createdAt: x.created_at, by: (this.row('SELECT name FROM people WHERE id = ?', x.created_by) || {}).name || '', usedAt: x.used_at, request: r ? { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), itemName: r.item ? this.productName(r.item) : '' } : null };
+        return { id: x.id, note: x.note, plus: !!x.with_plus, createdAt: x.created_at, by: (this.row('SELECT name FROM people WHERE id = ?', x.created_by) || {}).name || '', usedAt: x.used_at, request: r ? { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), itemName: r.item ? this.productName(r.item) : '' } : null };
       }),
       orderList: this.rows('SELECT id, item, qty, status, created_at, name, card_code FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 100', c.id).map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), item: r.item, itemName: r.item ? this.productName(r.item) : '', qty: r.qty, status: r.status, name: r.name, cardCode: r.card_code || '', createdAt: r.created_at })) });
     if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });
@@ -482,10 +485,10 @@ export const accountMixin = {
         return J({ customer: out(c) });
       }
       if (this.freeCards(c.id) >= 20) return F(400, 'This account already has 20 free cards waiting');
-      const note = str(b.note, 140), now = Date.now();
-      this.sql.exec('INSERT INTO credits (customer, note, created_at, created_by) VALUES (?, ?, ?, ?)', c.id, note, now, me.id);
-      this.log(me.id, 'account', 'Gave ' + c.name + ' a free card' + (note ? ': ' + note : ''));
-      this.later(this.tell(c, 'You have a free card from Etchwell', 'Order any one item while you\'re logged in to your account, and it\'s on us.' + (note ? '\n\n' + note : ''), '/build/'));
+      const note = str(b.note, 140), now = Date.now(), plus = b.plus === true ? 1 : 0;   // with Profile Plus: its styles are free on that tag too
+      this.sql.exec('INSERT INTO credits (customer, note, created_at, created_by, with_plus) VALUES (?, ?, ?, ?, ?)', c.id, note, now, me.id, plus);
+      this.log(me.id, 'account', 'Gave ' + c.name + ' a free card' + (plus ? ' with Profile Plus' : '') + (note ? ': ' + note : ''));
+      this.later(this.tell(c, 'You have a free card from Etchwell', 'Order any one item while you\'re logged in to your account, and it\'s on us' + (plus ? ', Profile Plus styles included' : '') + '.' + (note ? '\n\n' + note : ''), '/build/'));
       return J({ customer: out(c) });
     }
     m = /^\/api\/customers\/(\d+)\/orders$/.exec(path);
