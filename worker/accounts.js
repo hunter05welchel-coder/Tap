@@ -410,7 +410,8 @@ export const accountMixin = {
     const out = c => Object.assign(this.customerOut(c), { createdAt: c.created_at, seenAt: c.seen_at,
       tags: this.rows('SELECT o.role, c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ?', c.id),
       plans: this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', c.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= Date.now() && p.ends > Date.now(), note: p.note })),
-      orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n });
+      orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n,
+      orderList: this.rows('SELECT id, item, qty, status, created_at, name, card_code FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 100', c.id).map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), item: r.item, itemName: r.item ? this.productName(r.item) : '', qty: r.qty, status: r.status, name: r.name, cardCode: r.card_code || '', createdAt: r.created_at })) });
     if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });
     let m = /^\/api\/customers\/(\d+)\/(reset|plans|plans\/(\d+)\/end)$/.exec(path);
     if (m && method === 'POST') {
@@ -436,16 +437,45 @@ export const accountMixin = {
       this.log(me.id, 'account', (cur ? 'Extended ' : 'Started ') + PLAN_NAMES[kind] + ' for ' + c.name + ' by ' + months + (months === 1 ? ' month' : ' months'));
       return J({ customer: out(c) });
     }
+    m = /^\/api\/customers\/(\d+)\/orders$/.exec(path);
+    if (m && method === 'POST') {
+      const c = this.row('SELECT * FROM customers WHERE id = ?', +m[1]);
+      if (!c) return F(404, 'No such customer');
+      const b = await readJson() || {};
+      if (b.remove) {
+        const r = this.row('SELECT * FROM requests WHERE id = ? AND customer = ?', Number(b.remove), c.id);
+        if (!r) return F(404, 'That order isn\'t in this account');
+        this.sql.exec('UPDATE requests SET customer = NULL WHERE id = ?', r.id);
+        this.log(me.id, 'account', 'Took R-' + String(r.id).padStart(4, '0') + ' out of ' + c.name + '’s account (its tag stays in the account until you take it out too)', 'R' + r.id);
+        return J({ customer: out(c) });
+      }
+      const ref = /^R?-?0*(\d{1,7})$/i.exec(str(b.ref, 20).replace(/\s/g, ''));
+      const r = ref ? this.row('SELECT * FROM requests WHERE id = ?', +ref[1]) : null;
+      if (!r) return F(404, 'No order with that number. It looks like R-0012.');
+      if (r.customer === c.id) return F(400, 'That order is already in this account');
+      const was = r.customer ? this.row('SELECT name FROM customers WHERE id = ?', r.customer) : null;
+      this.takeRequest(r, c.id);
+      this.log(me.id, 'account', 'Put R-' + String(r.id).padStart(4, '0') + ' in ' + c.name + '’s account' + (was ? ' (it was in ' + was.name + '’s)' : '') + (r.card_code ? ', with its tag' : ''), 'R' + r.id);
+      return J({ customer: out(c) });
+    }
     m = /^\/api\/cards\/([A-Z0-9]{10})\/owner$/.exec(path);
     if (m && method === 'POST') {
       const card = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
       if (!card) return F(404, 'No card with that code');
       const b = await readJson() || {};
-      if (b.remove) { this.sql.exec('DELETE FROM owners WHERE code = ? AND customer = ?', card.code, Number(b.remove)); return J({ card: this.cardOut(card) }); }
-      const email = str(b.email, 200).toLowerCase(), c = this.row('SELECT * FROM customers WHERE email = ?', email);
+      if (b.remove) {
+        const gone = this.row('SELECT name FROM customers WHERE id = ?', Number(b.remove));
+        this.sql.exec('DELETE FROM owners WHERE code = ? AND customer = ?', card.code, Number(b.remove));
+        if (gone) this.log(me.id, 'account', 'Took ' + card.num + ' (' + card.name + ') out of ' + gone.name + '’s account', card.code);
+        return J({ card: this.cardOut(card) });
+      }
+      const role = ['owner', 'shared', 'gift'].includes(b.role) ? b.role : 'owner';
+      const c = b.customer ? this.row('SELECT * FROM customers WHERE id = ?', Number(b.customer)) : this.row('SELECT * FROM customers WHERE email = ?', str(b.email, 200).toLowerCase());
       if (!c) return F(404, 'No account with that email. Ask them to sign up at etchwelltap.com/account first.');
-      this.linkCard(card.code, c.id, 'owner');
-      this.log(me.id, 'account', 'Put ' + card.num + ' (' + card.name + ') in ' + c.name + '’s account', card.code);
+      const had = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', card.code, c.id);
+      if (had) this.sql.exec('UPDATE owners SET role = ? WHERE code = ? AND customer = ?', role, card.code, c.id);   // staff can set the role outright
+      else this.linkCard(card.code, c.id, role);
+      this.log(me.id, 'account', 'Put ' + card.num + ' (' + card.name + ') in ' + c.name + '’s account' + (role === 'shared' ? ', shared with them' : role === 'gift' ? ', as a gift to hand over' : ''), card.code);
       return J({ card: this.cardOut(card) });
     }
     return null;

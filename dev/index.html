@@ -250,6 +250,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .xrow img { width: 54px; height: 40px; object-fit: cover; border-radius: 8px; }
 .xrow .btn { margin: 0; }
 .inl { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; cursor: pointer; }
+.crow { display: flex; align-items: center; gap: 8px; }
+.crow .row { flex: 1; min-width: 0; }
+.cpick { width: 22px; height: 22px; flex: none; accent-color: var(--gold); }
+.cthumb { width: 64px; height: 40px; flex: none; border-radius: 5px; object-fit: cover; box-shadow: 0 4px 10px -6px #000; }
+.clist { margin: 8px 0 0; padding-left: 22px; line-height: 1.7; }
+.cover-top { display: flex; gap: 14px; align-items: center; }
+.cover-top img { width: 160px; height: auto; border-radius: 9px; box-shadow: 0 10px 22px -12px #000; }
 </style>
 </head>
 <body>
@@ -257,6 +264,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="/c/flair.js"></script>
 <script src="/build/kinds.js"></script>
+<script src="/c/covers.js"></script>
 <script>
 (function () {
   'use strict';
@@ -276,6 +284,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var P = {
     today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', requests: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     cards: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>', money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18"/>',
+    covers: '<rect x="2.5" y="6" width="15" height="10" rx="1.8"/><path d="M7 20h12.5a2 2 0 0 0 2-2V10.5"/><path d="M6 13l2.6-2.6 2.2 2.2 3.2-3.6"/>',
     deals: '<path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8.4 8.4-9 9z"/><circle cx="8.2" cy="8.2" r="1.6"/><path d="M10.5 16.5l5-5"/>',
     customers: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.5 1.8-2.2 3.2-2.2s2.6.7 3.2 2.2M14.5 10h3.5M14.5 13.5h2.5"/>',
     team: '<circle cx="9" cy="8" r="3.4"/><path d="M3 20c.4-3.4 2.9-5.6 6-5.6s5.6 2.2 6 5.6"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.6M18 14.6c1.8.8 2.8 2.7 3 5.4"/>', activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
@@ -283,6 +292,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     refresh: '<path d="M20 11.5A8 8 0 1 0 17.7 17"/><path d="M20 4.5v7h-7"/>', plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3"/>', phone: '<path d="M6 3.5h3.5l1.8 4.6-2.3 1.4a11 11 0 0 0 5.5 5.5l1.4-2.3 4.6 1.8V18a2.5 2.5 0 0 1-2.5 2.5A15.5 15.5 0 0 1 3.5 6 2.5 2.5 0 0 1 6 3.5z"/>',
     text: '<path d="M4 5h16v11H9l-5 4z"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 7l3 3"/>',
+    down: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>', ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     out: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', open: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     chev: '<path d="M6 9l6 6 6-6"/>', spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>', tag: '<path d="M3.5 12V4h8l9 9-8 8z"/><circle cx="7.8" cy="7.8" r="1.4"/>', box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>'
   };
@@ -372,7 +382,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['customers', 'Accounts'], ['deals', 'Deals'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Covers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -511,6 +521,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
       + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers Profile Plus and changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
+      + coverBox(r)
       + (r.price != null && r.item ? '<div class="small">Quoted ' + money(r.price) + ' each when they ordered' + (r.price < (find(products(), 'id', r.item) || {}).price ? ', a sale price' : '') + '.</div>' : '')
       + (r.forWhom === 'gift' ? '<div class="small" style="color:var(--gold-2)">A gift: it waits in their account until they hand it over with a link.</div>' : '')
       + (r.item === 'change' && r.cardCode ? '<div class="small" style="color:var(--gold-2)">A change to a card they own, asked for from their account.</div>' : '')
@@ -648,6 +659,42 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!el) return;
     el.textContent = sale === null || sale >= price ? '' : 'Customers see ' + money(sale) + ' (was ' + money(price) + ', ' + Math.round((1 - sale / price) * 100) + '% off)' + (note ? ' · ' + note : '') + (end ? ' · ends ' + shortDate(end) : '') + '.';
   }
+  // ---------------------------------------------------------------- Covers: printed covers to order, then put on
+  var CV = window.EtchwellCovers;
+  var COVER_STEP = { '': 'To order', ordered: 'Ordered', arrived: 'Arrived', on: 'Put on' };
+  var coverOrders = function () { return S.d.requests.filter(function (r) { return r.cover && r.status !== 'dismissed'; }); };
+  var coverFile = function (r) { return 'Etchwell cover ' + r.coverName.replace(/[^A-Za-z0-9 ]/g, '') + ' ' + r.ref + '.png'; };
+  function coverRow(r, pickable) {
+    return '<div class="crow">' + (pickable ? '<input type="checkbox" class="cpick" data-cpick="' + r.id + '" aria-label="Include ' + esc(r.ref) + '">' : '')
+      + '<button class="row" type="button" data-open="req:' + r.id + '"' + cur('req:' + r.id) + '><img class="cthumb" src="' + CV.preview(r.cover) + '" alt="" width="64" height="40"><span class="rt"><b>' + esc(r.coverName) + (r.covers > 1 ? ' × ' + r.covers : '') + '</b><small>' + esc(r.ref + ' · ' + r.contact.name + (r.coverCost != null ? ' · ' + money(r.coverCost) : '')) + '</small></span></button>'
+      + (r.coverStatus === '' ? '<a class="iconbtn" href="' + CV.print(r.cover) + '" download="' + esc(coverFile(r)) + '" aria-label="Download the print file for ' + esc(r.ref) + '">' + ic('down') + '</a>' : '') + '</div>';
+  }
+  function coversView() {
+    var all = coverOrders(), by = function (st) { return all.filter(function (r) { return (r.coverStatus || '') === st; }); };
+    var todo = by(''), ordered = by('ordered'), arrived = by('arrived'), on = by('on').slice(0, 20);
+    var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
+    var spent = all.filter(function (r) { return r.coverCost != null && r.coverAt >= month.getTime(); }).reduce(function (n, r) { return n + r.coverCost; }, 0);
+    var site = S.d.settings.coverSite || 'https://vinyldisorder.com/';
+    return '<p class="sub lead">Every card order comes with a printed cover. Download the file, order it from the sticker shop, then mark it here. ' + (spent ? 'Spent on covers this month: <b>' + money(spent) + '</b>.' : '') + '</p>'
+      + '<div class="box"><b>On the sticker shop, pick:</b><ol class="clist"><li>Full cover</li><li>No chip</li><li>Matte</li><li>Background: black</li><li>Upload the file, then tap Fill</li></ol><div class="acts"><a class="btn gold" href="' + esc(site) + '" target="_blank" rel="noopener">' + ic('ext') + 'Open the sticker shop</a></div><div class="small">Several covers in one order share the shipping, so it\'s cheaper to order a few at once.</div></div>'
+      + '<h3>TO ORDER</h3>' + (todo.length ? '<div class="rows">' + todo.map(function (r) { return coverRow(r, true); }).join('') + '</div>'
+        + '<form class="box" data-form="coverbatch" novalidate><label for="cb-total" style="margin-top:0">Ordered the ticked ones? What did the whole order cost?</label><div class="acts" style="margin-top:8px"><input type="text" id="cb-total" name="total" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button></div><div class="small">Include shipping. It\'s shared across the ticked orders, so each order shows what its cover really cost.</div><div class="err" id="cb-err" role="alert" hidden style="margin-top:10px"></div></form>'
+        : '<div class="empty">' + ic('covers') + 'Nothing to order. Covers for new card orders show up here.</div>')
+      + (ordered.length ? '<h3>ORDERED, ON THE WAY</h3><div class="rows">' + ordered.map(function (r) { return coverRow(r); }).join('') + '</div>' : '')
+      + (arrived.length ? '<h3>ARRIVED, READY TO PUT ON</h3><div class="rows">' + arrived.map(function (r) { return coverRow(r); }).join('') + '</div>' : '')
+      + (on.length ? '<h3>PUT ON</h3><div class="rows">' + on.map(function (r) { return coverRow(r); }).join('') + '</div>' : '');
+  }
+  function coverBox(r) {
+    if (!r.cover) return '';
+    var g = CV.groupFor(r.type, r.item, (K.decode(r.type, r.payload) || {}).on), next = { '': 'ordered', ordered: 'arrived', arrived: 'on' }[r.coverStatus || ''];
+    return '<h3>COVER</h3><div class="box"><div class="cover-top"><img src="' + CV.preview(r.cover) + '" alt="" width="160" height="101"><div><b>' + esc(r.coverName) + (r.covers > 1 ? ' × ' + r.covers : '') + '</b><div class="small">' + esc(COVER_STEP[r.coverStatus || '']) + (r.coverCost != null ? ' · cost ' + money(r.coverCost) : '') + '</div></div></div>'
+      + '<div class="acts"><a class="btn line" href="' + CV.print(r.cover) + '" download="' + esc(coverFile(r)) + '">' + ic('down') + 'Download print file</a>'
+      + (next && !(next === 'ordered' && S.coverCost === r.id) ? '<button class="btn gold" type="button" data-coverstep="' + next + '" data-id="' + r.id + '">' + { ordered: 'Mark ordered', arrived: 'Mark arrived', on: 'Mark put on' }[next] + '</button>' : '')
+      + (r.coverStatus ? '<button class="btn line" type="button" data-coverstep="" data-id="' + r.id + '">Back to not ordered</button>' : '') + '</div>'
+      + (S.coverCost === r.id ? '<form data-form="covercost" data-id="' + r.id + '" novalidate style="margin-top:12px"><label for="cc-cost" style="margin-top:0">What did it cost, with shipping?</label><div class="acts" style="margin-top:8px"><input type="text" id="cc-cost" name="cost" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button><button class="btn line" type="button" data-act="cancelCost">Cancel</button></div><div class="err" id="cc-err" role="alert" hidden style="margin-top:10px"></div></form>' : '')
+      + (r.coverStatus === '' && g ? '<label for="cv-swap">Change the cover</label><select id="cv-swap" data-coverswap="' + r.id + '">' + CV.GROUPS[g].ids.map(function (id) { return '<option value="' + id + '"' + (id === r.cover ? ' selected' : '') + '>' + esc(CV.NAMES[id]) + '</option>'; }).join('') + '</select>' : '')
+      + '</div>';
+  }
   function customersList() {
     if (!S.d.customers.length) return '<div class="empty">' + ic('team') + 'Nobody has made an account yet. Customers sign up at etchwelltap.com/account, or after they order.</div>';
     return rowsHtml(S.d.customers.filter(function (c) { return hit('customers', [c.name, c.email, c.phone]); }), custRow, 'search', 'Nobody matches that.');
@@ -656,12 +703,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<p class="sub lead">People with an account on etchwelltap.com. Their tags, orders and plans show in their account. Plans are paid in cash or Cash App, so you add the months here.</p>'
       + (S.d.customers.length ? searchBox('customers', 'Search name, email or phone') : '') + '<div id="list">' + customersList() + '</div>';
   }
+  var ROLE = { owner: 'Theirs', gift: 'A gift to hand over', shared: 'Shared with them' };
   function custDetail(c) {
     var digits = String(c.phone || '').replace(/[^0-9+]/g, '');
     return head('<span>Account</span><span>since ' + esc(ago(c.createdAt)) + '</span>' + (c.verified ? '<i class="chip ok">Email checked</i>' : ''))
       + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</div>'
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
-      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="rows">' + c.tags.map(function (t) { return '<button class="row" type="button" data-open="card:' + esc(t.code) + '"><span class="av">' + esc(initials(t.name)) + '</span><span class="rt"><b>' + esc(t.name) + '</b><small>' + esc(t.num + ' · ' + { owner: 'Owner', gift: 'A gift to hand over', shared: 'Shared with them' }[t.role]) + '</small></span></button>'; }).join('') + '</div>' : '<div class="small">No tags in this account yet. Open a card and put it in their account, or it joins by itself when an order they placed is made.</div>')
+      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button></div>'; }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
+      + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
+      + '<div class="acts" style="margin-top:8px"><select name="role" aria-label="How it is theirs">' + [['owner', 'Theirs'], ['shared', 'Shared with them'], ['gift', 'A gift for them to hand over']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Put it in</button></div><div class="err" id="oh-err" role="alert" hidden style="margin-top:10px"></div></form>'
+      + '<h3>ORDERS</h3>' + ((c.orderList || []).length ? '<div class="box xbox">' + c.orderList.map(function (o) { return '<div class="xrow"><button class="inl" type="button" data-open="req:' + o.id + '" style="text-align:left;text-decoration:none"><b>' + esc(o.ref + ' · ' + (o.itemName || o.name)) + '</b><span>' + esc((o.qty > 1 ? o.qty + ' × ' : '') + o.name + ' · ' + ({ new: 'New', doing: 'Being made', done: 'Done', dismissed: 'Dismissed' }[o.status] || o.status)) + '</span></button><button class="btn line" type="button" data-unorder="' + o.id + '" data-cust="' + c.id + '">Take out</button></div>'; }).join('') + '</div>' : '<div class="small">No orders in this account yet.</div>')
+      + '<form class="box" data-form="orderhere" data-cust="' + c.id + '" novalidate><label for="or-ref" style="margin-top:0">Put an order in this account</label><div class="acts" style="margin-top:8px"><input type="text" id="or-ref" name="ref" placeholder="R-0012" autocomplete="off" style="max-width:150px"><button class="btn gold" type="submit">Put it in</button></div><div class="small">Its tag comes too, if it has been made.</div><div class="err" id="or-err" role="alert" hidden style="margin-top:10px"></div></form>'
       + '<h3>PLANS</h3>' + (c.plans.length ? '<div class="box xbox">' + c.plans.map(function (p) { return '<div class="xrow"><div><b>' + esc(p.name) + '</b><span>' + (p.active ? 'Paid through ' : 'Ended ') + esc(new Date(p.ends).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>' + (p.active && owner() ? '<button class="btn line" type="button" data-endplan="' + p.id + '" data-cust="' + c.id + '">End now</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="small">No plans yet.</div>')
       + '<form class="box" data-form="plan" data-cust="' + c.id + '"><label for="pl-kind">Add months they paid for</label><div class="acts" style="margin-top:8px"><select id="pl-kind" name="kind">' + PLANS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select><select name="months" aria-label="Months">' + [1, 3, 6, 12].map(function (n) { return '<option value="' + n + '">' + n + (n === 1 ? ' month' : ' months') + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Add</button></div><div class="small">Adds to the end of a plan they already have.</div></form>'
       + '<h3>PASSWORD</h3><div class="small">If they forget it, make a link and text it to them. It works once, for 24 hours.</div><div class="acts"><button class="btn line" type="button" data-resetlink="' + c.id + '">Make a reset link</button></div>'
@@ -722,7 +774,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<div class="small">Its tag opens etchwelltap.com' + esc(link) + '</div>'
       + extrasBox(c)
       + '<h3>ACCOUNT</h3>' + ((c.owners || []).length ? '<div class="box xbox">' + c.owners.map(function (o) { return '<div class="xrow"><div><b>' + esc(o.name) + '</b><span>' + esc(o.email + ' · ' + { owner: 'Owner', gift: 'A gift to hand over', shared: 'Shared with them' }[o.role]) + '</span></div><button class="btn line" type="button" data-unown="' + o.id + '" data-code="' + esc(c.code) + '">Remove</button></div>'; }).join('') + '</div>' : '<div class="small">Not in anyone\'s account yet.</div>')
-      + '<form class="box" data-form="own" data-code="' + esc(c.code) + '"><label for="own-email">Put it in an account</label><div class="acts" style="margin-top:8px"><input type="email" id="own-email" name="email" placeholder="Their account email" autocomplete="off" style="flex:1;min-width:0"><button class="btn line" type="submit">Add</button></div></form>'
+      + '<form class="box" data-form="own" data-code="' + esc(c.code) + '"><label for="own-email">Put it in an account</label><div class="acts" style="margin-top:8px"><input type="email" id="own-email" name="email" list="own-emails" placeholder="Their account email" autocomplete="off" style="flex:1;min-width:0"><datalist id="own-emails">' + S.d.customers.map(function (k) { return '<option value="' + esc(k.email) + '">' + esc(k.name) + '</option>'; }).join('') + '</datalist><button class="btn line" type="submit">Add</button></div></form>'
       + '<h3>HISTORY</h3><ul class="hist">' + (c.history || []).slice().reverse().map(function (h) { return '<li>' + HK[h.kind] + (h.by ? ' by ' + esc(h.by) : '') + ' <span>' + esc(day(h.at)) + ', ' + esc(time(h.at)) + '</span></li>'; }).join('') + '</ul>';
   }
 
@@ -803,6 +855,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + acc('fun', 'spark', 'Fun picks', st.fun.rick ? 'Rickroll set' + (st.fun.random.length ? ', ' + st.fun.random.length + ' random pranks' : ', no random pranks yet') : 'Not set', '<p class="small">What the ready-made fun tags open. Every fun tag looks these up when it is tapped, so a change here reaches every tag already sold. Leave one empty to stop offering it on Build your card.</p>'
         + '<label for="s-rick">Rickroll link</label><input type="text" id="s-rick" name="rick" value="' + esc(st.fun.rick) + '" placeholder="Paste a YouTube link" autocapitalize="off" spellcheck="false" autocomplete="off">'
         + '<label for="s-random">Random prank links <small>(one per line; each tap picks one)</small></label><textarea id="s-random" name="random" autocapitalize="off" spellcheck="false" placeholder="Paste a link, then press enter for the next one">' + esc(st.fun.random.join('\n')) + '</textarea>')
+      + acc('coversite', 'covers', 'Card covers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Covers page opens. Paste the link to its card cover page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
       + acc('backup', 'box', 'Backup', 'Download everything in one file', '<p class="small">Cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">' + ic('down') + 'Download a backup</button></div>');
   }
@@ -810,7 +863,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
   }
 
-  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, customers: customersView, deals: dealsView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, customers: customersView, deals: dealsView, covers: coversView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
   var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList, customers: customersList };
 
   // ---------------------------------------------------------------- the detail panel / sheet
@@ -902,13 +955,43 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var badLink = random.filter(function (x) { return !K.webLink(x); })[0];
     if (badLink) { open('fun'); return formErr('s-err', 'This prank link doesn\'t look like a web link: ' + badLink); }
     form.querySelector('[type=submit]').disabled = true;
-    api('PUT', '/api/settings', { share: +share, products: out, fun: { rick: rick, random: random } }).then(function () { return act(Promise.resolve(), 'Settings saved'); })
+    var coverSite = form.elements.coversite.value.trim();
+    if (coverSite && !K.webLink(coverSite)) { open('coversite'); return formErr('s-err', 'The sticker shop link doesn\'t look like a web link.'); }
+    api('PUT', '/api/settings', { share: +share, products: out, fun: { rick: rick, random: random }, coverSite: coverSite }).then(function () { return act(Promise.resolve(), 'Settings saved'); })
       .catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('s-err', e.message); });
   }
   document.addEventListener('submit', function (e) {
     var form = e.target, kind = form.dataset.form; if (!kind) return;
     e.preventDefault();
     if (kind === 'signin') return signIn(form.elements.key.value);
+    if (kind === 'ownhere') {
+      var q = form.elements.card.value.trim(), ql = q.toLowerCase(), num = (q.split(' · ')[0] || '').trim();
+      var hits = S.d.cards.filter(function (k) { return k.num === num || k.code === q.toUpperCase() || k.num + ' · ' + k.name === q || k.name.toLowerCase() === ql; });
+      if (!q) return formErr('oh-err', 'Type the tag\'s number or name.');
+      if (!hits.length) return formErr('oh-err', 'No tag matches that. Use its number, like 5-0012.');
+      if (hits.length > 1) return formErr('oh-err', hits.length + ' tags have that name. Use the number instead: ' + hits.map(function (k) { return k.num; }).join(', ') + '.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/cards/' + hits[0].code + '/owner', { customer: +form.dataset.cust, role: form.elements.role.value }).then(function () { return act(Promise.resolve(), hits[0].num + ' is in their account'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('oh-err', e.message); });
+    }
+    if (kind === 'orderhere') {
+      var ref = form.elements.ref.value.trim();
+      if (!ref) return formErr('or-err', 'Type the order number, like R-0012.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/customers/' + form.dataset.cust + '/orders', { ref: ref }).then(function () { return act(Promise.resolve(), 'Order put in their account'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('or-err', e.message); });
+    }
+    if (kind === 'covercost') {
+      var cc = cents(form.elements.cost.value);
+      if (cc === null) return formErr('cc-err', 'Type what it cost, like 8.50.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/requests/' + form.dataset.id + '/cover', { status: 'ordered', cost: cc }).then(function () { S.coverCost = null; return act(Promise.resolve(), 'Cover marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cc-err', e.message); });
+    }
+    if (kind === 'coverbatch') {
+      var ids = Array.prototype.slice.call(document.querySelectorAll('.cpick:checked')).map(function (x) { return +x.dataset.cpick; }), tot = cents(form.elements.total.value);
+      if (!ids.length) return formErr('cb-err', 'Tick the covers you ordered.');
+      if (tot === null) return formErr('cb-err', 'Type what the order cost, like 8.50.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/covers/ordered', { ids: ids, total: tot }).then(function () { return act(Promise.resolve(), ids.length === 1 ? 'Cover marked ordered' : ids.length + ' covers marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cb-err', e.message); });
+    }
     if (kind === 'deal') {
       var sale = cents(form.elements.sale.value), price = +form.dataset.price, end = dealEnds(form);
       if (sale === null) return formErr('d-err', 'Type the sale price, like 12 or 11.50, or tap a quick discount.');
@@ -951,6 +1034,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       else if ((t.name === 'product' || t.name === 'qty') && !form.dataset.touched) { var q = /^\d{1,3}$/.test(form.elements.qty.value.trim()) ? +form.elements.qty.value.trim() : 1; form.elements.price.value = dollars(unitPrice(form.elements.product.value) * Math.max(1, q)); }
     }
     if (form && form.dataset.form === 'deal') dealPreview(form);
+    if (t.dataset && t.dataset.coverswap) { var rq = find(S.d.requests, 'id', +t.dataset.coverswap); return act(api('POST', '/api/requests/' + rq.id + '/cover', { status: rq.coverStatus || '', cover: t.value }), 'Cover changed'); }
     if (form && form.dataset.form === 'settings') {
       if (t.name === 'share' && /^\d{1,3}$/.test(t.value.trim()) && +t.value <= 100) { var sh = +t.value; $('s-split').textContent = 'They keep ' + (100 - sh) + '%. A $25 card: they keep ' + money(Math.round(2500 * (100 - sh) / 100)) + ', you get ' + money(Math.round(2500 * sh / 100)) + '.'; }
       if (t.name === 'psell') t.closest('.prod').classList.toggle('off', !t.checked);
@@ -991,8 +1075,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (a === 'cancelEdit') { if (S.sel === 'neworder') return closeDetail(); S.edit = null; return renderDetail(); }
     if (a === 'csv') return ordersCsv();
     if (d.extra) return uploadExtra(d.code, d.extra);
+    if (a === 'cancelCost') { S.coverCost = null; return renderDetail(); }
+    if (d.coverstep !== undefined) {
+      if (d.coverstep === 'ordered') { S.coverCost = +d.id; renderDetail(); var ci = $('cc-cost'); if (ci) ci.focus(); return; }
+      b.disabled = true; return act(api('POST', '/api/requests/' + d.id + '/cover', { status: d.coverstep }), { arrived: 'Cover marked arrived', on: 'Cover marked put on', '': 'Cover back to not ordered' }[d.coverstep]);
+    }
     if (d.pct) { var fm = b.closest('form'), pr = +fm.dataset.price; fm.elements.sale.value = dollars(Math.round(pr * (100 - +d.pct) / 100)); dealPreview(fm); return; }
     if (d.endsale) { b.disabled = true; return act(api('PUT', '/api/deals/' + d.endsale, { sale: null }), 'Back to full price'); }
+    if (d.unorder) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/orders', { remove: +d.unorder }), 'Order taken out of their account'); }
     if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
