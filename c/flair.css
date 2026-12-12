@@ -253,10 +253,9 @@
 .deco-bunny { width: 92%; left: 4%; top: -79.8%; }
 .deco-horns { width: 80%; left: 10%; top: -14.6%; }
 .deco-flowers { width: 118%; left: -9%; top: -37.7%; }
-.deco-headphones { width: 153.7%; left: -26.9%; top: -17%; }
 .deco-butterflies { width: 56%; left: 64%; top: -30%; animation: frFlutter 5s ease-in-out infinite; }
 /* metal pieces catch the light now and then */
-.deco-crown::after, .deco-halo::after, .deco-headphones::after { content: ""; position: absolute; inset: 0; -webkit-mask: var(--src) center / 100% 100% no-repeat; mask: var(--src) center / 100% 100% no-repeat; background: linear-gradient(110deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%) 0 0 / 260% 100% no-repeat; animation: frGlint 5.5s ease-in-out infinite; }
+.deco-crown::after, .deco-halo::after { content: ""; position: absolute; inset: 0; -webkit-mask: var(--src) center / 100% 100% no-repeat; mask: var(--src) center / 100% 100% no-repeat; background: linear-gradient(110deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%) 0 0 / 260% 100% no-repeat; animation: frGlint 5.5s ease-in-out infinite; }
 .card.has-deco:not(.has-bn) { padding-top: 104px; }
 .card.has-deco-bunny:not(.has-bn) { padding-top: 116px; }
 .card.has-deco-bunny.has-bn { padding-top: 96px; }

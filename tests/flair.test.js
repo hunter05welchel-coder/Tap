@@ -135,14 +135,14 @@ const apple = http.createServer((req, res) => {
   assert.match(await p.locator('#panel').innerText(), /Style your page/);
   const pvHash = () => p.evaluate(() => decodeURIComponent(document.getElementById('pv').getAttribute('src').split('#')[1] || ''));
   await p.click('[data-pack="neon"]'); await p.waitForTimeout(300);
-  assert.match(await pvHash(), /~n0~.*bn:synth\|fr:neon\|nf:neon\|ne:glow\|bd:bolt,headphones,game\|ef:fireworks\|au:s\.j-synthwave$/);
+  assert.match(await pvHash(), /~n0~.*bn:synth\|fr:neon\|nf:neon\|ne:glow\|bd:bolt,note,game\|ef:fireworks\|au:s\.j-synthwave$/);
   assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Synthwave banner, Neon pulse frame, Fireworks effect, Synthwave jingle/);
   await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /synth|fr:neon|fireworks|au:/);
   await p.click('[data-tab="banner"]'); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 1);
   await p.click('[data-tab="avatar"]'); assert.ok(await p.locator('.fsw .mav.fr-crown .deco').count() === 1, 'frame swatches drawn with the card code');
   await p.click('[data-tab="badges"]');
   assert.strictEqual(await p.locator('.bdb[aria-pressed="true"]').count(), 3, 'the pack\'s badges are free, so they stay');
-  for (const id of ['bolt', 'headphones', 'game', 'fire', 'star', 'heart', 'crown']) await p.click('[data-badge="' + id + '"]');
+  for (const id of ['bolt', 'note', 'game', 'fire', 'star', 'heart', 'crown']) await p.click('[data-badge="' + id + '"]');
   await p.click('[data-badge="gem"]'); assert.match(await p.locator('.err').innerText(), /That's 4 already/);
   await p.click('[data-badge="fire"]'); assert.strictEqual(await p.locator('.err').count(), 0);
   await p.fill('#f-st', 'New mix out Friday');

@@ -34,9 +34,9 @@
     ['ring', 'Ring', 0], ['double', 'Double ring', 0], ['dashed', 'Stitched', 0], ['glow', 'Soft glow', 0], ['square', 'Rounded square', 0],
     ['neon', 'Neon pulse', 1], ['rainbow', 'Rainbow spin', 1], ['orbit', 'Orbiting sparkles', 1],
     ['crown', 'Crown', 1], ['halo', 'Halo', 1], ['wings', 'Angel wings', 1], ['ears', 'Cat ears', 1], ['bunny', 'Bunny ears', 1],
-    ['horns', 'Devil horns', 1], ['flowers', 'Flower crown', 1], ['headphones', 'Headphones', 1], ['butterflies', 'Butterflies', 1]
+    ['horns', 'Devil horns', 1], ['flowers', 'Flower crown', 1], ['butterflies', 'Butterflies', 1]
   ];
-  var DECOS = { crown: 1, halo: 1, wings: 1, ears: 1, bunny: 1, horns: 1, flowers: 1, headphones: 1, butterflies: 1 };
+  var DECOS = { crown: 1, halo: 1, wings: 1, ears: 1, bunny: 1, horns: 1, flowers: 1, butterflies: 1 };
   // [id, name]. Fonts for the name, all free.
   var NAME_FONTS = [['script', 'Script'], ['bubbly', 'Bubbly'], ['spooky', 'Spooky'], ['pixel', 'Pixel'], ['neon', 'Neon sign'], ['elegant', 'Elegant'], ['tall', 'Tall'], ['heavy', 'Heavy'], ['mono', 'Typewriter']];
   // [id, name, plus]
@@ -73,13 +73,13 @@
   var PACKS = [
     ['cute', 'Cutesy', 'k0', { bn: 'hearts', fr: 'ears', nf: 'bubbly', ne: 'gradient', bd: ['strawberry', 'teddy', 'sparkles'], ef: 'hearts', au: 's.j-kawaii' }],
     ['creepy', 'Creepy', 'h0', { bn: 'fog', fr: 'horns', nf: 'spooky', ne: 'flicker', bd: ['skull', 'bat', 'spider'], ef: 'bats', au: 's.j-creepy' }],
-    ['neon', 'Neon nights', 'n0', { bn: 'synth', fr: 'neon', nf: 'neon', ne: 'glow', bd: ['bolt', 'headphones', 'game'], ef: 'fireworks', au: 's.j-synthwave' }],
+    ['neon', 'Neon nights', 'n0', { bn: 'synth', fr: 'neon', nf: 'neon', ne: 'glow', bd: ['bolt', 'note', 'game'], ef: 'fireworks', au: 's.j-synthwave' }],
     ['arcade', 'Arcade', 'a0', { bn: 'pixels', fr: 'square', nf: 'pixel', ne: 'pop', bd: ['game', 'trophy', 'star'], ef: 'stars', au: 's.j-chiptune' }],
     ['galaxy', 'Galaxy', 'g0', { bn: 'stars', fr: 'orbit', nf: '', ne: 'shimmer', bd: ['planet', 'rocket', 'alien'], ef: 'stars', au: 's.j-space' }],
     ['y2k', 'Y2K', 'y0', { bn: 'holo', fr: 'butterflies', nf: 'heavy', ne: 'rainbow', bd: ['butterfly', 'sparkles', 'gem'], ef: 'confetti', au: 's.j-edm' }],
     ['cozy', 'Cozy', 'c0', { bn: 'sakura', fr: 'flowers', nf: 'elegant', ne: '', bd: ['coffee', 'blossom', 'cat'], ef: 'petals', au: 's.j-lofi' }],
     ['royal', 'Royal', '0', { bn: 'marble', fr: 'crown', nf: 'elegant', ne: 'shimmer', bd: ['crown', 'gem'], ef: 'gold', au: 's.j-royal' }],
-    ['hype', 'Hype', 'd3', { bn: 'embers', fr: 'headphones', nf: 'heavy', ne: 'glitch', bd: ['fire', 'hundred', 'money'], ef: 'cannons', au: 's.j-hiphop' }],
+    ['hype', 'Hype', 'd3', { bn: 'embers', fr: 'glow', nf: 'heavy', ne: 'glitch', bd: ['fire', 'hundred', 'money'], ef: 'cannons', au: 's.j-hiphop' }],
     ['winter', 'Winter', 'g4', { bn: 'aurora', fr: 'wings', nf: 'elegant', ne: 'glow', bd: ['sparkles', 'moon'], ef: 'snow', au: 's.j-space' }]
   ];
   var KEYS = ['bn', 'fr', 'nf', 'ne', 'bd', 'st', 'ef', 'au'];
