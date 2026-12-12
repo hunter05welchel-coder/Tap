@@ -48,3 +48,6 @@ assets/raw/img/bn-ocean.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDP
 assets/raw/img/bn-city.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020849_d3477caf-6b78-4b56-a948-edc0329329d5.png
 assets/raw/img/bn-marble.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020851_5bdac699-4cdd-4a1e-843f-86fa194c17a8.png
 assets/raw/img/bn-clouds.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020851_b734edd1-82d6-40e4-a743-30588e26365d.png
+assets/raw/img/headphones-v1.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030141_7f91155f-e4e8-44c3-aff0-73ee3ae86b4c.png
+assets/raw/img/headphones-v2.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030140_403a28f3-9aa9-4b81-9547-9f896a9f5b2f.png
+assets/raw/img/headphones-v3.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030141_3d83446a-21a8-4905-a393-967596590541.png
