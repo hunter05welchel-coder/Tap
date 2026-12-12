@@ -1,0 +1,459 @@
+// Customer accounts on etchwelltap.com: sign up with an email and password, see the tags you own, your orders,
+// your plans and how often each tag is tapped, share a tag with family, hand a gift over, and get a phone
+// notification or email when someone taps a lost pet tag or if-found tag.
+//
+// Added to the Store (index.js) as methods, so it shares the one SQLite database.
+// Passwords are stored only as salted PBKDF2 hashes; sign-in sessions only as hashes of a random token in an
+// HttpOnly cookie. Tags join an account only in ways that prove the person ordered them or was given them:
+// an order placed while signed in, an order placed on the same phone just before signing up (a one-time claim
+// in that browser), an order whose email matches an account whose email has been checked, a gift or share link
+// from the owner, or Etchwell linking it by hand. A phone number alone never claims anything, because anyone can
+// type someone else's number.
+import { makeVapid, sendPush, pushEndpointOk } from './push.js';
+
+const CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const rand = n => { const b = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of b) s += CHARS[x % CHARS.length]; return s; };
+async function sha256(text) { const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)); return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const unhex = s => new Uint8Array(String(s).match(/../g).map(h => parseInt(h, 16)));
+const ITER = 100000;   // the most PBKDF2 rounds Cloudflare Workers allow
+async function hashPass(pass, saltHex) {
+  const salt = saltHex ? unhex(saltHex) : crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: ITER }, key, 256);
+  return 'pbkdf2$' + ITER + '$' + hex(salt) + '$' + hex(bits);
+}
+async function passOk(pass, stored) {
+  const p = String(stored || '').split('$'); if (p.length !== 4) return false;
+  const again = (await hashPass(pass, p[2])).split('$')[3];
+  let diff = again.length ^ p[3].length; for (let i = 0; i < again.length; i++) diff |= again.charCodeAt(i) ^ (p[3].charCodeAt(i) || 0);
+  return diff === 0;
+}
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const DAY = 86400000;
+const PLAN_NAMES = { plus: 'Etchwell Plus', shop: 'Shop plan', care: 'Tag care' };
+const ALERT_TYPES = { p: 1, f: 1 };   // pet tags and if-found tags tell their owner when they are tapped
+const COOKIE = 'ew_s';
+const J = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const F = (status, error) => J({ error }, status);
+const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+const digits = v => String(v || '').replace(/[^0-9]/g, '');
+
+export const accountMixin = {
+  initAccounts() {
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL, phone TEXT NOT NULL, pass TEXT NOT NULL, email_alerts INTEGER NOT NULL DEFAULT 1, verified_at INTEGER, created_at INTEGER NOT NULL, seen_at INTEGER);
+      CREATE TABLE IF NOT EXISTS csessions (token_hash TEXT PRIMARY KEY, customer INTEGER NOT NULL, created_at INTEGER NOT NULL, seen_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS owners (code TEXT NOT NULL, customer INTEGER NOT NULL, role TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (code, customer));
+      CREATE INDEX IF NOT EXISTS owners_customer ON owners(customer);
+      CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, customer INTEGER, code TEXT, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
+      CREATE TABLE IF NOT EXISTS pushsubs (endpoint TEXT PRIMARY KEY, customer INTEGER NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS taps (code TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (code, day));
+      CREATE TABLE IF NOT EXISTS taplog (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, at INTEGER NOT NULL, lat REAL, lng REAL);
+      CREATE INDEX IF NOT EXISTS taplog_code ON taplog(code, at);
+      CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL, kind TEXT NOT NULL, starts INTEGER NOT NULL, ends INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER);
+      CREATE TABLE IF NOT EXISTS attempts (k TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS attempts_k ON attempts(k, at);
+    `);
+    for (const col of ['customer INTEGER', "for_whom TEXT NOT NULL DEFAULT 'me'", 'claim TEXT']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+  },
+
+  // ---- small helpers
+  mailOn() { return !!this.env.RESEND_KEY; },
+  async mail(to, subject, text) {
+    if (!this.mailOn()) return false;
+    try {
+      const r = await fetch((this.env.MAIL_API || 'https://api.resend.com') + '/emails', { method: 'POST', headers: { authorization: 'Bearer ' + this.env.RESEND_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: this.env.MAIL_FROM || 'Etchwell <hello@etchwelltap.com>', to: [to], subject, text }) });
+      return r.ok;
+    } catch (e) { return false; }
+  },
+  // Counts tries for a key; true when the limit for the window is reached. Old tries are cleared as we go.
+  limited(k, max, ms, add = true) {
+    const now = Date.now();
+    this.sql.exec('DELETE FROM attempts WHERE at < ?', now - DAY);
+    const n = (this.row('SELECT COUNT(*) AS n FROM attempts WHERE k = ? AND at > ?', k, now - ms) || {}).n;
+    if (n >= max) return true;
+    if (add) this.sql.exec('INSERT INTO attempts (k, at) VALUES (?, ?)', k, now);
+    return false;
+  },
+  tried(k) { this.sql.exec('INSERT INTO attempts (k, at) VALUES (?, ?)', k, Date.now()); },
+  async ipKey(request) { return (await sha256('etchwell-ip:' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 20); },
+  async customer(request) {
+    const m = new RegExp('(?:^|;\\s*)' + COOKIE + '=(es_[A-Z0-9]{32})').exec(request.headers.get('cookie') || '');
+    if (!m) return null;
+    const s = this.row('SELECT customer, seen_at FROM csessions WHERE token_hash = ?', await sha256(m[1]));
+    if (!s) return null;
+    const c = this.row('SELECT * FROM customers WHERE id = ?', s.customer);
+    if (c && Date.now() - s.seen_at > 3600000) { this.sql.exec('UPDATE csessions SET seen_at = ? WHERE token_hash = ?', Date.now(), await sha256(m[1])); this.sql.exec('UPDATE customers SET seen_at = ? WHERE id = ?', Date.now(), c.id); }
+    return c;
+  },
+  async session(customerId) {
+    const token = 'es_' + rand(32), now = Date.now();
+    this.sql.exec('INSERT INTO csessions (token_hash, customer, created_at, seen_at) VALUES (?, ?, ?, ?)', await sha256(token), customerId, now, now);
+    return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (60 * 86400);
+  },
+  async token(kind, customer, code, ms) {
+    const t = rand(24), now = Date.now();
+    this.sql.exec('INSERT INTO tokens (hash, kind, customer, code, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)', await sha256(t), kind, customer || null, code || null, now, now + ms);
+    return t;
+  },
+  async useToken(kind, t) {
+    if (!/^[A-Z0-9]{24}$/.test(String(t || ''))) return null;
+    const row = this.row('SELECT * FROM tokens WHERE hash = ? AND kind = ?', await sha256(t), kind);
+    if (!row || row.used_at || row.expires_at < Date.now()) return null;
+    return row;
+  },
+  spend(row) { this.sql.exec('UPDATE tokens SET used_at = ? WHERE hash = ?', Date.now(), row.hash); },
+  customerOut(c) { return { id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at }; },
+  activePlan(customerId, kind) { return this.row('SELECT * FROM plans WHERE customer = ? AND kind = ? AND starts <= ? AND ends > ? ORDER BY ends DESC', customerId, kind, Date.now(), Date.now()); },
+  // A tag joins an account. Being given or sold a tag outranks having it shared with you.
+  linkCard(code, customerId, role) {
+    const old = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', code, customerId);
+    if (!old) this.sql.exec('INSERT INTO owners (code, customer, role, since) VALUES (?, ?, ?, ?)', code, customerId, role, Date.now());
+    else if (old.role === 'shared' && role !== 'shared') this.sql.exec('UPDATE owners SET role = ? WHERE code = ? AND customer = ?', role, code, customerId);
+  },
+  // An order now belongs to this customer: its card joins their account too if it has been made.
+  takeRequest(r, customerId) {
+    this.sql.exec('UPDATE requests SET customer = ?, claim = NULL WHERE id = ?', customerId, r.id);
+    if (r.card_code && r.item !== 'change') this.linkCard(r.card_code, customerId, r.for_whom === 'gift' ? 'gift' : 'owner');
+  },
+  // Orders sent from this browser before they had an account, and orders whose email matches their checked email.
+  async adoptOrders(c, claims) {
+    let n = 0;
+    for (const t of (Array.isArray(claims) ? claims : []).slice(0, 20)) {
+      if (!/^[A-Z0-9]{24}$/.test(String(t))) continue;
+      const r = this.row('SELECT * FROM requests WHERE claim = ? AND customer IS NULL', await sha256(t));
+      if (r) { this.takeRequest(r, c.id); n++; }
+    }
+    if (c.verified_at) for (const r of this.rows('SELECT * FROM requests WHERE customer IS NULL AND lower(contact_email) = ?', c.email)) { this.takeRequest(r, c.id); n++; }
+    return n;
+  },
+  // Called by the order form: who is ordering, and a one-time claim for orders from people without an account yet.
+  async orderOwner(request, body) {
+    const c = await this.customer(request), forWhom = body && body.forWhom === 'gift' ? 'gift' : 'me';
+    if (c) return { customer: c.id, forWhom, claim: null, claimHash: null };
+    const claim = rand(24);
+    return { customer: null, forWhom, claim, claimHash: await sha256(claim) };
+  },
+  // The order form puts a guest order with a checked account email straight into that account.
+  matchVerified(email) { const e = String(email || '').toLowerCase(); return e ? this.row('SELECT id FROM customers WHERE email = ? AND verified_at IS NOT NULL', e) : null; },
+
+  // ---- taps: counted for the owner's stats, and a lost alert for pet and if-found tags
+  async tapped(request, code, card) {
+    const viewer = await this.customer(request);
+    const own = viewer ? !!this.row('SELECT 1 AS x FROM owners WHERE code = ? AND customer = ?', code, viewer.id) : false;
+    const now = Date.now(), day = Math.floor(now / DAY);
+    if (!own) {
+      this.sql.exec('INSERT INTO taps (code, day, n) VALUES (?, ?, 1) ON CONFLICT(code, day) DO UPDATE SET n = n + 1', code, day);
+      this.sql.exec('INSERT INTO taplog (code, at) VALUES (?, ?)', code, now);
+      this.sql.exec('DELETE FROM taplog WHERE code = ? AND id NOT IN (SELECT id FROM taplog WHERE code = ? ORDER BY id DESC LIMIT 200)', code, code);
+    }
+    const watched = !!ALERT_TYPES[card.type] && !!this.row('SELECT 1 AS x FROM owners WHERE code = ?', code);
+    if (watched && !own && !this.limited('alert:' + code, 1, 3 * 60000)) {
+      const name = card.name || 'your tag';
+      this.later(this.alert(code, card.type === 'p' ? 'Someone tapped ' + name + '’s tag' : 'Someone tapped the tag on ' + name,
+        card.type === 'p' ? 'They may have found ' + name + '. If they share where they are, you’ll get that too.' : 'Whoever has it may be trying to get it back to you.', '/account/#tag=' + code));
+    }
+    return { found: watched && !own };
+  },
+  later(p) { try { this.ctx.waitUntil(p.catch(() => {})); } catch (e) { p.catch(() => {}); } },
+  async vapid() {
+    const r = this.row("SELECT v FROM settings WHERE k = 'vapid'");
+    if (r) return JSON.parse(r.v);
+    const v = await makeVapid();
+    this.sql.exec("INSERT INTO settings (k, v) VALUES ('vapid', ?)", JSON.stringify(v));
+    return v;
+  },
+  // Tells everyone on a tag: a notification on each phone they turned alerts on for, and an email if they want it.
+  async alert(code, title, body, link) {
+    const people = this.rows('SELECT c.* FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ?', code);
+    if (!people.length) return 0;
+    const vapid = await this.vapid(), origin = this.env.SITE || 'https://etchwelltap.com';
+    let sent = 0;
+    for (const c of people) {
+      for (const s of this.rows('SELECT * FROM pushsubs WHERE customer = ?', c.id)) {
+        try {
+          const st = await sendPush(s, { title, body, url: link, tag: 'tag-' + code }, vapid, 'https://etchwelltap.com');
+          if (st === 404 || st === 410) this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ?', s.endpoint); else if (st < 300) sent++;
+        } catch (e) { /* one phone failing doesn't stop the rest */ }
+      }
+      if (c.email_alerts && c.verified_at && await this.mail(c.email, title, body + '\n\n' + (/^https?:/.test(link) ? link : origin + link) + '\n\nYou get these because a tag in your Etchwell account was tapped. Turn them off in your account.')) sent++;
+    }
+    return sent;
+  },
+
+  // ---- the account pages' API (and the two public pieces: the push key, and a finder sharing where they are)
+  async accountApi(request, url, path, method) {
+    if (!(path.startsWith('/api/account') || path.startsWith('/api/found/') || path === '/api/push/key')) return null;
+    const readJson = async () => { try { return await request.json(); } catch { return null; } };
+    const origin = request.headers.get('origin');
+    if (method !== 'GET' && origin && origin !== url.origin) return F(403, 'This request came from another site.');
+    if (method === 'GET' && path === '/api/push/key') return J({ key: (await this.vapid()).pub });
+
+    let m = /^\/api\/found\/([A-Z0-9]{10})$/.exec(path);
+    if (m && method === 'POST') {
+      const card = this.row('SELECT code, type, name, off_at FROM cards WHERE code = ?', m[1]);
+      if (!card || card.off_at || !ALERT_TYPES[card.type] || !this.row('SELECT 1 AS x FROM owners WHERE code = ?', card.code)) return F(404, 'This tag isn’t set up for that.');
+      const b = await readJson() || {}, lat = Number(b.lat), lng = Number(b.lng);
+      if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) return F(400, 'That location didn’t come through. Try again.');
+      if (this.limited('found:' + card.code, 6, 10 * 60000) || this.limited('foundip:' + await this.ipKey(request), 10, 3600000)) return F(429, 'Thank you, the owner has your location already.');
+      const la = Math.round(lat * 1e5) / 1e5, lo = Math.round(lng * 1e5) / 1e5;
+      this.sql.exec('INSERT INTO taplog (code, at, lat, lng) VALUES (?, ?, ?, ?)', card.code, Date.now(), la, lo);
+      const name = card.name || 'your tag';
+      this.later(this.alert(card.code, card.type === 'p' ? name + '’s finder shared where they are' : 'The finder of ' + name + ' shared where they are', 'Tap to open the map.', 'https://www.google.com/maps?q=' + la + ',' + lo));
+      return J({ ok: true });
+    }
+
+    if (!path.startsWith('/api/account')) return null;
+    const ip = await this.ipKey(request);
+    if (method === 'POST' && path === '/api/account/signup') {
+      const b = await readJson() || {};
+      const name = str(b.name, 80), email = str(b.email, 200).toLowerCase(), phone = str(b.phone, 40), pass = String(b.password || '');
+      if (!name) return F(400, 'Add your name.');
+      if (!EMAIL.test(email)) return F(400, 'That email doesn’t look right.');
+      if (pass.length < 8) return F(400, 'Use at least 8 characters for your password.');
+      if (pass.length > 200) return F(400, 'That password is too long.');
+      if (this.limited('signup:' + ip, 5, 3600000)) return F(429, 'A few accounts were made from here already. Try again in an hour.');
+      if (this.row('SELECT id FROM customers WHERE email = ?', email)) return F(409, 'There’s already an account with that email. Log in instead.');
+      this.sql.exec('INSERT INTO customers (email, name, phone, pass, created_at) VALUES (?, ?, ?, ?, ?)', email, name, phone, await hashPass(pass), Date.now());
+      const c = this.row('SELECT * FROM customers WHERE email = ?', email);
+      const adopted = await this.adoptOrders(c, b.claims);
+      if (this.mailOn()) { const t = await this.token('verify', c.id, null, 7 * DAY); this.later(this.mail(email, 'Check your email for Etchwell', 'Hi ' + name + ',\n\nTap this link to confirm this is your email. It also brings in any orders you placed with it.\n\n' + url.origin + '/account/#verify=' + t + '\n\nIf you didn’t make an Etchwell account, you can ignore this.')); }
+      this.log(null, 'account', name + ' made an account', 'C' + c.id);
+      return J({ me: this.customerOut(c), adopted }, 201, { 'set-cookie': await this.session(c.id) });
+    }
+    if (method === 'POST' && path === '/api/account/login') {
+      const b = await readJson() || {}, email = str(b.email, 200).toLowerCase(), pass = String(b.password || '');
+      if (this.limited('login:' + email, 8, 15 * 60000, false) || this.limited('loginip:' + ip, 30, 15 * 60000, false)) return F(429, 'Too many tries. Wait 15 minutes, then try again.');
+      const c = this.row('SELECT * FROM customers WHERE email = ?', email);
+      if (!c || !(await passOk(pass, c.pass))) { this.tried('login:' + email); this.tried('loginip:' + ip); return F(401, 'That email and password don’t match.'); }
+      const adopted = await this.adoptOrders(c, b.claims);
+      return J({ me: this.customerOut(c), adopted }, 200, { 'set-cookie': await this.session(c.id) });
+    }
+    if (method === 'POST' && path === '/api/account/forgot') {
+      const b = await readJson() || {}, email = str(b.email, 200).toLowerCase();
+      if (!this.mailOn()) return J({ mail: false });
+      if (EMAIL.test(email) && !this.limited('forgot:' + email, 3, 3600000) && !this.limited('forgotip:' + ip, 10, 3600000)) {
+        const c = this.row('SELECT * FROM customers WHERE email = ?', email);
+        if (c) { const t = await this.token('reset', c.id, null, 3600000); await this.mail(email, 'Reset your Etchwell password', 'Hi ' + c.name + ',\n\nTap this link to choose a new password. It works for one hour.\n\n' + url.origin + '/account/#reset=' + t + '\n\nIf you didn’t ask for this, you can ignore it. Your password stays the same.'); }
+      }
+      return J({ mail: true });   // the same answer whether or not there is an account, so nobody can fish for emails
+    }
+    if (method === 'POST' && path === '/api/account/reset') {
+      const b = await readJson() || {}, pass = String(b.password || '');
+      const t = await this.useToken('reset', b.token);
+      if (!t) return F(400, 'This reset link has expired or was already used. Ask for a new one.');
+      if (pass.length < 8 || pass.length > 200) return F(400, 'Use at least 8 characters for your password.');
+      this.spend(t);
+      this.sql.exec('UPDATE customers SET pass = ? WHERE id = ?', await hashPass(pass), t.customer);
+      this.sql.exec('DELETE FROM csessions WHERE customer = ?', t.customer);   // signs out every other phone
+      const c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
+      return J({ me: this.customerOut(c) }, 200, { 'set-cookie': await this.session(c.id) });
+    }
+    if (method === 'POST' && path === '/api/account/verify') {
+      const b = await readJson() || {}, t = await this.useToken('verify', b.token);
+      if (!t) return F(400, 'This link has expired or was already used.');
+      this.spend(t);
+      this.sql.exec('UPDATE customers SET verified_at = ? WHERE id = ?', Date.now(), t.customer);
+      const c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
+      return J({ verified: true, adopted: await this.adoptOrders(c, []) });
+    }
+
+    // ---- signed in from here
+    const me = await this.customer(request);
+    if (!me && method === 'GET' && (path === '/api/account/me' || path === '/api/account')) return J({ me: null });   // pages ask quietly whether someone is logged in
+    if (!me) return F(401, 'Log in to see your account.');
+    if (method === 'POST' && path === '/api/account/logout') {
+      const m2 = new RegExp('(?:^|;\\s*)' + COOKIE + '=(es_[A-Z0-9]{32})').exec(request.headers.get('cookie') || '');
+      if (m2) this.sql.exec('DELETE FROM csessions WHERE token_hash = ?', await sha256(m2[1]));
+      return J({ ok: true }, 200, { 'set-cookie': COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
+    }
+    if (method === 'GET' && path === '/api/account') return J(this.accountOut(me));
+    if (method === 'GET' && path === '/api/account/me') return J({ me: this.customerOut(me), plus: !!this.activePlan(me.id, 'plus') });
+    if (method === 'PUT' && path === '/api/account/me') {
+      const b = await readJson() || {}, name = b.name !== undefined ? str(b.name, 80) : me.name, phone = b.phone !== undefined ? str(b.phone, 40) : me.phone;
+      if (!name) return F(400, 'Add your name.');
+      this.sql.exec('UPDATE customers SET name = ?, phone = ?, email_alerts = ? WHERE id = ?', name, phone, b.emailAlerts === undefined ? me.email_alerts : (b.emailAlerts ? 1 : 0), me.id);
+      return J(this.accountOut(this.row('SELECT * FROM customers WHERE id = ?', me.id)));
+    }
+    if (method === 'POST' && path === '/api/account/password') {
+      const b = await readJson() || {}, next = String(b.next || '');
+      if (this.limited('pass:' + me.id, 8, 15 * 60000)) return F(429, 'Too many tries. Wait 15 minutes, then try again.');
+      if (!(await passOk(String(b.current || ''), me.pass))) return F(401, 'Your current password isn’t right.');
+      if (next.length < 8 || next.length > 200) return F(400, 'Use at least 8 characters for your new password.');
+      this.sql.exec('UPDATE customers SET pass = ? WHERE id = ?', await hashPass(next), me.id);
+      return J({ ok: true });
+    }
+    if (method === 'POST' && path === '/api/account/delete') {
+      const b = await readJson() || {};
+      if (!(await passOk(String(b.password || ''), me.pass))) return F(401, 'Your password isn’t right.');
+      for (const t of ['csessions', 'owners', 'pushsubs', 'tokens']) this.sql.exec('DELETE FROM ' + t + ' WHERE customer = ?', me.id);
+      this.sql.exec('UPDATE requests SET customer = NULL WHERE customer = ?', me.id);
+      this.sql.exec('DELETE FROM customers WHERE id = ?', me.id);
+      this.log(null, 'account', me.name + ' deleted their account');
+      return J({ ok: true }, 200, { 'set-cookie': COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
+    }
+    if (method === 'POST' && path === '/api/account/verify/send') {
+      if (!this.mailOn()) return F(400, 'Email isn’t set up yet.');
+      if (me.verified_at) return J({ ok: true });
+      if (this.limited('verify:' + me.id, 3, 3600000)) return F(429, 'We sent a few already. Check your inbox and spam folder.');
+      const t = await this.token('verify', me.id, null, 7 * DAY);
+      await this.mail(me.email, 'Check your email for Etchwell', 'Hi ' + me.name + ',\n\nTap this link to confirm this is your email.\n\n' + url.origin + '/account/#verify=' + t);
+      return J({ ok: true });
+    }
+    if (method === 'POST' && path === '/api/account/orders/claim') {
+      const b = await readJson() || {};
+      return J({ adopted: await this.adoptOrders(me, b.claims) });
+    }
+    // phone notifications
+    if (method === 'POST' && path === '/api/account/push') {
+      const b = await readJson() || {}, endpoint = str(b.endpoint, 800), keys = b.keys || {};
+      if (!pushEndpointOk(endpoint, this.env.PUSH_TEST)) return F(400, 'This browser’s notifications aren’t supported.');
+      if (!/^[A-Za-z0-9_-]{80,100}$/.test(String(keys.p256dh || '')) || !/^[A-Za-z0-9_-]{20,24}$/.test(String(keys.auth || ''))) return F(400, 'This browser’s notifications aren’t supported.');
+      if ((this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n >= 10) this.sql.exec('DELETE FROM pushsubs WHERE endpoint = (SELECT endpoint FROM pushsubs WHERE customer = ? ORDER BY created_at LIMIT 1)', me.id);
+      this.sql.exec('INSERT INTO pushsubs (endpoint, customer, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(endpoint) DO UPDATE SET customer = excluded.customer, p256dh = excluded.p256dh, auth = excluded.auth', endpoint, me.id, keys.p256dh, keys.auth, Date.now());
+      return J({ ok: true, phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n });
+    }
+    if (method === 'POST' && path === '/api/account/push/off') {
+      const b = await readJson() || {};
+      this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ? AND customer = ?', str(b.endpoint, 800), me.id);
+      return J({ ok: true });
+    }
+    if (method === 'POST' && path === '/api/account/push/test') {
+      if (this.limited('pushtest:' + me.id, 5, 3600000)) return F(429, 'Try again in a little while.');
+      const vapid = await this.vapid(); let sent = 0;
+      for (const s of this.rows('SELECT * FROM pushsubs WHERE customer = ?', me.id)) { try { const st = await sendPush(s, { title: 'Alerts are on', body: 'This is how Etchwell lets you know when one of your tags is tapped.', url: '/account/', tag: 'test' }, vapid, 'https://etchwelltap.com'); if (st < 300) sent++; if (st === 404 || st === 410) this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ?', s.endpoint); } catch (e) { } }
+      return J({ sent });
+    }
+    // gift and share links
+    if (method === 'POST' && path === '/api/account/claim') {
+      const b = await readJson() || {}, t = await this.useToken(b.kind === 'share' ? 'share' : 'gift', b.token);
+      if (!t) return F(400, 'This link has expired or was already used. Ask for a new one.');
+      const card = this.row('SELECT * FROM cards WHERE code = ?', t.code), giver = this.row('SELECT name FROM customers WHERE id = ?', t.customer);
+      if (!card) return F(404, 'That tag no longer exists.');
+      if (t.customer === me.id) return F(400, 'This link is for someone else to open. Send it to them.');
+      if (t.kind === 'gift') {
+        if (!this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", card.code, t.customer)) return F(400, 'This gift was already handed over.');
+        this.spend(t);
+        this.sql.exec('DELETE FROM owners WHERE code = ?', card.code);   // a clean handover: the new owner decides who else sees it
+        this.linkCard(card.code, me.id, 'owner');
+        this.log(null, 'account', (giver ? giver.name : 'Someone') + ' handed ' + card.num + ' (' + card.name + ') to ' + me.name, card.code);
+      } else {
+        if (!this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role = 'owner'", card.code, t.customer)) return F(400, 'This link no longer works. Ask for a new one.');
+        this.spend(t);
+        this.linkCard(card.code, me.id, 'shared');
+      }
+      return J({ ok: true, kind: t.kind, name: card.name, from: giver ? giver.name : '' });
+    }
+    m = /^\/api\/account\/tags\/([A-Z0-9]{10})\/(give|share|remove|change)$/.exec(path);
+    if (m && method === 'POST') {
+      const mine = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', m[1], me.id), card = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
+      if (!mine || !card) return F(404, 'That tag isn’t in your account.');
+      const b = await readJson() || {};
+      if (m[2] === 'give') {
+        if (mine.role === 'shared') return F(403, 'Only its owner can hand this tag over.');
+        return J({ link: url.origin + '/account/#claim=' + await this.token('gift', me.id, card.code, 30 * DAY), days: 30 });
+      }
+      if (m[2] === 'share') {
+        if (mine.role !== 'owner') return F(403, mine.role === 'gift' ? 'Hand this gift over first. Its new owner can share it.' : 'Only its owner can share this tag.');
+        return J({ link: url.origin + '/account/#share=' + await this.token('share', me.id, card.code, 7 * DAY), days: 7 });
+      }
+      if (m[2] === 'remove') {
+        const who = Number(b.customer) || me.id;
+        if (who !== me.id && mine.role !== 'owner') return F(403, 'Only its owner can remove people.');
+        if (who === me.id && mine.role !== 'shared') return F(400, 'You own this tag. Hand it over to someone instead.');
+        this.sql.exec("DELETE FROM owners WHERE code = ? AND customer = ? AND role = 'shared'", card.code, who);
+        return J(this.accountOut(me));
+      }
+      // asking for a change to what the tag says or opens: it goes to Etchwell like an order
+      const note = str(b.note, 1000);
+      if (!note) return F(400, 'Tell us what you’d like changed.');
+      if (this.limited('change:' + me.id, 10, DAY)) return F(429, 'You’ve sent a lot of changes today. Try again tomorrow.');
+      this.sql.exec("INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, card_code) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'new', 'change', 1, ?, ?)",
+        card.type, card.name, card.payload, me.name, me.phone, me.email, note, Date.now(), 'account:' + me.id, me.id, card.code);
+      const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+      this.log(null, 'request', me.name + ' asked for a change to ' + card.num + ' (' + card.name + ') from their account', 'R' + id);
+      return J({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
+    }
+    return F(404, 'Unknown request');
+  },
+
+  // Everything the account page shows.
+  accountOut(me) {
+    const now = Date.now(), today = Math.floor(now / DAY);
+    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
+      const byDay = {}; for (const r of this.rows('SELECT day, n FROM taps WHERE code = ? AND day > ?', t.code, today - 14)) byDay[r.day] = r.n;
+      const days = []; for (let d = today - 13; d <= today; d++) days.push(byDay[d] || 0);
+      const loc = this.row('SELECT at, lat, lng FROM taplog WHERE code = ? AND lat IS NOT NULL AND at > ? ORDER BY id DESC', t.code, now - 7 * DAY);
+      return {
+        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, since: t.since, alerts: !!ALERT_TYPES[t.type],
+        taps: { total: (this.row('SELECT COALESCE(SUM(n), 0) AS n FROM taps WHERE code = ?', t.code) || {}).n, week: days.slice(7).reduce((a, b) => a + b, 0), days, last: (this.row('SELECT MAX(at) AS at FROM taplog WHERE code = ?', t.code) || {}).at || null },
+        location: loc ? { at: loc.at, lat: loc.lat, lng: loc.lng } : null,
+        people: t.role === 'owner' ? this.rows("SELECT c.id, c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role = 'shared'", t.code) : [],
+        owner: t.role === 'shared' ? ((this.row("SELECT c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role IN ('owner', 'gift')", t.code) || {}).name || '') : ''
+      };
+    });
+    const orders = this.rows('SELECT * FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 60', me.id).map(r => {
+      const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
+      const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
+      return { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
+        logged: !!sale, paid: !!(sale && sale.paid), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
+    });
+    const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
+    return { me: this.customerOut(me), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans };
+  },
+
+  // ---- for the shop's dev side (signed in with a staff key)
+  async staffAccountApi(me, owner, request, url, path, method) {
+    const readJson = async () => { try { return await request.json(); } catch { return null; } };
+    const out = c => Object.assign(this.customerOut(c), { createdAt: c.created_at, seenAt: c.seen_at,
+      tags: this.rows('SELECT o.role, c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ?', c.id),
+      plans: this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', c.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= Date.now() && p.ends > Date.now(), note: p.note })),
+      orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n });
+    if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });
+    let m = /^\/api\/customers\/(\d+)\/(reset|plans|plans\/(\d+)\/end)$/.exec(path);
+    if (m && method === 'POST') {
+      const c = this.row('SELECT * FROM customers WHERE id = ?', +m[1]);
+      if (!c) return F(404, 'No such customer');
+      if (m[2] === 'reset') {
+        const t = await this.token('reset', c.id, null, DAY);
+        this.log(me.id, 'account', 'Made a password reset link for ' + c.name);
+        return J({ link: url.origin + '/account/#reset=' + t, hours: 24 });
+      }
+      if (m[3]) {
+        if (!owner) return F(403, 'Only the owner can end plans');
+        this.sql.exec('UPDATE plans SET ends = ? WHERE id = ? AND customer = ? AND ends > ?', Date.now(), +m[3], c.id, Date.now());
+        this.log(me.id, 'account', 'Ended a plan for ' + c.name);
+        return J({ customer: out(c) });
+      }
+      const b = await readJson() || {}, kind = String(b.kind || ''), months = Number(b.months);
+      if (!PLAN_NAMES[kind]) return F(400, 'Choose a plan');
+      if (!(Number.isInteger(months) && months >= 1 && months <= 36)) return F(400, 'Choose how many months, from 1 to 36');
+      const now = Date.now(), cur = this.activePlan(c.id, kind), add = months * 30 * DAY;
+      if (cur) this.sql.exec('UPDATE plans SET ends = ? WHERE id = ?', cur.ends + add, cur.id);
+      else this.sql.exec('INSERT INTO plans (customer, kind, starts, ends, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)', c.id, kind, now, now + add, str(b.note, 200), now, me.id);
+      this.log(me.id, 'account', (cur ? 'Extended ' : 'Started ') + PLAN_NAMES[kind] + ' for ' + c.name + ' by ' + months + (months === 1 ? ' month' : ' months'));
+      return J({ customer: out(c) });
+    }
+    m = /^\/api\/cards\/([A-Z0-9]{10})\/owner$/.exec(path);
+    if (m && method === 'POST') {
+      const card = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
+      if (!card) return F(404, 'No card with that code');
+      const b = await readJson() || {};
+      if (b.remove) { this.sql.exec('DELETE FROM owners WHERE code = ? AND customer = ?', card.code, Number(b.remove)); return J({ card: this.cardOut(card) }); }
+      const email = str(b.email, 200).toLowerCase(), c = this.row('SELECT * FROM customers WHERE email = ?', email);
+      if (!c) return F(404, 'No account with that email. Ask them to sign up at etchwelltap.com/account first.');
+      this.linkCard(card.code, c.id, 'owner');
+      this.log(me.id, 'account', 'Put ' + card.num + ' (' + card.name + ') in ' + c.name + '’s account', card.code);
+      return J({ card: this.cardOut(card) });
+    }
+    return null;
+  },
+  ownersOf(code) { return this.rows('SELECT c.id, c.name, c.email, o.role FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ?', code); },
+  requestCustomer(r) {
+    if (!r.customer) return null;
+    const c = this.row('SELECT id, name, email FROM customers WHERE id = ?', r.customer);
+    return c ? { id: c.id, name: c.name, email: c.email, plus: !!this.activePlan(c.id, 'plus') } : null;
+  },
+};

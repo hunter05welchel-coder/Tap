@@ -262,6 +262,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
   if (askType && KINDS[askType[1]] && (S.step === 0 || S.type !== askType[1])) { S.type = askType[1]; S.step = 1; }
   function save() { try { localStorage.setItem('ew.build', JSON.stringify(S)); } catch (e) { } }
+  // Logged in on etchwelltap.com? Then the order goes in their account, and their details fill themselves in.
+  var ME = null;
+  fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.me) return;
+    ME = j.me; var c = S.contact || (S.contact = { name: '', phone: '', email: '' });
+    if (!String(c.name || '').trim()) c.name = ME.name; if (!String(c.phone || '').trim()) c.phone = ME.phone || ''; if (!String(c.email || '').trim()) c.email = ME.email;
+    if (S.step === 3) render();
+  }).catch(function () { });
   function card() {
     var d = S.data[S.type] || (S.data[S.type] = { links: [] });
     if (!Array.isArray(d.links)) d.links = [];
@@ -529,13 +537,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
         + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
         + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
+        + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
+        + (S.forWhom === 'gift' ? '<p class="sub" style="margin-top:8px">It goes in your account first. When you\'re ready, send them a link from your account and it moves to theirs, with its alerts.</p>' : '')
         + '<h2 style="margin-top:28px">Where can we reach you?</h2><p class="sub">We\'ll text you to confirm your card, the price and how you\'re paying.</p>'
+        + (ME ? '<div class="note" style="margin-top:0">You\'re logged in as <b>' + esc(ME.email) + '</b>. This order goes in your account.</div>' : '<p class="sub"><a href="/account/?back=build">Log in</a> to keep this order in your account. You can also make an account after you send it.</p>')
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
         + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, by cash or Cash App.</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>';
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.</p>'
+        + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/">Open your account</a><button class="btn line" type="button" id="again">Build another</button></div></div>'
+          : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }
     if (errMsg) h += '<div class="err" role="alert">' + esc(errMsg) + '</div>';
     panel.innerHTML = h;
@@ -608,6 +621,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (!F.webLink(lv)) { errMsg = lv ? 'That link doesn\'t look right. Copy it with the app\'s Share button and paste it here.' : 'Paste your song\'s link first.'; render(); return; }
       setFx('au', 'l.' + lv.replace(/^https?:\/\//i, '')); errMsg = ''; render(); return;
     }
+    if (b.dataset.for) { S.forWhom = b.dataset.for === 'gift' ? 'gift' : 'me'; save(); render(); refocus('[data-for="' + S.forWhom + '"]'); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
   back.addEventListener('click', function () { var st = stepsOf(); go(st[Math.max(0, st.indexOf(S.step) - 1)]); });
@@ -625,13 +639,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (!String(c.name).trim()) { errMsg = 'Add your name so we know who to ask for.'; return render(); }
     if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so we can reach you.'; return render(); }
     if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
-    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, website: (document.getElementById('f-website') || {}).value || '' };
-    fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, forWhom: S.forWhom === 'gift' ? 'gift' : 'me', website: (document.getElementById('f-website') || {}).value || '' };
+    fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         sending = false; next.disabled = false;
         if (!res.ok) { errMsg = res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render(); }
-        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1 }; save(); go(4);
+        if (res.j.claim) { try { var cl = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(cl)) cl = []; cl.push(res.j.claim); localStorage.setItem('ew.claims', JSON.stringify(cl.slice(-20))); } catch (e) { } }
+        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account }; save(); go(4);
       })
       .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
   }

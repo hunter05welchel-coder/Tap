@@ -7,7 +7,12 @@ Etchwell's customer pages, served at https://etchwelltap.com by Cloudflare.
 - `shop/` products page (built by `shop/build.js`), also the homepage
 - `404.html` shown for any address that doesn't exist
 - `build/` Build your card, where customers send a request; `dev/` the dev side for orders, money and the team
-- `c/flair.js` and `c/flair.css` profile styles: themes, banners, frames, name styles, badges, status, opening effects and intro sounds. Options marked Plus are Profile Plus. Etchwell's own sounds go in `c/snd/` (turn on `SOUNDS_READY` in flair.js once they are there)
-- `worker/` the server for `/api/*`; song search asks Apple Music (`SONG_API` overrides it for local tests)
+- `c/flair.js` and `c/flair.css` profile styles: themes, layouts, covers, frames, type, nameplates, status, effects and intro sounds. Options marked Plus are Profile Plus
+- `account/` customer accounts: their tags, orders, plans, tap counts and lost alerts; `sw.js` shows the alerts on their phone
+- `worker/` the server for `/api/*`; song search asks Apple Music (`SONG_API` overrides it for local tests). `worker/accounts.js` is accounts, `worker/push.js` phone notifications
+
+Accounts are optional for ordering. A tag joins an account only through proof: an order placed while logged in, a guest order from the same phone (a one-time claim kept on that phone), an email the customer has confirmed, a gift or share link, or Etchwell adding it on the dev side. A phone number alone never does, because anyone can type anyone's number.
+
+Account emails (confirm your email, password resets, email alerts) need a Resend API key in the `RESEND_KEY` repository secret, with etchwelltap.com verified in Resend. Without it, phone notifications still work, and Etchwell makes password reset links on the dev side.
 
 `prank/` is the fake-hack prank page. It is not served on etchwelltap.com; it stays on the old GitHub Pages address (gh-pages branch).

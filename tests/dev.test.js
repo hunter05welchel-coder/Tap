@@ -34,7 +34,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   await p.click('[data-act=continue]'); await until(/Good (morning|afternoon|evening), Hunter/);
   assert.deepStrictEqual((await p.locator('#tabbar button').allInnerTexts()).map(t => t.trim()), ['Today', 'Requests', 'Orders', 'Money', 'More'], 'phone tab bar');
   await p.click('#tabbar [data-act=more]'); await sheetOpen();
-  assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(t => t.split('\n')[0].trim()), ['Cards', 'Team', 'Activity', 'Settings', 'Refresh', 'Copy my key', 'Sign out']);
+  assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(t => t.split('\n')[0].trim()), ['Cards', 'Accounts', 'Team', 'Activity', 'Settings', 'Refresh', 'Copy my key', 'Sign out']);
   await close();
   assert.ok((await call('POST', '/api/setup', { name: 'Mallory' })).error.length > 0, 'setup closes for good');
 
@@ -208,7 +208,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   // ---- Dana's view: her own orders and money; no team or settings
   await p.fill('#k', dana2.slice(0, 9) + ' ' + dana2.slice(9)); await p.click('[data-form=signin] [type=submit]'); await until(/Good (morning|afternoon|evening), Dana/);
   t = await view(); assert.ok(/\$20\s*Yours to keep so far/.test(t) && /\$0\s*You owe Hunter/.test(t), 'Dana today\n' + t);
-  await p.click('#tabbar [data-act=more]'); await sheetOpen(); assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(x => x.split('\n')[0].trim()), ['Cards', 'Activity', 'Refresh', 'Copy my key', 'Sign out']); await close();
+  await p.click('#tabbar [data-act=more]'); await sheetOpen(); assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(x => x.split('\n')[0].trim()), ['Cards', 'Accounts', 'Activity', 'Refresh', 'Copy my key', 'Sign out']); await close();
   await tab('orders'); t = await view(); assert.ok(/Eve/.test(t) && /Rex owner/.test(t) && !/Ann Lee/.test(t) && !/Rosa/.test(t), 'only her orders');
   await open('Eve'); assert.match(await det(), /You keep \$20, Hunter's share \$5/); await close();
   await tab('money'); t = await view();

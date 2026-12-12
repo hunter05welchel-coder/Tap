@@ -243,7 +243,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 /* a social card's link buttons: the name of the place, with the handle underneath */
 .hub button { width: 100%; cursor: pointer; display: block; }
 .hub button.save { border: 0; }
-.hub a span, .hub button span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.hub a span, .hub button span, .spot button span { display: block; margin-top: 6px; font-size: .86em; font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .hub .save { margin-top: 24px; }
 
 /* ------------------------------------------------------------------ emergency info card
@@ -301,6 +301,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
   @keyframes glint { from { background-position: 130% 0; } to { background-position: var(--sheen) 0; } }
 }
+.spot { margin-top: 14px; }
+.spot button { cursor: pointer; }
+.spot button:disabled { opacity: .6; }
+.spot-said:empty { display: none; }
+.spot-said { margin-top: 10px; text-align: center; font-size: 15px; }
 </style>
 <link rel="stylesheet" href="flair.css">
 </head>
@@ -563,14 +568,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
         var fam = d.owner ? d.owner.trim().split(/\s+/)[0] : 'my family';
         if (tel(d.phone)) { btn('Call ' + fam, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I have found ' + d.name + '. ')); }
         if (tel(d.phone2)) btn('Call a second number', d.phone2, 'tel:' + tel(d.phone2));
-        rest.appendChild(btns);
+        rest.appendChild(btns); shareSpot(rest, d.name);
         if (d.notes) { rest.appendChild(el('p', 'bio note-h', 'Good to know')); say(d.notes, 'msg'); }
       } else if (kind === 'f') {
         say(d.bio || 'If you have found this, please get in touch so it can find its way home. Thank you.', 'msg');
         var who = d.owner ? d.owner.trim().split(/\s+/)[0] : 'the owner';
         if (tel(d.phone)) { btn('Call ' + who, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I found ' + d.name + '. ')); }
         if (/^[^\s@]+@[^\s@]+$/.test(d.email)) btn('Send an email', d.email, 'mailto:' + d.email + '?subject=' + encodeURIComponent('Found: ' + d.name));
-        rest.appendChild(btns);
+        rest.appendChild(btns); shareSpot(rest, d.name);
       } else {
         say(d.msg, 'msg');
         if (webUrl(d.link)) { btn(d.linklabel || 'Open your surprise', '', webUrl(d.link)); rest.appendChild(btns); }
@@ -720,12 +725,33 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     var shop = el('a', null, 'See Etchwell'); shop.href = '../shop/'; acts.appendChild(shop);
     box.appendChild(acts); app.appendChild(box);
   }
+  // A pet tag or if-found tag in someone's Etchwell account: the owner was just told it was tapped, and the finder
+  // can send where they are with one tap. Only shown when the owner has an account, and never to the owner.
+  var FOUND = null;
+  function shareSpot(rest, name) {
+    if (!FOUND || !navigator.geolocation) return;
+    var box = el('div', 'spot'), b = el('button', 'ghost', 'Share where you are with the owner');
+    b.type = 'button'; b.appendChild(el('span', null, 'Sends your location once, so they know where to come'));
+    var said = el('p', 'bio spot-said'); said.setAttribute('role', 'status');
+    b.onclick = function () {
+      b.disabled = true; said.textContent = 'Finding where you are…';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        fetch('/api/found/' + FOUND, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (res.ok) { b.remove(); said.textContent = 'Sent. ' + (name ? name + '\'s owner' : 'The owner') + ' has your location now. Thank you for helping.'; }
+            else { b.disabled = false; said.textContent = res.j.error || 'That didn\'t send. Try again.'; }
+          }).catch(function () { b.disabled = false; said.textContent = 'That didn\'t send. Check your signal and try again.'; });
+      }, function (e) { b.disabled = false; said.textContent = e.code === 1 ? 'Your phone didn\'t share your location. You can still call or text above.' : 'Your location couldn\'t be found. Try again outside, or call or text above.'; }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    };
+    box.appendChild(b); box.appendChild(said); rest.appendChild(box);
+  }
   function loadCard(code) {
     app.textContent = ''; app.appendChild(el('div', 'empty', 'Opening card…'));
     fetch('/api/card/' + code, { cache: 'no-store' }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
-      if (res.status === 200 && res.j.payload) draw(res.j.payload);
+      if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; draw(res.j.payload); }
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });
       else notice('This card has not been set up yet', 'If you just bought it, it may still be on its way. Text Etchwell and it will be sorted.');

@@ -132,10 +132,12 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 }
 @media (max-width: 370px) { .item { padding: 14px 12px 12px; } h3 { font-size: 20px; } .price b { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } .reveal .item { opacity: 1; transform: none; } }
+.acct { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; margin-left: auto; color: var(--ink, #f3ebda); font-size: 15px; text-decoration: none; }
+.acct + .btn { margin-left: 4px; }
 </style>
 </head>
 <body>
-<header class="bar"><div class="wrap"><a class="brand" href="./"><img src="../c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="../build/">Build yours</a></div></header>
+<header class="bar"><div class="wrap"><a class="brand" href="./"><img src="../c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="acct" href="../account/" id="acct">Log in</a><a class="btn gold sm" href="../build/">Build yours</a></div></header>
 <main>
 <section class="hero wrap">
 <div>
@@ -333,6 +335,8 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('on')) close(); });
 })();
+
+  if (/^https?:/.test(location.protocol)) fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.me) document.getElementById('acct').textContent = 'Your account'; }).catch(function () { });
 </script>
 </body>
 </html>

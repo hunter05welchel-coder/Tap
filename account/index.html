@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Your account · Etchwell</title>
+<meta name="description" content="Your Etchwell tags, orders, plans and lost alerts.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="manifest" href="/account/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/c/img/icon-192.png">
+<style>
+@font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #0b0b0c; --panel: #141415; --panel2: #1b1b1d; --ink: #f3ebda; --mute: #aba28f; --gold: #cfa953; --gold-2: #f0dca0; --line: rgba(207, 169, 83, .26); --hair: rgba(255, 255, 255, .08); --ok: #6fcf8e; --bad: #ff8a7a;
+  --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", "Avenir Next", system-ui, sans-serif; --ease: cubic-bezier(.2, .8, .2, 1); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 17px/1.55 var(--sans); overflow-x: hidden; }
+a { color: var(--gold-2); }
+.bar { position: sticky; top: 0; z-index: 30; background: rgba(11, 11, 12, .82); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+.bar .wrap { display: flex; align-items: center; gap: 12px; min-height: 62px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; margin-right: auto; min-height: 44px; }
+.brand img { width: 32px; height: 32px; display: block; }
+.brand b { font: 600 16px/1 var(--serif); letter-spacing: .32em; color: var(--gold-2); }
+main.wrap { padding: 34px 20px calc(90px + env(safe-area-inset-bottom)); }
+h1 { margin: 0 0 8px; font: 500 clamp(38px, 10vw, 54px)/1.02 var(--serif); letter-spacing: -.01em; }
+h2 { margin: 40px 0 14px; font: 500 30px/1.1 var(--serif); }
+.lede { margin: 0 0 22px; color: var(--mute); font-size: 17.5px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; font: 500 16px/1 var(--sans); text-decoration: none; cursor: pointer; transition: transform .15s var(--ease), border-color .2s; }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -14px rgba(207, 169, 83, .8); }
+.btn.line { border: 1px solid var(--line); color: var(--gold-2); background: rgba(255, 255, 255, .02); }
+.btn.sm { min-height: 40px; padding: 0 14px; font-size: 15px; border-radius: 12px; }
+.btn.quiet { color: var(--mute); background: none; padding: 0 6px; }
+.btn.danger { border: 1px solid rgba(255, 138, 122, .35); color: var(--bad); background: none; }
+.acts { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+label { display: block; margin: 16px 0 7px; font-size: 15px; color: var(--mute); }
+input[type=text], input[type=email], input[type=tel], input[type=password], textarea { width: 100%; min-height: 52px; padding: 13px 15px; border: 1px solid var(--hair); border-radius: 13px; background: var(--panel2); color: var(--ink); font: 400 17px/1.3 var(--sans); }
+textarea { min-height: 96px; resize: vertical; }
+input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
+.check { display: flex; gap: 11px; align-items: flex-start; margin-top: 16px; color: var(--ink); font-size: 16px; cursor: pointer; }
+.check input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
+.hint { margin: 8px 0 0; font-size: 14.5px; color: var(--mute); }
+.box { margin-top: 14px; padding: 18px; border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); }
+.box.gold { border-color: var(--line); background: linear-gradient(160deg, rgba(207, 169, 83, .12), rgba(207, 169, 83, .03)); }
+.err { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 138, 122, .1); color: #ffc2b8; font-size: 15.5px; }
+.msg { margin: 0 0 18px; padding: 13px 15px; border-radius: 13px; background: rgba(111, 207, 142, .1); color: #c9f0d6; font-size: 15.5px; }
+.tabs { display: flex; gap: 6px; padding: 5px; border-radius: 15px; background: var(--panel); border: 1px solid var(--hair); }
+.tabs button { flex: 1; min-height: 44px; border: 0; border-radius: 11px; background: none; color: var(--mute); font: 500 16px/1 var(--sans); cursor: pointer; }
+.tabs button[aria-selected="true"] { background: var(--panel2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.tag { position: relative; margin-top: 14px; padding: 18px 18px 16px; border: 1px solid var(--hair); border-radius: 20px; background: var(--panel); }
+.tag .top { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--mute); }
+.tag .top .kind { margin-right: auto; }
+.chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-style: normal; background: rgba(255, 255, 255, .06); color: var(--ink); white-space: nowrap; }
+.chip.gold { background: rgba(207, 169, 83, .16); color: var(--gold-2); }
+.chip.ok { background: rgba(111, 207, 142, .14); color: #bfeccc; }
+.chip.mute { color: var(--mute); }
+.tag h3 { margin: 6px 0 12px; font: 500 30px/1.05 var(--serif); overflow-wrap: anywhere; }
+.stats { display: flex; align-items: flex-end; gap: 14px; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 38px; flex: none; }
+.bars i { width: 6px; min-height: 2px; border-radius: 2px; background: rgba(207, 169, 83, .32); }
+.bars i.today { background: var(--gold); }
+.stats p { margin: 0; font-size: 15px; color: var(--mute); }
+.stats b { color: var(--ink); font-weight: 600; }
+.where { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 13px; border-radius: 13px; background: rgba(111, 207, 142, .08); font-size: 15px; }
+.where a { margin-left: auto; white-space: nowrap; }
+.people { margin-top: 12px; font-size: 15px; color: var(--mute); }
+.people div { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.people span { margin-right: auto; color: var(--ink); }
+.panel { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.linkbox { padding: 12px 14px; border-radius: 12px; background: var(--panel2); font-size: 14.5px; word-break: break-all; user-select: all; }
+.order { display: grid; gap: 4px; padding: 15px 0; border-bottom: 1px solid var(--hair); }
+.order:last-child { border-bottom: 0; }
+.order .t { display: flex; align-items: baseline; gap: 10px; }
+.order .t b { margin-right: auto; font-weight: 500; }
+.order small { color: var(--mute); font-size: 14px; }
+.steps { display: flex; gap: 6px; margin-top: 8px; }
+.steps span { flex: 1; padding-top: 7px; border-top: 3px solid rgba(255, 255, 255, .1); font-size: 12.5px; color: var(--mute); }
+.steps span.on { border-color: var(--gold); color: var(--ink); }
+.plan { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.plan:last-child { border-bottom: 0; }
+.plan div { flex: 1; }
+.plan b { display: block; font-weight: 500; }
+.plan small { color: var(--mute); font-size: 14.5px; }
+.empty { padding: 22px 18px; border: 1px dashed var(--hair); border-radius: 18px; color: var(--mute); font-size: 15.5px; }
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 50; max-width: calc(100% - 40px); padding: 12px 18px; border-radius: 14px; background: #f3ebda; color: #17130a; font-size: 15.5px; opacity: 0; pointer-events: none; transform: translate(-50%, 16px); transition: transform .35s var(--ease), opacity .25s; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.skel { height: 120px; margin-top: 14px; border-radius: 20px; background: linear-gradient(100deg, var(--panel) 30%, var(--panel2) 50%, var(--panel) 70%) 0 0 / 300% 100%; animation: sk 1.4s linear infinite; }
+@keyframes sk { to { background-position: -300% 0; } }
+.fade { animation: up .5s var(--ease) both; }
+@keyframes up { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .fade, .skel { animation: none; } }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap"><a class="brand" href="/shop/" aria-label="Etchwell home"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn line sm" href="/build/">Order</a></div></header>
+<main class="wrap" id="app" aria-live="polite"><div class="skel"></div><div class="skel"></div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="/build/kinds.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.EtchwellKinds || { KINDS: {} }, app = document.getElementById('app');
+  var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
+  var PHONE = '386 631 4592', SMS = '3866314592';
+  // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : '' }; })();
+  var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function api(method, path, body) {
+    return fetch(path, { method: method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; } return j; }); });
+  }
+  var toastT;
+  function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
+  function claims() { try { var a = JSON.parse(localStorage.getItem('ew.claims') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function clearClaims() { try { localStorage.removeItem('ew.claims'); } catch (e) { } }
+  function kindName(t) { return (K.KINDS[t] && K.KINDS[t].label) || 'Tag'; }
+  function ago(ts) {
+    if (!ts) return '';
+    var s = (Date.now() - ts) / 1000;
+    if (s < 60) return 'just now';
+    if (s < 3600) { var m = Math.round(s / 60); return m + (m === 1 ? ' minute ago' : ' minutes ago'); }
+    if (s < 86400) { var h = Math.round(s / 3600); return h + (h === 1 ? ' hour ago' : ' hours ago'); }
+    if (s < 172800) return 'yesterday';
+    if (s < 30 * 86400) return Math.round(s / 86400) + ' days ago';
+    return day(ts);
+  }
+  function day(ts) { return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function setHash(h) { try { history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); } catch (e) { } }
+
+  // ---------------------------------------------------------------- signed out
+  function signedOut() {
+    var pending = H.kind === 'claim' || H.kind === 'share';
+    var h = '<h1>Your Etchwell account</h1><p class="lede">Keep track of the tags you own, your orders and plans, and get an alert when someone taps a lost pet tag or if-found tag.</p>';
+    if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
+    if (pending) h += '<div class="box gold" style="margin-bottom:18px"><b>' + (H.kind === 'claim' ? 'Someone is giving you a tag.' : 'Someone is sharing a tag with you.') + '</b><p class="hint">Log in or make an account, and it goes straight into it.</p></div>';
+    if (claims().length && !pending) h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
+    if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+    if (S.forgot) {
+      h += '<h2 style="margin-top:6px">Forgot your password?</h2><form id="f-forgot"><label for="fg-email">Your account email</label><input type="email" id="fg-email" autocomplete="email" required><div class="acts"><button class="btn gold" type="submit">Send me a reset link</button><button class="btn quiet" type="button" data-act="back">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+      return app.innerHTML = h;
+    }
+    h += '<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="login" aria-selected="' + (S.tab === 'login') + '">Log in</button><button type="button" role="tab" data-tab="signup" aria-selected="' + (S.tab === 'signup') + '">Create account</button></div>';
+    if (S.tab === 'login') h += '<form id="f-login"><label for="l-email">Email</label><input type="email" id="l-email" autocomplete="email" required><label for="l-pass">Password</label><input type="password" id="l-pass" autocomplete="current-password" required><div class="acts"><button class="btn gold" type="submit">Log in</button><button class="btn quiet" type="button" data-act="forgot">Forgot your password?</button></div>';
+    else h += '<form id="f-signup"><label for="s-name">Your name</label><input type="text" id="s-name" autocomplete="name" required><label for="s-email">Email</label><input type="email" id="s-email" autocomplete="email" required><label for="s-phone">Phone <span style="opacity:.7">(optional)</span></label><input type="tel" id="s-phone" autocomplete="tel"><label for="s-pass">Password</label><input type="password" id="s-pass" autocomplete="new-password" minlength="8" required><p class="hint">At least 8 characters.</p><div class="acts"><button class="btn gold" type="submit">Create account</button></div><p class="hint">We keep your name, email and phone to run your orders and alerts, and nothing else.</p>';
+    h += (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+    app.innerHTML = h;
+  }
+  function signedIn(j) {
+    clearClaims(); S.err = '';
+    var next = function () { if (BACK) { location.href = BACK; return; } load(); };
+    if (H.kind === 'claim' || H.kind === 'share') {
+      var kind = H.kind === 'claim' ? 'gift' : 'share', t = H.value; H = { kind: '' }; setHash('');
+      return api('POST', '/api/account/claim', { kind: kind, token: t }).then(function (r) { S.msg = (kind === 'gift' ? r.name + ' is yours now' : r.name + ' is shared with you now') + (r.from ? ', from ' + r.from + '.' : '.'); next(); }, function (e) { S.msg = ''; S.err = e.message; next(); });
+    }
+    if (j && j.adopted) S.msg = j.adopted === 1 ? 'Your order is in your account now.' : 'Your ' + j.adopted + ' orders are in your account now.';
+    next();
+  }
+
+  // ---------------------------------------------------------------- signed in
+  function load() {
+    return api('GET', '/api/account').then(function (d) {
+      if (!d.me) { S.data = null; if (H.kind === 'new' || claims().length) S.tab = 'signup'; return signedOut(); }
+      S.data = d; home(); pushCheck();
+    }).catch(function (e) {
+      if (e.status === 401) { S.data = null; signedOut(); }
+      else app.innerHTML = '<div class="err" role="alert">' + esc(e.message) + '</div><div class="acts"><button class="btn line" type="button" data-act="retry">Try again</button></div>';
+    });
+  }
+  function tagHtml(t) {
+    var max = Math.max.apply(null, t.taps.days.concat([1])), role = { gift: '<i class="chip gold">A gift to hand over</i>', shared: '<i class="chip">Shared by ' + esc(t.owner || 'its owner') + '</i>' }[t.role] || '';
+    var h = '<article class="tag fade" id="tag-' + t.code + '"><div class="top"><span class="kind">' + esc(kindName(t.type)) + ' · ' + esc(t.num) + '</span>' + role + (t.off ? '<i class="chip mute">Switched off</i>' : '') + '</div><h3>' + esc(t.name) + '</h3>';
+    h += '<div class="stats"><div class="bars" aria-hidden="true">' + t.taps.days.map(function (n, i) { return '<i' + (i === 13 ? ' class="today"' : '') + ' style="height:' + Math.max(2, Math.round(n / max * 38)) + 'px"></i>'; }).join('') + '</div>'
+      + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
+    if (t.location) h += '<div class="where"><span>Whoever found it shared where they were, ' + esc(ago(t.location.at)) + '.</span><a href="https://www.google.com/maps?q=' + t.location.lat + ',' + t.location.lng + '" target="_blank" rel="noopener">Open map</a></div>';
+    if (t.alerts) h += '<p class="hint">' + (S.push === 'on' || S.data.phones ? 'You\'ll get an alert when someone else taps it.' : 'Turn on alerts at the top to hear when someone taps it.') + '</p>';
+    h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>'
+      + (t.role !== 'shared' ? '<button class="btn line sm" type="button" data-change="' + t.code + '">Ask for a change</button>' : '')
+      + (t.role === 'owner' ? '<button class="btn line sm" type="button" data-share="' + t.code + '">Share</button>' : '')
+      + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>') + '</div>';
+    if (t.people.length) h += '<div class="people"><div style="min-height:0">Shared with</div>' + t.people.map(function (p) { return '<div><span>' + esc(p.name) + '</span><button class="btn quiet sm" type="button" data-unshare="' + p.id + '" data-code="' + t.code + '">Remove</button></div>'; }).join('') + '</div>';
+    var open = S.open[t.code];
+    if (open === 'change') h += '<form class="panel" data-changeform="' + t.code + '"><label for="ch-' + t.code + '">What would you like changed?</label><textarea id="ch-' + t.code + '" maxlength="1000" placeholder="New phone number, a different link, a new photo…" required></textarea><p class="hint">We\'ll text you to confirm. The first change in 30 days is free, then $5 a change' + (activePlan('plus') ? ', but changes are included in your Etchwell Plus' : '') + '.</p><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Cancel</button></div></form>';
+    if (open === 'link' && S.link && S.link.code === t.code) h += '<div class="panel"><b>' + (S.link.kind === 'gift' ? 'Send this link to the person it\'s for.' : 'Send this link to the person you\'re sharing with.') + '</b><p class="hint">' + (S.link.kind === 'gift' ? 'When they open it and log in, ' + esc(t.name) + ' moves to their account and leaves yours. ' : 'They\'ll see it in their account and get its alerts too. ') + 'It works once, for ' + S.link.days + ' days.</p><div class="linkbox" style="margin-top:10px">' + esc(S.link.url) + '</div><div class="acts">' + (navigator.share ? '<button class="btn gold sm" type="button" data-sendlink="1">Send it</button>' : '') + '<button class="btn line sm" type="button" data-copylink="1">Copy link</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Done</button></div></div>';
+    return h + '</article>';
+  }
+  function activePlan(kind) { return ((S.data && S.data.plans) || []).filter(function (p) { return p.active && p.kind === kind; })[0]; }
+  function orderHtml(o) {
+    var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
+    var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
+      : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
+    var pay = o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
+    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + '</div>';
+  }
+  function home() {
+    var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
+    var h = '<h1 class="fade">Hi, ' + esc(me.name.split(/\s+/)[0]) + '</h1><p class="lede">' + esc(me.email) + '</p>';
+    if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
+    if (S.err) h += '<div class="err" role="alert" style="margin:0 0 18px">' + esc(S.err) + '</div>';
+    if (d.mail && !me.verified) h += '<div class="box gold" style="margin-bottom:6px"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
+    // lost alerts
+    h += '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
+      + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';
+    h += '<h2>My tags</h2>' + (d.tags.length ? d.tags.map(tagHtml).join('') : '<div class="empty">Tags you order while you\'re logged in show up here once they\'re made. A tag someone gives you or shares with you shows up here too.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>');
+    h += '<h2>Orders</h2>' + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.</div>');
+    var plans = d.plans;
+    h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
+      + (plans.some(function (p) { return p.active; }) ? '' : '<div class="plan"><div><b>Etchwell Plus</b><small>Unlimited changes to all your tags, and every Plus style on every page.</small></div></div><div class="plan"><div><b>Shop plan</b><small>For counter stands and stickers: change your menu, Wi-Fi or specials any time, and worn stickers replaced.</small></div></div><div class="plan"><div><b>Tag care</b><small>Replacements after the first year, and a new one if you lose it.</small></div></div>')
+      + '<p class="hint">Want a plan, or more time on one? Call or text us at <a href="sms:' + SMS + '">' + PHONE + '</a>.</p></div>';
+    // details
+    h += '<h2>Your details</h2><form class="box" id="f-me"><label for="m-name" style="margin-top:0">Name</label><input type="text" id="m-name" value="' + esc(me.name) + '" autocomplete="name" required><label for="m-phone">Phone</label><input type="tel" id="m-phone" value="' + esc(me.phone) + '" autocomplete="tel"><p class="hint">To change your email, call or text us.</p><div class="acts"><button class="btn line sm" type="submit">Save</button></div></form>'
+      + '<form class="box" id="f-pass"><label for="p-cur" style="margin-top:0">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required><label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn line sm" type="submit">Change password</button></div></form>'
+      + '<div class="acts" style="margin-top:22px"><button class="btn line" type="button" data-act="logout">Log out</button><button class="btn quiet" type="button" data-act="delete">Delete my account</button></div>'
+      + (S.del ? '<form class="box" id="f-delete"><b>Delete your account?</b><p class="hint">Your tags keep working. They just leave your account, and you stop getting alerts. Your orders stay with us so we can still help with them.</p><label for="d-pass">Your password</label><input type="password" id="d-pass" autocomplete="current-password" required><div class="acts"><button class="btn danger sm" type="submit">Delete it</button><button class="btn quiet sm" type="button" data-act="nodelete">Keep it</button></div></form>' : '');
+    app.innerHTML = h;
+    if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
+  }
+
+  // ---------------------------------------------------------------- phone notifications
+  function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  var iOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+  function pushHtml() {
+    if (S.push === 'on') return '<div class="acts"><i class="chip ok" style="align-self:center">On for this phone</i><button class="btn line sm" type="button" data-act="pushtest">Send a test</button><button class="btn quiet sm" type="button" data-act="pushoff">Turn off</button></div>';
+    if (S.push === 'blocked') return '<p class="hint" style="color:var(--ink)">Notifications are blocked for this site. Allow them in your browser\'s site settings, then come back.</p>';
+    if (S.push === 'none') return iOS && !standalone ? '<p class="hint" style="color:var(--ink)">On iPhone, add this page to your Home Screen first: tap Share, then Add to Home Screen. Open Etchwell from there and turn alerts on.</p>' : '<p class="hint" style="color:var(--ink)">This browser can\'t show notifications. Try Chrome' + (S.data && S.data.mail ? ', or use email alerts' : '') + '.</p>';
+    return '<div class="acts"><button class="btn gold sm" type="button" data-act="pushon">Turn on alerts for this phone</button></div>';
+  }
+  function pushCheck() {
+    if (!pushSupported()) { S.push = 'none'; return paintAlerts(); }
+    navigator.serviceWorker.getRegistration('/').then(function (reg) { return reg ? reg.pushManager.getSubscription() : null; }).then(function (sub) {
+      S.push = sub ? 'on' : Notification.permission === 'denied' ? 'blocked' : 'off'; paintAlerts();
+      if (sub) api('POST', '/api/account/push', sub.toJSON()).catch(function () { });   // keeps this phone tied to whoever is logged in
+    }).catch(function () { S.push = 'off'; paintAlerts(); });
+  }
+  function paintAlerts() { if (S.data) home(); }
+  function b64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var bin = atob(s), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+  function pushOn(b) {
+    b.disabled = true;
+    var reg;
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (r) { reg = r; return navigator.serviceWorker.ready; })
+      .then(function () { return Notification.requestPermission(); })
+      .then(function (p) { if (p !== 'granted') { var e = new Error(p === 'denied' ? 'Notifications are blocked. Allow them in your browser\'s site settings.' : 'Notifications weren\'t allowed.'); e.quiet = true; throw e; } return api('GET', '/api/push/key'); })
+      .then(function (k) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(k.key) }); })
+      .then(function (sub) { return api('POST', '/api/account/push', sub.toJSON()); })
+      .then(function () { S.push = 'on'; toast('Alerts are on for this phone'); load(); })
+      .catch(function (e) { b.disabled = false; S.push = Notification.permission === 'denied' ? 'blocked' : 'off'; S.err = e.message || 'Alerts couldn\'t be turned on here.'; home(); });
+  }
+  function pushOff() {
+    navigator.serviceWorker.getRegistration('/').then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return api('POST', '/api/account/push/off', { endpoint: ep }); });
+    }).then(function () { S.push = 'off'; toast('Alerts are off for this phone'); load(); }).catch(function (e) { toast(e.message); });
+  }
+
+  // ---------------------------------------------------------------- events
+  function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
+  function busy(form, on) { var b = form.querySelector('[type=submit]'); if (b) b.disabled = on; }
+  document.addEventListener('submit', function (e) {
+    var f = e.target; e.preventDefault(); S.err = ''; S.msg = '';
+    var done = function (p, after) {
+      busy(f, true);
+      return p.then(function (j) { busy(f, false); return after(j); }, function (x) {
+        busy(f, false);
+        if (x.status === 401 && S.data && !/password/i.test(x.message)) { S.data = null; S.msg = ''; S.err = 'You were logged out. Log in again.'; return signedOut(); }
+        var box = f.querySelector('.err'); if (!box) { box = document.createElement('div'); box.className = 'err'; box.setAttribute('role', 'alert'); f.appendChild(box); }
+        box.textContent = x.message; var inp = f.querySelector('input[type=password]'); if (inp && /password/i.test(x.message)) { inp.select(); }
+      });
+    };
+    if (f.id === 'f-login') return done(api('POST', '/api/account/login', { email: val('l-email'), password: val('l-pass'), claims: claims() }), signedIn);
+    if (f.id === 'f-signup') return done(api('POST', '/api/account/signup', { name: val('s-name'), email: val('s-email'), phone: val('s-phone'), password: val('s-pass'), claims: claims() }), signedIn);
+    if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
+    if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
+    if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });
+    if (f.id === 'f-pass') return done(api('POST', '/api/account/password', { current: val('p-cur'), next: val('p-new') }), function () { toast('Password changed'); home(); });
+    if (f.id === 'f-delete') return done(api('POST', '/api/account/delete', { password: val('d-pass') }), function () { S.data = null; S.del = false; S.msg = 'Your account is deleted.'; S.tab = 'login'; signedOut(); });
+    if (f.dataset.changeform) { var code = f.dataset.changeform; return done(api('POST', '/api/account/tags/' + code + '/change', { note: f.querySelector('textarea').value }), function (j) { S.open[code] = ''; S.msg = 'Change sent (' + j.ref + '). We\'ll text you to confirm.'; load(); }); }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'emailAlerts') api('PUT', '/api/account/me', { emailAlerts: e.target.checked }).then(function (d) { S.data = d; toast(e.target.checked ? 'Email alerts on' : 'Email alerts off'); }, function (x) { toast(x.message); });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b || b.disabled || b.type === 'submit') return;
+    var d = b.dataset, a = d.act;
+    if (d.tab) { S.tab = d.tab; S.err = ''; return signedOut(); }
+    if (a === 'forgot') { S.forgot = true; S.err = ''; return signedOut(); }
+    if (a === 'back') { S.forgot = false; S.err = ''; return signedOut(); }
+    if (a === 'retry') return load();
+    if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
+    if (a === 'delete') { S.del = true; return home(); }
+    if (a === 'nodelete') { S.del = false; return home(); }
+    if (a === 'verify') { b.disabled = true; return api('POST', '/api/account/verify/send', {}).then(function () { toast('Sent. Check your inbox.'); }, function (x) { toast(x.message); b.disabled = false; }); }
+    if (a === 'pushon') return pushOn(b);
+    if (a === 'pushoff') return pushOff();
+    if (a === 'pushtest') { b.disabled = true; return api('POST', '/api/account/push/test', {}).then(function (j) { b.disabled = false; toast(j.sent ? 'Test sent' : 'That didn\'t reach this phone. Turn alerts off and on again.'); }, function (x) { b.disabled = false; toast(x.message); }); }
+    if (d.change) { S.open[d.change] = S.open[d.change] === 'change' ? '' : 'change'; home(); var ta = document.getElementById('ch-' + d.change); if (ta) ta.focus(); return; }
+    if (d.closepanel) { S.open[d.closepanel] = ''; S.link = null; return home(); }
+    if (d.give || d.share) {
+      var code = d.give || d.share; b.disabled = true;
+      return api('POST', '/api/account/tags/' + code + '/' + (d.give ? 'give' : 'share'), {}).then(function (j) { S.link = { code: code, url: j.link, days: j.days, kind: d.give ? 'gift' : 'share' }; S.open[code] = 'link'; home(); }, function (x) { b.disabled = false; toast(x.message); });
+    }
+    if (d.copylink && S.link) return (navigator.clipboard ? navigator.clipboard.writeText(S.link.url) : Promise.reject()).then(function () { toast('Link copied'); }, function () { toast('Press and hold the link to copy it'); });
+    if (d.sendlink && S.link) return navigator.share({ title: 'Etchwell', text: S.link.kind === 'gift' ? 'I got you something. Open this to add it to your Etchwell account:' : 'Open this to see it in your Etchwell account:', url: S.link.url }).catch(function () { });
+    if (d.unshare || d.leave) {
+      var c2 = d.code || d.leave; b.disabled = true;
+      return api('POST', '/api/account/tags/' + c2 + '/remove', d.unshare ? { customer: +d.unshare } : {}).then(function () { toast(d.leave ? 'Removed from your account' : 'Removed'); load(); }, function (x) { b.disabled = false; toast(x.message); });
+    }
+  });
+
+  // ---------------------------------------------------------------- start
+  if (H.kind === 'verify') {
+    var vt = H.value; H = { kind: '' }; setHash('');
+    api('POST', '/api/account/verify', { token: vt }).then(function (j) { S.msg = 'Your email is confirmed.' + (j.adopted ? ' Orders you placed with it are in your account now.' : ''); load(); }, function (x) { S.err = x.message; load(); });
+  } else if (H.kind === 'reset') signedOut();
+  else if (H.kind === 'claim' || H.kind === 'share') {
+    api('GET', '/api/account/me').then(function (j) { if (j.me) signedIn(null); else { S.tab = 'signup'; signedOut(); } }, function () { S.tab = 'signup'; signedOut(); });
+  } else load();
+})();
+</script>
+</body>
+</html>

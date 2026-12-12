@@ -249,6 +249,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .xrow span { display: block; font-size: 14px; opacity: .7; }
 .xrow img { width: 54px; height: 40px; object-fit: cover; border-radius: 8px; }
 .xrow .btn { margin: 0; }
+.inl { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -275,6 +276,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var P = {
     today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', requests: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     cards: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>', money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18"/>',
+    customers: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.5 1.8-2.2 3.2-2.2s2.6.7 3.2 2.2M14.5 10h3.5M14.5 13.5h2.5"/>',
     team: '<circle cx="9" cy="8" r="3.4"/><path d="M3 20c.4-3.4 2.9-5.6 6-5.6s5.6 2.2 6 5.6"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.6M18 14.6c1.8.8 2.8 2.7 3 5.4"/>', activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>', more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     refresh: '<path d="M20 11.5A8 8 0 1 0 17.7 17"/><path d="M20 4.5v7h-7"/>', plus: '<path d="M12 5v14M5 12h14"/>', down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -351,9 +353,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 
   // ---------------------------------------------------------------- data
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [] };
       S.err = ''; render();
     }).catch(fail);
   }
@@ -369,7 +371,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['customers', 'Accounts'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -507,6 +509,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '')
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
+      + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers Profile Plus and changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
+      + (r.forWhom === 'gift' ? '<div class="small" style="color:var(--gold-2)">A gift: it waits in their account until they hand it over with a link.</div>' : '')
+      + (r.item === 'change' && r.cardCode ? '<div class="small" style="color:var(--gold-2)">A change to a card they own, asked for from their account.</div>' : '')
       + (r.wantsPhoto ? '<div class="small" style="color:var(--gold-2)">Wants a photo or logo on it: ask them to send it.</div>' : '')
       + (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '')
       + '<h3>THEIR ANSWERS</h3><dl>' + K.answers(r.type, r.payload).map(function (a) { return '<dt>' + esc(a[0]) + '</dt><dd>' + esc(a[1]) + '</dd>'; }).join('') + '</dl>'
@@ -589,6 +594,33 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!S.d.cards.length) return '<div class="empty">' + ic('cards') + 'No cards online yet. Cards saved in Tagsmith while signed in show up here.</div>';
     return rowsHtml(S.d.cards.filter(function (c) { return hit('cards', [c.num, c.name, kindName(c.type), c.updatedBy]); }), cardRow, 'search', 'No cards match.');
   }
+  // ---------------------------------------------------------------- Accounts: customers who signed up on etchwelltap.com
+  var PLANS = [['plus', 'Etchwell Plus'], ['shop', 'Shop plan'], ['care', 'Tag care']];
+  function custRow(c) {
+    var on = c.plans.filter(function (p) { return p.active; });
+    return '<button class="row" type="button" data-open="cust:' + c.id + '"' + cur('cust:' + c.id) + '><span class="av">' + esc(initials(c.name)) + '</span>'
+      + '<span class="rt"><b>' + esc(c.name) + '</b><small>' + esc(c.email + ' · ' + c.tags.length + (c.tags.length === 1 ? ' tag' : ' tags')) + '</small></span>'
+      + '<span class="rr">' + (on.length ? '<i class="chip ok">' + esc(on.map(function (p) { return p.name; }).join(', ')) + '</i>' : '') + '</span></button>';
+  }
+  function customersList() {
+    if (!S.d.customers.length) return '<div class="empty">' + ic('team') + 'Nobody has made an account yet. Customers sign up at etchwelltap.com/account, or after they order.</div>';
+    return rowsHtml(S.d.customers.filter(function (c) { return hit('customers', [c.name, c.email, c.phone]); }), custRow, 'search', 'Nobody matches that.');
+  }
+  function customersView() {
+    return '<p class="sub lead">People with an account on etchwelltap.com. Their tags, orders and plans show in their account. Plans are paid in cash or Cash App, so you add the months here.</p>'
+      + (S.d.customers.length ? searchBox('customers', 'Search name, email or phone') : '') + '<div id="list">' + customersList() + '</div>';
+  }
+  function custDetail(c) {
+    var digits = String(c.phone || '').replace(/[^0-9+]/g, '');
+    return head('<span>Account</span><span>since ' + esc(ago(c.createdAt)) + '</span>' + (c.verified ? '<i class="chip ok">Email checked</i>' : ''))
+      + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</div>'
+      + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
+      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="rows">' + c.tags.map(function (t) { return '<button class="row" type="button" data-open="card:' + esc(t.code) + '"><span class="av">' + esc(initials(t.name)) + '</span><span class="rt"><b>' + esc(t.name) + '</b><small>' + esc(t.num + ' · ' + { owner: 'Owner', gift: 'A gift to hand over', shared: 'Shared with them' }[t.role]) + '</small></span></button>'; }).join('') + '</div>' : '<div class="small">No tags in this account yet. Open a card and put it in their account, or it joins by itself when an order they placed is made.</div>')
+      + '<h3>PLANS</h3>' + (c.plans.length ? '<div class="box xbox">' + c.plans.map(function (p) { return '<div class="xrow"><div><b>' + esc(p.name) + '</b><span>' + (p.active ? 'Paid through ' : 'Ended ') + esc(new Date(p.ends).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>' + (p.active && owner() ? '<button class="btn line" type="button" data-endplan="' + p.id + '" data-cust="' + c.id + '">End now</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="small">No plans yet.</div>')
+      + '<form class="box" data-form="plan" data-cust="' + c.id + '"><label for="pl-kind">Add months they paid for</label><div class="acts" style="margin-top:8px"><select id="pl-kind" name="kind">' + PLANS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select><select name="months" aria-label="Months">' + [1, 3, 6, 12].map(function (n) { return '<option value="' + n + '">' + n + (n === 1 ? ' month' : ' months') + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Add</button></div><div class="small">Adds to the end of a plan they already have.</div></form>'
+      + '<h3>PASSWORD</h3><div class="small">If they forget it, make a link and text it to them. It works once, for 24 hours.</div><div class="acts"><button class="btn line" type="button" data-resetlink="' + c.id + '">Make a reset link</button></div>'
+      + (S.resetLink && S.resetLink.id === c.id ? '<div class="box"><div class="small" style="word-break:break-all">' + esc(S.resetLink.link) + '</div><div class="acts"><button class="btn line" type="button" data-copy="' + esc(S.resetLink.link) + '">Copy link</button></div></div>' : '');
+  }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. To change what one says, open it in Tagsmith and save: the customer\'s card updates straight away.</p>'
       + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
@@ -643,6 +675,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (sale ? '<div class="box">Sold ' + esc(day(sale.createdAt)) + (owner() ? ' by ' + esc(sale.sellerName) : '') + ' for ' + money(sale.price) + (sale.paid ? ', paid.' : ', not paid yet.') + ' <button class="tx" type="button" data-open="order:' + sale.id + '">See the order</button></div>' : '')
       + '<div class="small">Its tag opens etchwelltap.com' + esc(link) + '</div>'
       + extrasBox(c)
+      + '<h3>ACCOUNT</h3>' + ((c.owners || []).length ? '<div class="box xbox">' + c.owners.map(function (o) { return '<div class="xrow"><div><b>' + esc(o.name) + '</b><span>' + esc(o.email + ' · ' + { owner: 'Owner', gift: 'A gift to hand over', shared: 'Shared with them' }[o.role]) + '</span></div><button class="btn line" type="button" data-unown="' + o.id + '" data-code="' + esc(c.code) + '">Remove</button></div>'; }).join('') + '</div>' : '<div class="small">Not in anyone\'s account yet.</div>')
+      + '<form class="box" data-form="own" data-code="' + esc(c.code) + '"><label for="own-email">Put it in an account</label><div class="acts" style="margin-top:8px"><input type="email" id="own-email" name="email" placeholder="Their account email" autocomplete="off" style="flex:1;min-width:0"><button class="btn line" type="submit">Add</button></div></form>'
       + '<h3>HISTORY</h3><ul class="hist">' + (c.history || []).slice().reverse().map(function (h) { return '<li>' + HK[h.kind] + (h.by ? ' by ' + esc(h.by) : '') + ' <span>' + esc(day(h.at)) + ', ' + esc(time(h.at)) + '</span></li>'; }).join('') + '</ul>';
   }
 
@@ -730,8 +764,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
   }
 
-  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
-  var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList };
+  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, customers: customersView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList, customers: customersList };
 
   // ---------------------------------------------------------------- the detail panel / sheet
   function head(meta) { return '<div class="dhead"><div class="meta">' + meta + '</div><button class="iconbtn close" type="button" data-act="close" aria-label="Close">' + ic('x') + '</button></div>'; }
@@ -748,6 +782,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (k === 'req' && (x = find(S.d.requests, 'id', id))) return reqDetail(x);
     if (k === 'order' && (x = find(S.d.sales, 'id', id))) return orderDetail(x);
     if (k === 'card' && (x = find(S.d.cards, 'code', id))) return cardDetail(x);
+    if (k === 'cust' && (x = find(S.d.customers, 'id', id))) return custDetail(x);
     if (k === 'person' && (x = find(S.d.money.team, 'id', id))) return personDetail(x);
     if (k === 'member' && (x = find(S.d.people, 'id', id))) return memberDetail(x);
     return '';
@@ -826,6 +861,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var form = e.target, kind = form.dataset.form; if (!kind) return;
     e.preventDefault();
     if (kind === 'signin') return signIn(form.elements.key.value);
+    if (kind === 'plan') { form.querySelector('[type=submit]').disabled = true; return act(api('POST', '/api/customers/' + form.dataset.cust + '/plans', { kind: form.elements.kind.value, months: +form.elements.months.value }), 'Plan added'); }
+    if (kind === 'own') { var em = form.elements.email.value.trim(); if (!em) return; form.querySelector('[type=submit]').disabled = true; return act(api('POST', '/api/cards/' + form.dataset.code + '/owner', { email: em }), 'Put in their account'); }
     if (kind === 'setup') {
       var name = form.elements.name.value.trim(); if (!name) return;
       form.querySelector('[type=submit]').disabled = true;
@@ -896,6 +933,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (a === 'cancelEdit') { if (S.sel === 'neworder') return closeDetail(); S.edit = null; return renderDetail(); }
     if (a === 'csv') return ordersCsv();
     if (d.extra) return uploadExtra(d.code, d.extra);
+    if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
+    if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
+    if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
+    if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
     if (d.card) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/' + d.card), d.card === 'off' ? 'Card switched off' : 'Card switched on'); }
     if (a === 'pay') { S.pay = id; renderDetail(); var pa = $('p-amt'); if (pa) pa.focus(); return; }
     if (a === 'cancelPay') { S.pay = null; return renderDetail(); }

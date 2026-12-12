@@ -4,6 +4,7 @@
 // Durable Object with its own SQLite database, so saves are instant and numbers never collide.
 import { DurableObject } from 'cloudflare:workers';
 import '../c/flair.js';   // profile styles: the same lists and rules the card page uses
+import { accountMixin } from './accounts.js';   // customer accounts, tap stats and lost alerts
 const FLAIR = globalThis.EtchwellFlair;
 
 const CORS = {
@@ -131,6 +132,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    this.initAccounts();
   }
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
@@ -172,13 +174,14 @@ export class Store extends DurableObject {
 
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
-    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload) };
+    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
+      account: this.requestCustomer(r), forWhom: r.for_whom || 'me' };
   }
 
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
   }
 
   async fetch(request) {
@@ -190,11 +193,14 @@ export class Store extends DurableObject {
       if (method === 'GET' && path === '/api/health') return json({ ok: true, ready: !!this.row('SELECT id FROM people LIMIT 1') });
       let m = /^\/api\/card\/(.*)$/.exec(path);
       if (method === 'GET' && m) {
-        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, payload, off_at FROM cards WHERE code = ?', m[1]) : null;
+        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, name, payload, off_at FROM cards WHERE code = ?', m[1]) : null;
         if (!c) return fail(404, 'not found');
         if (c.off_at) return json({ off: true }, 410);
-        return json({ type: c.type, payload: c.payload });
+        const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
+        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}));
       }
+      const acc = await this.accountApi(request, url, path, method);
+      if (acc) return acc;
       m = /^\/p\/(.*)$/.exec(path);
       if (method === 'GET' && m) {
         const ph = /^[A-Z0-9]{12}$/.test(m[1]) ? this.row('SELECT mime, data FROM photos WHERE id = ?', m[1]) : null;
@@ -223,10 +229,13 @@ export class Store extends DurableObject {
         const sender = (await sha256('etchwell:' + day + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 24);
         if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 5) return fail(429, 'You have sent a few requests already. Please wait an hour, then send again.');
         if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow.');
-        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty);
+        // Whose order: their account if they're signed in, an account whose checked email matches, or a one-time claim
+        // kept in this browser so it joins the account they make next.
+        const who = await this.orderOwner(request, body), match = who.customer ? null : this.matchVerified(email);
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
-        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : ''), 'R' + id);
-        return json({ ref: 'R-' + String(id).padStart(4, '0') }, 201);
+        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : ''), 'R' + id);
+        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
@@ -235,13 +244,13 @@ export class Store extends DurableObject {
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
         const code = m[1], to = loc => new Response(null, { status: 302, headers: { location: loc, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
-        const c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, payload, off_at FROM cards WHERE code = ?', code) : null;
+        const c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, name, payload, off_at FROM cards WHERE code = ?', code) : null;
         if (!c) return to('/c/?k=' + encodeURIComponent(code));
         if (c.off_at || c.type !== 'u') return to('/c/?k=' + code);                     // switched off, or a normal card: its page says what to do
-        const f = funFields(c.payload), fun = this.settings().fun;
-        if (f.mode === 'link' && safeUrl(f.link)) return to(safeUrl(f.link));
-        if (f.mode === 'rick' && fun.rick) return to(fun.rick);
-        if (f.mode === 'random' && fun.random.length) return to(fun.random[Math.floor(Math.random() * fun.random.length)]);
+        const f = funFields(c.payload), fun = this.settings().fun, away = async loc => { await this.tapped(request, code, c); return to(loc); };   // a tap that leaves the site is counted here
+        if (f.mode === 'link' && safeUrl(f.link)) return away(safeUrl(f.link));
+        if (f.mode === 'rick' && fun.rick) return away(fun.rick);
+        if (f.mode === 'random' && fun.random.length) return away(fun.random[Math.floor(Math.random() * fun.random.length)]);
         return to('/c/?k=' + code + (f.mode === 'msg' ? '' : '&wait=1'));               // a surprise message, or a pick that isn't set up yet
       }
 
@@ -263,6 +272,8 @@ export class Store extends DurableObject {
       if (!me) return fail(401, 'Sign in again: this key is not recognised or was switched off.');
       const owner = me.role === 'owner';
       if (method === 'GET' && path === '/api/me') return json({ me });
+      const staffAcc = await this.staffAccountApi(me, owner, request, url, path, method);
+      if (staffAcc) return staffAcc;
 
       if (method === 'GET' && path === '/api/cards') {
         return json({ cards: this.rows('SELECT * FROM cards ORDER BY created_at DESC').map(c => this.cardOut(c)) });
@@ -323,6 +334,7 @@ export class Store extends DurableObject {
         if (!['new', 'doing', 'done', 'dismissed'].includes(status)) return fail(400, 'Unknown status');
         const code = /^[A-Z0-9]{10}$/.test(String((body && body.cardCode) || '')) ? body.cardCode : r.card_code;
         this.sql.exec('UPDATE requests SET status = ?, status_at = ?, status_by = ?, card_code = ? WHERE id = ?', status, Date.now(), me.id, code || null, r.id);
+        if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');   // the tag joins the account it was ordered from
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }
@@ -497,6 +509,7 @@ export class Store extends DurableObject {
           photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
           requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code, item, qty FROM requests ORDER BY id'),
           sales: this.rows('SELECT * FROM sales ORDER BY id'), payments: this.rows('SELECT * FROM payments ORDER BY id'), activity: this.rows('SELECT * FROM activity ORDER BY id'), settings: this.settings(),
+          customers: this.rows('SELECT id, email, name, phone, email_alerts, verified_at, created_at FROM customers ORDER BY id'), owners: this.rows('SELECT * FROM owners'), plans: this.rows('SELECT * FROM plans ORDER BY id'),
         });
       }
       return fail(404, 'Unknown request');
@@ -505,3 +518,4 @@ export class Store extends DurableObject {
     }
   }
 }
+Object.assign(Store.prototype, accountMixin);
