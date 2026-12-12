@@ -307,10 +307,40 @@
     withConfetti(function (cf) { try { RUN[id](cf, { zIndex: 60, disableForReducedMotion: true }, c); } catch (e) { } });
   }
 
-  // ---------------------------------------------------------------- the intro sound and the Tap to open screen
-  function songInfo(id) {
-    return fetch('/api/song/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.song && /^https?:\/\//.test(j.song.preview) ? j.song : null; }).catch(function () { return null; });
+  // ---------------------------------------------------------------- songs from Apple Music
+  // Asked straight from the visitor's phone, the way Apple's search is meant to be used on a web page (each phone
+  // has its own allowance), with etchwelltap.com's own copy of the search as the fallback.
+  var APPLE = 'https://itunes.apple.com', jsonpN = 0;
+  function jsonp(url, ms) {
+    return new Promise(function (ok, no) {
+      var name = '__ewSongs' + (++jsonpN), s = document.createElement('script'), done = false;
+      var t = setTimeout(function () { finish(); no(new Error('timeout')); }, ms || 5000);
+      function finish() { done = true; clearTimeout(t); root[name] = function () { }; s.remove(); }
+      root[name] = function (j) { if (done) return; finish(); ok(j); };
+      s.onerror = function () { if (!done) { finish(); no(new Error('failed')); } };
+      s.src = url + '&callback=' + name;
+      document.head.appendChild(s);
+    });
   }
+  function songsFrom(j) {
+    return ((j && j.results) || []).filter(function (x) { return x && x.kind === 'song' && /^https?:\/\//.test(x.previewUrl || ''); }).map(function (x) {
+      return { id: String(x.trackId), title: String(x.trackName || ''), artist: String(x.artistName || ''), art: String(x.artworkUrl100 || '').replace('100x100bb', '200x200bb'), preview: x.previewUrl, link: /^https:\/\//.test(x.trackViewUrl || '') ? x.trackViewUrl : '', explicit: x.trackExplicitness === 'explicit' };
+    });
+  }
+  function searchSongs(q) {
+    q = String(q || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (q.length < 2) return Promise.resolve([]);
+    return jsonp(APPLE + '/search?media=music&entity=song&limit=15&country=US&term=' + encodeURIComponent(q)).then(songsFrom).catch(function () {
+      return fetch('/api/songs?q=' + encodeURIComponent(q)).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'Song search is busy right now. Try again in a minute.'); return j.songs || []; }); });
+    });
+  }
+  function songInfo(id) {
+    if (!/^\d{1,12}$/.test(String(id))) return Promise.resolve(null);
+    var server = function () { return fetch('/api/song/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.song && /^https?:\/\//.test(j.song.preview) ? j.song : null; }).catch(function () { return null; }); };
+    return jsonp(APPLE + '/lookup?entity=song&country=US&id=' + id).then(function (j) { return songsFrom(j)[0] || server(); }, server);
+  }
+
+  // ---------------------------------------------------------------- the intro sound and the Tap to open screen
   function player(a, audio, song) {
     var p = el('div', 'ewp'); p.setAttribute('role', 'region'); p.setAttribute('aria-label', 'Intro sound');
     if (song && song.art) { var im = document.createElement('img'); im.className = 'ewp-art'; im.alt = ''; im.src = song.art; p.appendChild(im); }
@@ -372,5 +402,5 @@
     document.documentElement.classList.add('gated');
     document.body.appendChild(g); g.focus({ preventScroll: true });
   }
-  F.decorate = decorate; F.start = start; F.effect = effect; F.frameEl = frameEl; F.nameEl = nameEl; F.badgeImg = badgeImg; F.songInfo = songInfo; F.BASE = BASE;
+  F.decorate = decorate; F.start = start; F.effect = effect; F.frameEl = frameEl; F.nameEl = nameEl; F.badgeImg = badgeImg; F.songInfo = songInfo; F.searchSongs = searchSongs; F.BASE = BASE;
 })(typeof window !== 'undefined' ? window : globalThis);

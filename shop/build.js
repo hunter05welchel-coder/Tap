@@ -42,11 +42,13 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 const SHORT = { card: 'Your page, in your wallet', counterset: 'Five cards for a shop', lifeline: 'Emergency info in one tap', pettag: 'Finders can call you', tipband: 'Tips with one tap', iffound: 'Lost keys find their way home',
   bracelet: 'The Lifeline on your wrist', bizfob: 'Your card on your keys', socialband: 'Share your socials', gift: 'A message, photo and song', fun: 'Your link, a Rickroll or a prank', sticker: 'Reviews, menu or Wi-Fi', stand: 'Made for the counter' };
 // Line drawings of each product, in gold.
-const WAVES = '<path d="M34 23.5c2.2 1.5 2.2 4.5 0 6M38 20.5c4 3 4 9 0 12"/>';
+// The cards themselves are plain matte black with nothing printed, so they are drawn blank, with the tap waves beside them.
+const WAVES = '<path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/>';
+const BLANK = '<rect x="4" y="16" width="36" height="23" rx="2.5"/>';
 const ART = {
-  card: '<rect x="6" y="15" width="40" height="26" rx="4"/><path d="M11 24h9M11 34h16"/>' + WAVES,
-  counterset: '<rect x="12" y="10" width="34" height="22" rx="3.5"/><rect x="8" y="16" width="34" height="22" rx="3.5"/><rect x="4" y="22" width="34" height="22" rx="3.5" fill="#141412"/><path d="M9 30h8M9 38h13"/>',
-  lifeline: '<rect x="6" y="15" width="40" height="26" rx="4"/><path d="M26 21v14M19 28h14"/>',
+  card: BLANK + WAVES,
+  counterset: '<rect x="14" y="9" width="34" height="22" rx="2.5"/><rect x="9" y="15" width="34" height="22" rx="2.5" fill="#141412"/><rect x="4" y="21" width="34" height="22" rx="2.5" fill="#141412"/>',
+  lifeline: BLANK + WAVES + '<circle cx="11" cy="15" r="7.5" fill="#141412"/><path d="M11 11v8M7 15h8"/>',
   pettag: '<circle cx="28" cy="11" r="4"/><circle cx="28" cy="31" r="15"/><circle cx="23" cy="26" r="2.2"/><circle cx="33" cy="26" r="2.2"/><circle cx="20" cy="32" r="2"/><circle cx="36" cy="32" r="2"/><path d="M24 38c1-3 7-3 8 0 .6 2-2 3-4 3s-4.6-1-4-3z"/>',
   tipband: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><path d="M26 16.5h4M28 15v6"/>',
   iffound: '<circle cx="28" cy="9" r="4.5"/><rect x="17" y="14" width="22" height="32" rx="11"/>' + '<path d="M24 28l4-4 4 4M28 24v10"/>',
@@ -109,13 +111,11 @@ h1 { margin: 0 0 14px; font: 500 clamp(42px, 11vw, 72px)/1 var(--serif); letter-
 .stage { position: relative; height: 300px; display: grid; place-items: center; perspective: 900px; animation: fade 1s .2s var(--ease) both; }
 .stage::before { content: ""; position: absolute; width: 70%; height: 60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(207, 169, 83, .28), transparent); filter: blur(10px); }
 .tilt { position: relative; transform-style: preserve-3d; transform: rotateX(var(--rx, 10deg)) rotateY(var(--ry, -16deg)); transition: transform .25s var(--ease); animation: float 6s ease-in-out infinite; }
-.card3d { position: relative; width: 300px; max-width: 78vw; aspect-ratio: 1.586; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
-  background: linear-gradient(150deg, #1c1b18, #0d0d0f 60%); border: 1px solid rgba(207, 169, 83, .4); box-shadow: 0 40px 70px -30px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .06); overflow: hidden; }
-.card3d::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(207, 169, 83, .5); border-radius: 11px; }
-.card3d::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(105deg, transparent 40%, rgba(240, 220, 160, .22) 50%, transparent 60%); transform: translateX(var(--sheen, -30%)); transition: transform .25s var(--ease); }
-.card3d i { font: 600 30px/1 var(--serif); font-style: normal; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); margin-bottom: 10px; }
-.card3d b { font: 600 26px/1.1 var(--serif); color: var(--gold-2); text-shadow: 0 0 18px rgba(207, 169, 83, .35); }
-.card3d small { margin-top: 6px; font-size: 12px; letter-spacing: .24em; color: var(--mute); }
+.card3d { position: relative; width: 300px; max-width: 78vw; aspect-ratio: 85.6 / 54; border-radius: 3.7% / 5.87%; overflow: hidden;   /* a real card: 85.6 x 54 mm, 3.2 mm corners */
+  background: radial-gradient(130% 100% at 18% 0%, #33353b 0%, #222327 46%, #17181b 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .08), 0 1.5px 0 #060607, 0 42px 70px -28px rgba(0, 0, 0, .95); }
+.card3d::before { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.card3d::after { content: ""; position: absolute; inset: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
 .ring { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .55); opacity: 0; animation: ping 3.6s 1.2s var(--ease) infinite; pointer-events: none; }
 .ring.r2 { animation-delay: 2.4s; } .ring.r3 { animation-delay: 3.6s; }
 .hint { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 14px; color: var(--mute); }
@@ -216,7 +216,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <p class="lede">Cards, tags, bands and stands with a chip inside. Hold any phone to one and your own page opens. No app, nothing to sign up for, and no monthly fee.</p>
 <div class="cta"><a class="btn gold" href="../build/">Build your card</a><a class="btn line" href="../s/">Try a sample card</a></div>
 </div>
-<div class="stage" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="tilt" id="tilt"><div class="card3d"><i>E</i><b>Your name here</b><small>TAP TO SAY HELLO</small></div></div></div>
+<div class="stage" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="tilt" id="tilt"><div class="card3d"></div></div></div>
 </section>
 <nav class="cats" aria-label="Products"><div class="wrap"><a href="#products" data-cat="all" aria-current="true">All</a>${groups.map(g => `<a href="#${g.id}" data-cat="${g.id}">${esc(g.title === 'Fobs, bands and keychains' ? 'Fobs and bands' : g.title)}</a>`).join('')}<a href="#how">How it works</a><a href="#details">The details</a></div></nav>
 <div class="wrap reveal" id="products">

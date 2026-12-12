@@ -43,6 +43,15 @@ const apple = http.createServer((req, res) => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
   const ctx = await b.newContext({ viewport: { width: 360, height: 760 } }); const errs = [];
   await ctx.addInitScript(() => { window.__plays = []; const real = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { window.__plays.push(this.src); return real.call(this); }; });
+  // Apple's search answers the phone directly (JSONP); when it can't, the page falls back to etchwelltap.com's own copy
+  let appleDirect = 0, appleDown = false;
+  await ctx.route('https://itunes.apple.com/**', route => {
+    if (appleDown) return route.abort();
+    appleDirect++; const u = new URL(route.request().url()), cb = u.searchParams.get('callback');
+    const t = (u.searchParams.get('term') || '').toLowerCase(), id = u.searchParams.get('id');
+    const results = (u.pathname === '/search' ? SONGS.filter(s => (s[1] + ' ' + s[2]).toLowerCase().includes(t)) : SONGS.filter(s => String(s[0]) === id)).map(song);
+    route.fulfill({ contentType: 'text/javascript', body: '\n\n\n' + cb + '(' + JSON.stringify({ resultCount: results.length, results }) + ');' });
+  });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
   const card = async (payload, pv) => { await p.goto(BASE + '/c/' + (pv === false ? '' : '?pv=1') + '#' + payload); await p.waitForTimeout(250); };
   const look = () => p.evaluate(() => { const c = document.querySelector('.card'), h = c && c.querySelector('h1'), cr = c && c.querySelector('.crest'); return { bn: c && c.querySelector('.bn') ? c.querySelector('.bn').className : '', fr: cr ? [...cr.classList].filter(x => /^fr-/.test(x)).join() : '', deco: !!(cr && cr.querySelector('.deco')), h: h ? h.className : '', badges: c ? c.querySelectorAll('.bdg img').length : 0, status: c && c.querySelector('.status') ? c.querySelector('.status').textContent : '', wide: document.documentElement.scrollWidth > innerWidth + 1, f: document.documentElement.dataset.f }; });
@@ -98,13 +107,14 @@ const apple = http.createServer((req, res) => {
   assert.strictEqual(await p.locator('.gate').count(), 1); assert.ok(await p.evaluate(() => document.documentElement.classList.contains('gated')));
   assert.match(await p.locator('.gate').innerText(), /Jade Rivers[\s\S]*Tap to open/);
   await p.click('.gate'); await p.waitForTimeout(1200);
-  assert.deepStrictEqual(await p.evaluate(() => window.__plays), ['http://127.0.0.1:8799/clip.wav']);
+  assert.deepStrictEqual(await p.evaluate(() => window.__plays), ['http://127.0.0.1:8799/clip.wav']); assert.ok(appleDirect >= 1, 'asked Apple from the phone');
   assert.strictEqual(await p.locator('.gate').count(), 0); assert.ok(!(await p.evaluate(() => document.documentElement.classList.contains('gated'))));
   assert.strictEqual(await p.locator('.ewp.on .ewp-t b').innerText(), 'Golden Hour'); assert.strictEqual(await p.getAttribute('.ewp-am', 'href'), 'https://music.apple.com/us/song/101');
   assert.strictEqual(await p.locator('canvas').count(), 1, 'effect plays with the tap');
   await p.click('.ewp-b'); await p.waitForTimeout(150); assert.strictEqual(await p.getAttribute('.ewp-b', 'aria-label'), 'Play');
   // the keyboard opens it too
-  await card(with_('', 'au:a.103'), false); await p.waitForTimeout(600); assert.ok(await p.evaluate(() => document.querySelector('.ewp') === null), 'the last player went with the last card'); await p.evaluate(() => { window.__plays = []; }); await p.keyboard.press('Enter'); await p.waitForTimeout(800); assert.strictEqual(await p.locator('.gate').count(), 0); assert.strictEqual(await p.evaluate(() => window.__plays.length), 1);
+  await card(with_('', 'au:a.103'), false); await p.waitForTimeout(600); assert.ok(await p.evaluate(() => document.querySelector('.ewp') === null), 'the last player went with the last card'); await p.evaluate(() => { window.__plays = []; }); appleDown = true; await p.keyboard.press('Enter'); await p.waitForTimeout(800); assert.strictEqual(await p.locator('.gate').count(), 0); assert.strictEqual(await p.evaluate(() => window.__plays.length), 1);
+  appleDown = false;
   // their own song link: a Play button first on the page, no Tap to open
   await card(with_('k0', 'au:l.youtu.be/dQw4w9WgXcQ'), false); await p.waitForTimeout(600);
   assert.strictEqual(await p.locator('.gate').count(), 0);
@@ -132,7 +142,8 @@ const apple = http.createServer((req, res) => {
   assert.strictEqual(await p.frameLocator('#pv').locator('.status').innerText(), 'New mix out Friday');
   await p.click('[data-tab="effect"]'); await p.click('[data-fx="ef"][data-v="confetti"]'); await p.waitForTimeout(900);
   assert.strictEqual(await p.frameLocator('#pv').locator('canvas').count(), 1, 'the effect plays in the preview');
-  await p.click('[data-tab="sound"]'); await p.fill('#songq', 'night'); await p.waitForSelector('#songres [data-song="102"]');
+  await p.click('[data-tab="sound"]'); const before = appleDirect; await p.fill('#songq', 'night'); await p.waitForSelector('#songres [data-song="102"]'); assert.strictEqual(appleDirect, before + 1, 'search went straight to Apple');
+  appleDown = true; await p.fill('#songq', 'rainy'); await p.waitForSelector('#songres [data-song="103"]'); appleDown = false; await p.fill('#songq', 'night'); await p.waitForSelector('#songres [data-song="102"]');
   assert.match(await p.locator('#songres').innerText(), /Night Drive[\s\S]*Synth Band/); assert.strictEqual(await p.locator('#songres .ex').count(), 1);
   await p.click('#songres [data-play]'); await p.waitForTimeout(300); assert.ok((await p.evaluate(() => window.__plays)).includes('http://127.0.0.1:8799/clip.wav'), 'clip plays in the builder');
   await p.click('[data-song="102"]'); await p.waitForSelector('#songpick .song.chosen');
