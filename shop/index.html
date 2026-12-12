@@ -22,7 +22,7 @@ a { color: inherit; }
 .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; margin-right: auto; min-height: 44px; }
 .brand img { width: 34px; height: 34px; display: block; }
 .brand b { font: 600 17px/1 var(--serif); letter-spacing: .32em; color: var(--gold-2); }
-.btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 14px; font: 500 16.5px/1 var(--sans); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s var(--ease), border-color .2s, box-shadow .25s; }
+.btn { white-space: nowrap; position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 14px; font: 500 16.5px/1 var(--sans); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s var(--ease), border-color .2s, box-shadow .25s; }
 .btn:active { transform: scale(.96); }
 .btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -12px rgba(207, 169, 83, .8); }
 .btn.gold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 5s 1.2s var(--ease) infinite; }
@@ -104,6 +104,9 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 .sheet svg.art { width: 74px; height: 74px; fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; animation: pop .5s .05s var(--spring) both; }
 .sheet h2 { margin: 6px 0 2px; font: 600 34px/1.05 var(--serif); }
 .sheet .price { padding-top: 6px; }
+.price s { margin-left: 8px; font-size: 16px; color: var(--mute); }
+.price b s { display: inline; }
+.item .sale { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #17130a; font: 600 12px/1.4 var(--sans); font-style: normal; pointer-events: none; }
 .sheet .what { margin: 14px 0 0; }
 .sheet ul { margin: 12px 0 0; padding: 0; list-style: none; color: var(--mute); font-size: 16px; }
 .sheet li { position: relative; padding-left: 22px; margin-top: 7px; animation: rise .45s var(--ease) both; }
@@ -121,7 +124,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 
 @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } dl.details { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 900px) {
-  .hero { grid-template-columns: 1.1fr 1fr; padding-top: 56px; gap: 30px; }
+  .hero { padding-top: 56px; }
   .stage { height: 380px; }
   .card3d { width: 360px; }
   .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -132,22 +135,19 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 }
 @media (max-width: 370px) { .item { padding: 14px 12px 12px; } h3 { font-size: 20px; } .price b { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } .reveal .item { opacity: 1; transform: none; } }
-.acct { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; margin-left: auto; color: var(--ink, #f3ebda); font-size: 15px; text-decoration: none; }
-.acct + .btn { margin-left: 4px; }
 </style>
 </head>
-<body>
-<header class="bar"><div class="wrap"><a class="brand" href="./"><img src="../c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="acct" href="../account/" id="acct">Log in</a><a class="btn gold sm" href="../build/">Build yours</a></div></header>
+<body data-back="/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="../c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="../build/">Build yours</a></div></header>
 <main>
 <section class="hero wrap">
 <div>
-<h1>One tap, and they have you.</h1>
-<p class="lede">Cards, tags, bands and stands with a chip inside. Hold any phone to one and your own page opens. No app, nothing to sign up for, and no monthly fee.</p>
+<h1>What we make</h1>
+<p class="lede">Cards, tags, bands and stands with a chip inside. Every price includes making it, testing it on your phone with you, and a free replacement if it stops working within a year. You don't need an app, or an account to order.</p>
 <div class="cta"><a class="btn gold" href="../build/">Build your card</a><a class="btn line" href="../s/">Try a sample card</a></div>
 </div>
-<div class="stage" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="tilt" id="tilt"><div class="card3d"></div></div></div>
 </section>
-<nav class="cats" aria-label="Products"><div class="wrap"><a href="#products" data-cat="all" aria-current="true">All</a><a href="#cards" data-cat="cards">Cards</a><a href="#tags" data-cat="tags">Fobs and bands</a><a href="#fun" data-cat="fun">Just for fun</a><a href="#counter" data-cat="counter">For the counter</a><a href="#how">How it works</a><a href="#details">The details</a></div></nav>
+<nav class="cats" aria-label="Products"><div class="wrap"><a href="#products" data-cat="all" aria-current="true">All</a><a href="#cards" data-cat="cards">Cards</a><a href="#tags" data-cat="tags">Fobs and bands</a><a href="#fun" data-cat="fun">Just for fun</a><a href="#counter" data-cat="counter">For the counter</a><a href="#details">The details</a></div></nav>
 <div class="wrap reveal" id="products">
 <section id="cards" class="group"><div class="gh"><h2>Cards</h2><p class="intro">A black card for your wallet. One tap on any phone opens your own page.</p></div><div class="grid"><article class="item" data-id="card" data-group="cards">
 <button class="hit" type="button" data-open="card" aria-label="More about The Card"></button>
@@ -267,12 +267,6 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <template><p class="what">A black and gold stand with the chip sealed inside, made for the counter. Choose Review, Menu or Wi-Fi on the face.</p><ul><li>Looks like part of the shop, not a sticker</li><li>Wipes clean and cannot be peeled off</li><li>A set of three covers reviews, menu and Wi-Fi</li></ul></template>
 </article></div></section>
 </div>
-<section id="how" class="wrap more"><h2>How it works</h2>
-<ol class="steps">
-<li><b>Tell us what goes on it</b><span>Fill in Build your card: your name, number, links, and a photo or logo if you have one. It takes about five minutes.</span></li>
-<li><b>Pick your look</b><span>Twelve themes in sixty-two colours, plus layouts, covers, frames, type and nameplates, with a live preview as you go.</span></li>
-<li><b>Try it, then we lock it</b><span>You test it on your phone first. Once you're happy we lock it, so nobody else can change it.</span></li>
-</ol></section>
 <section id="details" class="wrap more"><h2>The details</h2>
 <dl class="details">
 <div><dt>Paying</dt><dd>Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.</dd></div>
@@ -284,21 +278,12 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
 </main>
-<footer><div class="wrap"><b>Etchwell</b><p><a href="tel:3866314592">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>Questions? Call, text or email. To order, use Build your card so we get every detail in one place.</p><p class="credits">Badge art: Twemoji by Twitter and contributors, CC BY 4.0. Opening effects: canvas-confetti. Song clips: Apple Music.</p></div></footer>
+<footer><div class="wrap"><b>Etchwell</b><p><a href="tel:3866314592">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>Questions? Call, text or email. To order, use Build your card so we get every detail in one place.</p><p class="credits">Fonts used under the SIL Open Font License. Opening effects: canvas-confetti. Song clips: Apple Music.</p></div></footer>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab"></div><button class="close" type="button" data-close aria-label="Close">×</button><div id="sh-in"></div></div>
 <script>
 (function () {
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // The hero card follows a finger or the mouse, and the phone's tilt where it is allowed.
-  var tilt = document.getElementById('tilt'), card = tilt.querySelector('.card3d');
-  function lean(x, y) { tilt.style.setProperty('--ry', (x * 26) + 'deg'); tilt.style.setProperty('--rx', (-y * 18) + 'deg'); card.style.setProperty('--sheen', (x * 60) + '%'); }
-  if (!calm) {
-    var stage = tilt.parentNode;
-    stage.addEventListener('pointermove', function (e) { var r = stage.getBoundingClientRect(); lean((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
-    stage.addEventListener('pointerleave', function () { tilt.style.removeProperty('--ry'); tilt.style.removeProperty('--rx'); card.style.removeProperty('--sheen'); });
-    try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== 'function') window.addEventListener('deviceorientation', function (e) { if (e.gamma != null) lean(Math.max(-1, Math.min(1, e.gamma / 35)) / 2, Math.max(-1, Math.min(1, (e.beta - 45) / 35)) / 2); }); } catch (e) { }
-  }
   // Tiles rise into place as they come into view.
   var items = document.querySelectorAll('.item');
   Array.prototype.forEach.call(items, function (el, i) { el.style.setProperty('--i', i % 4); });
@@ -319,6 +304,16 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
       a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm ? 'auto' : 'smooth' });
     });
   });
+  // Sale prices, set on the dev side (Deals), shown on the tiles as soon as they load.
+  if (/^https?:/.test(location.protocol)) fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100); };
+    (j && j.products || []).forEach(function (p) {
+      var it = document.querySelector('.item[data-id="' + p.id + '"]'); if (!it || p.was == null) return;
+      var ends = p.until ? 'until ' + new Date(p.until - 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+      it.querySelector('.price').innerHTML = '<b>' + money(p.price) + '<s>' + money(p.was) + '</s></b><span>' + [p.note, ends].filter(Boolean).join(', ') .replace(/^./, function (c) { return c.toUpperCase(); }) + (p.note || ends ? '' : 'On sale') + '</span>';
+      if (!it.querySelector('.sale')) it.insertAdjacentHTML('afterbegin', '<i class="sale">Sale</i>');
+    });
+  }).catch(function () { });
   // Tapping a product opens its story, with its Build button.
   var sheet = document.getElementById('sheet'), scrim = document.getElementById('scrim'), inner = document.getElementById('sh-in'), opener = null;
   function open(id) {
@@ -335,8 +330,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('on')) close(); });
 })();
-
-  if (/^https?:/.test(location.protocol)) fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.me) document.getElementById('acct').textContent = 'Your account'; }).catch(function () { });
 </script>
+<script src="../c/nav.js"></script>
 </body>
 </html>

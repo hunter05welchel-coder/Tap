@@ -15,7 +15,7 @@
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-height: 100vh; display: flex; align-items: center; color: var(--ink); font: 400 17px/1.55 "Jost", "Avenir Next", system-ui, sans-serif; }
 main { max-width: 520px; margin: 0 auto; padding: 40px 24px; }
-img { width: 46px; height: 46px; display: block; margin-bottom: 28px; }
+.top img { width: 40px; height: 40px; display: block; }
 h1 { margin: 0 0 12px; font: 500 clamp(36px, 10vw, 52px)/1.05 "Cormorant Garamond", Georgia, serif; }
 p { margin: 0 0 28px; color: var(--mute); }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -23,17 +23,19 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; min-
 a.gold { background: var(--gold); color: #17130a; }
 a.line { border: 1px solid var(--line); color: var(--gold-2); }
 a:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; }
+.top { margin-bottom: 26px; margin-left: -4px; }
 </style>
 </head>
 <body>
 <main>
-<img src="/c/img/etchwell.svg" alt="Etchwell">
+<div class="top"><a href="/" data-brand><img src="/c/img/etchwell.svg" alt="Etchwell"></a></div>
 <h1>This page doesn't exist</h1>
 <p>The link may have a typo, or it may be from an old card. If a card you bought led here, text us at 386 631 4592 and we'll fix it.</p>
 <div class="row">
-<a class="btn gold" href="/shop/">See what Etchwell makes</a>
+<a class="btn gold" href="/">Go to the homepage</a><a class="btn line" href="/shop/">See what we make</a>
 <a class="btn line" href="sms:3866314592">Text us</a>
 </div>
 </main>
+<script src="/c/nav.js"></script>
 </body>
 </html>

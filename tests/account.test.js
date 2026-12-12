@@ -266,7 +266,7 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   await page.waitForSelector('text=You\'re logged in as');
   assert.strictEqual(await page.inputValue('#f-cname'), 'Kim Park'); assert.strictEqual(await page.inputValue('#f-cemail'), 'kim@example.com');
   // the shop says so too
-  await page.goto(BASE + '/shop/'); await page.waitForFunction(() => document.getElementById('acct').textContent === 'Your account');
+  await page.goto(BASE + '/shop/'); await page.waitForFunction(() => document.querySelector('.sn-menu a[data-p="/account/"] b').textContent === 'Your account');
 
   // Ann's account page: her pet tag with taps, location, change request, share link
   const annCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { 'cf-connecting-ip': '10.1.0.2' } });

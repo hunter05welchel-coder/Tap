@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Deals · Etchwell</title>
+<meta name="description" content="What's on sale at Etchwell right now: cards, tags, bands, stands and plans.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="stylesheet" href="/c/site.css">
+<style>
+.list { display: grid; gap: 14px; }
+.deal { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; padding: 20px; border-radius: 24px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(207, 169, 83, .12), #111113 60%); animation: rise .6s var(--ease) both; }
+.deal h3 { margin: 0; font: 500 28px/1.1 var(--serif); }
+.deal .off { align-self: start; padding: 4px 11px; border-radius: 999px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #17130a; font: 600 14px/1.4 var(--sans); white-space: nowrap; }
+.deal .pr { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
+.deal .pr b { font: 600 40px/1 var(--serif); font-variant-numeric: lining-nums; }
+.deal .pr s { color: var(--mute); font-size: 18px; }
+.deal .meta { grid-column: 1 / -1; color: var(--mute); font-size: 15.5px; }
+.deal .meta b { color: var(--gold-2); font-weight: 500; }
+.deal .acts { grid-column: 1 / -1; margin-top: 12px; }
+.empty { padding: 28px 22px; border: 1px dashed var(--hair); border-radius: 24px; color: var(--mute); }
+.empty b { display: block; margin-bottom: 4px; color: var(--ink); font: 500 26px/1.15 var(--serif); }
+.skel { height: 170px; border-radius: 24px; background: linear-gradient(100deg, var(--panel) 30%, var(--panel2) 50%, var(--panel) 70%) 0 0 / 300% 100%; animation: sk 1.4s linear infinite; }
+@keyframes sk { to { background-position: -300% 0; } }
+@media (min-width: 760px) { .list { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body data-back="/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="/build/">Build yours</a></div></header>
+<main class="wrap">
+<h1>Deals</h1>
+<p class="lede">What's on sale right now. Order while a sale is on and you pay the sale price, even if it ends before we make it.</p>
+<div class="list" id="list" aria-live="polite"><div class="skel"></div><div class="skel"></div></div>
+<div class="acts" style="margin-top:28px"><a class="btn line" href="/shop/">See everything we make</a><a class="btn line" href="/plans/">Plans</a></div>
+</main>
+<script src="/c/nav.js"></script>
+<script>
+(function () {
+  // Where each product is ordered: its page on Build your card. Plans are arranged with us; Profile Plus is picked while you build.
+  var BUILD = { card: '', counterset: 'r', lifeline: 'm', pettag: 'p', tipband: 't', iffound: 'f', bracelet: 'm', bizfob: 'b', socialband: 's', gift: 'g', fun: 'u', sticker: 'r', stand: 'r' };
+  var PLAN = /^(plus|shop|care)(year|month)$/;
+  var list = document.getElementById('list');
+  var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function ends(t) {
+    if (!t) return '';
+    var days = Math.ceil((t - Date.now()) / 86400000), d = new Date(t - 1).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+    return days <= 1 ? 'Ends <b>tonight</b>' : days <= 7 ? 'Ends <b>' + d + '</b>, in ' + days + ' days' : 'Ends ' + d;
+  }
+  function action(p) {
+    if (PLAN.test(p.id)) return '<a class="btn gold" href="/plans/">See the plan</a>';
+    if (p.id === 'plus') return '<a class="btn gold" href="/build/">Add it when you build</a>';
+    if (p.id in BUILD) return '<a class="btn gold" href="/build/?' + (BUILD[p.id] ? 'type=' + BUILD[p.id] + '&amp;' : '') + 'item=' + p.id + '">Build yours</a><a class="btn line" href="/shop/#' + ({ card: 'cards', counterset: 'cards', lifeline: 'cards', fun: 'fun', sticker: 'counter', stand: 'counter' }[p.id] || 'tags') + '">More about it</a>';
+    return '<a class="btn line" href="sms:3866314592">Text us to order</a>';
+  }
+  function draw(items) {
+    var on = items.filter(function (p) { return p.was != null; }).sort(function (a, b) { return (a.until || 9e15) - (b.until || 9e15); });
+    if (!on.length) { list.innerHTML = '<div class="empty"><b>Nothing is on sale right now.</b>Sales show up here first. Everything we make is on the products page at its usual price.</div>'; return; }
+    list.innerHTML = on.map(function (p, i) {
+      return '<article class="deal" style="animation-delay:' + (i * 60) + 'ms"><h3>' + esc(p.name) + '</h3><span class="off">' + Math.round((1 - p.price / p.was) * 100) + '% off</span>'
+        + '<div class="pr"><b>' + money(p.price) + '</b><s>' + money(p.was) + '</s></div>'
+        + '<div class="meta">' + [p.note ? esc(p.note) : '', ends(p.until)].filter(Boolean).join(' · ') + '</div><div class="acts">' + action(p) + '</div></article>';
+    }).join('');
+  }
+  fetch('/api/products', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { draw(j.products || []); })
+    .catch(function () { list.innerHTML = '<div class="empty"><b>The deals didn’t load.</b>Check your signal and pull down to refresh.</div>'; });
+})();
+</script>
+</body>
+</html>

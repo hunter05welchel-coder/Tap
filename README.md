@@ -4,9 +4,11 @@ Etchwell's customer pages, served at https://etchwelltap.com by Cloudflare.
 
 - `c/` customer card page (details live in the link after `#`, nothing is stored online)
 - `s/` the Etchwell sample card
-- `shop/` products page (built by `shop/build.js`), also the homepage
+- `index.html` the homepage: what Etchwell is, the range, how ordering works, accounts
+- `shop/` products page (built by `shop/build.js`); `plans/` and `deals/` read live prices from `/api/products`
+- `c/nav.js` the site menu behind the E logo, and the back button on inner pages (`<body data-back="/">`)
 - `404.html` shown for any address that doesn't exist
-- `build/` Build your card, where customers send a request; `dev/` the dev side for orders, money and the team
+- `build/` Build your card, where customers send a request; `dev/` the dev side for orders, money, deals and the team. Deals: the owner puts any product or plan on sale with an end date; an order keeps the price the customer saw
 - `c/flair.js` and `c/flair.css` profile styles: themes, layouts, covers, frames, type, nameplates, status, effects and intro sounds. Options marked Plus are Profile Plus
 - `account/` customer accounts: their tags, orders, plans, tap counts and lost alerts; `sw.js` shows the alerts on their phone
 - `worker/` the server for `/api/*`; song search asks Apple Music (`SONG_API` overrides it for local tests). `worker/accounts.js` is accounts, `worker/push.js` phone notifications

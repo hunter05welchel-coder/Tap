@@ -306,6 +306,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .spot button:disabled { opacity: .6; }
 .spot-said:empty { display: none; }
 .spot-said { margin-top: 10px; text-align: center; font-size: 15px; }
+.demoback { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 60; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 14px 0 9px; border-radius: 999px; border: 1px solid rgba(207, 169, 83, .4); background: rgba(11, 11, 12, .72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #f0dca0; font: 500 15px/1 system-ui, sans-serif; text-decoration: none; }
+body.demo-top #app { margin-top: 46px; }
+.demoback svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
 <link rel="stylesheet" href="flair.css">
 </head>
@@ -656,6 +659,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     }
     if (d.demo === '1') { var all = el('a', 'credit', 'See everything Etchwell makes'); all.href = '../shop/'; rest.appendChild(all); }   // the sample card leads on to the full range
     if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
+    if (d.demo === '1' && !PV && !document.getElementById('demoback')) {   // the sample card is a visit to Etchwell: always a way back
+      var bk = el('a', 'demoback'); bk.id = 'demoback'; bk.href = '/'; bk.setAttribute('aria-label', 'Back to Etchwell');
+      bk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Etchwell</span>';
+      document.body.appendChild(bk); document.body.classList.add('demo-top');
+    }
     app.appendChild(rest);
     if (FX && style) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV });
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }

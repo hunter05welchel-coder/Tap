@@ -87,7 +87,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 23px; background: #050506; display: block; }
 .pvnote { margin: 10px 0 0; text-align: center; font-size: 14px; color: var(--mute); }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: rgba(11, 11, 12, .86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); animation: up .5s var(--ease) both; }
+.bar { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; padding: 12px 22px calc(12px + env(safe-area-inset-bottom)); background: rgba(11, 11, 12, .86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); animation: up .5s var(--ease) both; }
 .bar div { max-width: 1120px; margin: 0 auto; display: flex; gap: 10px; justify-content: flex-end; }
 .bar .btn.gold { flex: 1; max-width: 360px; }
 .done { padding: 10px 0 30px; }
@@ -229,7 +229,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 </head>
 <body>
 <div class="wrap">
-<header class="brand"><a href="/shop/"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a></header>
+<header class="brand"><a href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a></header>
 <h1>Build your card</h1>
 <p class="lede">Fill in what goes on it and pick a look. We make it, test it on your phone with you, and hand it over ready to tap.</p>
 <ol class="steps" id="steps"><li>What</li><li>Details</li><li>Look</li><li>Send</li></ol>
@@ -240,6 +240,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 </div>
 <div class="bar" id="bar"><div><button class="btn line" id="back" type="button">Back</button><button class="btn gold" id="next" type="button">Next</button></div></div>
 <script src="/c/flair.js"></script>
+<script src="/c/nav.js"></script>
 <script src="kinds.js"></script>
 <script>
 (function () {
@@ -532,8 +533,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       var c = S.contact;
       var list = items(), cur = itemNow();
       h = '<h2>Your order</h2>'
-        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + '</button>'; }).join('') + '</div>'
-          : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
+        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + (x.was != null ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + '</button>'; }).join('') + '</div>'
+          : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each' + (cur.was != null ? ' <s style="opacity:.6">' + money(cur.was) + '</s> <i class="tag">Sale' + (cur.note ? ': ' + esc(cur.note) : '') + '</i>' : '') + '</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
         + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
         + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
@@ -556,8 +557,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     var withPv = S.step >= 1 && S.step <= 3 && !!S.type;
     grid.classList.toggle('has-pv', withPv); grid.classList.toggle('pv-first', S.step === 2);
     if (withPv) showPreview();
-    document.getElementById('bar').style.display = S.step === 0 || S.step === 4 ? 'none' : '';
-    back.style.display = pos > 0 && S.step < 4 ? '' : 'none';
+    document.getElementById('bar').style.display = S.step === 4 ? 'none' : '';
+    next.style.display = S.step === 0 ? 'none' : '';   // the first step moves on when they pick; Back stays, so nobody is stuck
+    back.style.display = S.step < 4 ? '' : 'none';   // on the first step it leaves, back to where they came from
     var after = steps[pos + 1];
     next.textContent = S.step === 3 ? 'Send request' : after === 2 ? 'Next: pick a look' : 'Next: your details';
   }
@@ -624,7 +626,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (b.dataset.for) { S.forWhom = b.dataset.for === 'gift' ? 'gift' : 'me'; save(); render(); refocus('[data-for="' + S.forWhom + '"]'); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
-  back.addEventListener('click', function () { var st = stepsOf(); go(st[Math.max(0, st.indexOf(S.step) - 1)]); });
+  back.addEventListener('click', function () { var st = stepsOf(), pos = st.indexOf(S.step); if (pos <= 0) { if (window.EtchwellNav) EtchwellNav.back('/shop/'); else location.href = '/shop/'; return; } go(st[pos - 1]); });
   next.addEventListener('click', function () {
     var st = stepsOf();
     if (S.step === 1) { var err = K.check(S.type, card()); if (err) { errMsg = err; render(); return; } }

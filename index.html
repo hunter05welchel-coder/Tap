@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Etchwell: tap cards, tags, bands and stands</title>
+<meta name="description" content="Etchwell makes cards, tags, bands and stands with a chip inside. Hold any phone to one and a page opens: your details, your pet's info, a shop's menu, a song or a prank.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="manifest" href="/account/manifest.webmanifest">
+<style>
+@font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #0b0b0c; --panel: #141415; --panel2: #1b1b1d; --ink: #f3ebda; --mute: #aba28f; --gold: #cfa953; --gold-2: #f0dca0; --line: rgba(207, 169, 83, .26); --hair: rgba(255, 255, 255, .07); --ok: #6fcf8e;
+  --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", "Avenir Next", system-ui, sans-serif; --ease: cubic-bezier(.2, .8, .2, 1); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); font: 400 17px/1.6 var(--sans); overflow-x: hidden; }
+a { color: inherit; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+.bar { position: sticky; top: 0; z-index: 30; background: rgba(11, 11, 12, .8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+.bar .wrap { display: flex; align-items: center; gap: 10px; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; margin-right: auto; }
+.brand img { width: 34px; height: 34px; } .brand b { font: 600 16px/1 var(--serif); letter-spacing: .3em; color: var(--gold-2); }
+.btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 14px; border: 0; font: 500 16.5px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .15s var(--ease), border-color .2s; }
+.btn:active { transform: scale(.96); }
+.btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -12px rgba(207, 169, 83, .8); }
+.btn.line { border: 1px solid var(--line); color: var(--gold-2); background: rgba(255, 255, 255, .02); }
+.btn.sm { min-height: 42px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
+a:focus-visible, .btn:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; }
+h2 { margin: 0 0 12px; font: 500 clamp(34px, 8.5vw, 50px)/1.05 var(--serif); letter-spacing: -.005em; text-wrap: balance; }
+.sec { padding: 64px 0 8px; }
+.sec > .wrap > p.lead { margin: 0 0 26px; max-width: 34em; color: var(--mute); font-size: 18px; }
+
+/* ---------- hero: the card, as it really is (matte black, nothing printed), leaning toward your finger */
+.hero { display: grid; gap: 8px; padding-top: 36px; padding-bottom: 10px; align-items: center; }
+h1 { margin: 0 0 16px; font: 500 clamp(46px, 12vw, 78px)/.98 var(--serif); letter-spacing: -.012em; text-wrap: balance; animation: rise .9s var(--ease) both; }
+.lede { margin: 0; max-width: 31em; font-size: 18.5px; color: var(--mute); animation: rise .9s .1s var(--ease) both; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; animation: rise .9s .2s var(--ease) both; }
+.stage { position: relative; height: 290px; display: grid; place-items: center; perspective: 900px; animation: fade 1.2s .25s var(--ease) both; }
+.stage::before { content: ""; position: absolute; width: 70%; height: 60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(207, 169, 83, .26), transparent); filter: blur(10px); }
+.tilt { transform-style: preserve-3d; transform: rotateX(var(--rx, 10deg)) rotateY(var(--ry, -16deg)); transition: transform .25s var(--ease); animation: float 6s ease-in-out infinite; }
+.card3d { position: relative; width: 300px; max-width: 76vw; aspect-ratio: 85.6 / 54; border-radius: 3.7% / 5.87%; overflow: hidden; background: radial-gradient(130% 100% at 18% 0%, #33353b 0%, #222327 46%, #17181b 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .08), 0 1.5px 0 #060607, 0 42px 70px -28px rgba(0, 0, 0, .95); }
+.card3d::after { content: ""; position: absolute; inset: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
+.ring { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .55); opacity: 0; animation: ping 3.6s 1.2s var(--ease) infinite; pointer-events: none; }
+.ring.r2 { animation-delay: 2.4s; } .ring.r3 { animation-delay: 3.6s; }
+
+/* ---------- what an NFC tag is: a phone comes to the card and a page opens */
+.nfc { display: grid; gap: 28px; align-items: center; }
+.demo { position: relative; height: 330px; border-radius: 26px; border: 1px solid var(--hair); background: radial-gradient(90% 70% at 50% 100%, rgba(207, 169, 83, .12), transparent 70%), var(--panel); overflow: hidden; }
+.demo .tag { position: absolute; left: 50%; bottom: 46px; width: 190px; aspect-ratio: 85.6 / 54; margin-left: -95px; border-radius: 9px; background: radial-gradient(130% 100% at 18% 0%, #34363c, #1c1d20 60%, #151618); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 24px 40px -18px #000; transform: perspective(600px) rotateX(58deg); }
+.demo .chip { position: absolute; left: 50%; bottom: 72px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .0); }
+.demo .phone { position: absolute; left: 50%; top: 18px; width: 120px; height: 236px; margin-left: -60px; border-radius: 22px; background: #050506; box-shadow: inset 0 0 0 1.5px #2b2b2f, inset 0 0 0 5px #0d0d0f, 0 30px 50px -20px #000; animation: approach 5.2s var(--ease) infinite; }
+.demo .screen { position: absolute; inset: 7px; border-radius: 16px; overflow: hidden; background: #0d0d0f; }
+.demo .page { position: absolute; inset: 0; padding: 22px 12px 0; background: linear-gradient(180deg, #2a2418, #141312 45%); transform: translateY(100%); animation: pageup 5.2s var(--ease) infinite; }
+.demo .page i { display: block; height: 7px; margin: 0 0 8px; border-radius: 4px; background: rgba(243, 235, 218, .18); }
+.demo .page i.av { width: 34px; height: 34px; margin: 0 auto 10px; border-radius: 50%; background: linear-gradient(135deg, var(--gold-2), var(--gold)); }
+.demo .page i.nm { width: 70%; height: 9px; margin: 0 auto 10px; background: rgba(240, 220, 160, .7); }
+.demo .page i.bt { height: 20px; border-radius: 7px; background: rgba(207, 169, 83, .3); }
+.demo .wave { position: absolute; left: 50%; bottom: 74px; width: 60px; height: 60px; margin-left: -30px; border-radius: 50%; border: 1.5px solid var(--gold); opacity: 0; animation: wave 5.2s var(--ease) infinite; }
+.demo .wave.w2 { animation-delay: .25s; }
+.demo .cap { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 13.5px; color: var(--mute); }
+@keyframes approach { 0%, 8% { transform: translateY(-40px) rotate(-6deg); opacity: .0; } 18% { opacity: 1; } 34%, 78% { transform: translateY(26px) rotate(0); opacity: 1; } 92%, 100% { transform: translateY(-40px) rotate(-6deg); opacity: 0; } }
+@keyframes pageup { 0%, 38% { transform: translateY(100%); } 50%, 80% { transform: translateY(0); } 92%, 100% { transform: translateY(0); } }
+@keyframes wave { 0%, 32% { opacity: 0; transform: scale(.5); } 36% { opacity: .9; } 52% { opacity: 0; transform: scale(2.6); } 100% { opacity: 0; } }
+.facts { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.facts li { padding: 16px 18px; border-radius: 18px; border: 1px solid var(--hair); background: var(--panel); }
+.facts b { display: block; margin-bottom: 2px; color: var(--gold-2); font-weight: 500; }
+.facts span { color: var(--mute); font-size: 16px; }
+
+/* ---------- practical to fun: one line from useful to silly, and what sits along it */
+.scale { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 14px; color: var(--mute); }
+.scale span { flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, rgba(207, 169, 83, .25), var(--gold) 50%, #e8a0c8); }
+.uses { display: flex; gap: 12px; margin: 0 -20px; padding: 4px 20px 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; }
+.uses::-webkit-scrollbar { display: none; }
+.use { flex: none; width: 236px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 18px 16px 16px; border-radius: 22px; border: 1px solid var(--hair); background: linear-gradient(170deg, #18171a, #111113); text-decoration: none; transition: border-color .25s, transform .25s var(--ease); }
+.use:hover { border-color: var(--line); transform: translateY(-3px); }
+.use svg { width: 44px; height: 44px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.use small { margin-top: 12px; font-size: 12.5px; letter-spacing: .06em; color: var(--gold); }
+.use b { margin: 2px 0 6px; font: 500 25px/1.1 var(--serif); }
+.use span { color: var(--mute); font-size: 15.5px; line-height: 1.45; }
+.use em { margin-top: auto; padding-top: 14px; font-style: normal; font-size: 14.5px; color: var(--gold-2); }
+
+/* ---------- ordering: a real sequence, so it is numbered */
+.steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.steps li { position: relative; padding: 18px 18px 18px 66px; border-radius: 20px; border: 1px solid var(--hair); background: var(--panel); counter-increment: s; }
+.steps li::before { content: counter(s); position: absolute; left: 18px; top: 18px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 600 17px/1 var(--serif); font-variant-numeric: lining-nums; color: #17130a; background: linear-gradient(135deg, var(--gold-2), var(--gold)); }
+.steps b { display: block; font-weight: 500; font-size: 17.5px; }
+.steps span { color: var(--mute); font-size: 16px; }
+
+/* ---------- accounts: what the account page looks like, and the alert a lost tag sends */
+.acct { display: grid; gap: 28px; align-items: center; }
+.mock { position: relative; margin-top: 24px; padding: 22px 18px 18px; border-radius: 26px; border: 1px solid var(--hair); background: var(--panel); }
+.mock .ping { position: absolute; left: 14px; right: 14px; top: -18px; display: flex; gap: 11px; align-items: center; padding: 11px 13px; border-radius: 16px; background: rgba(36, 35, 38, .96); box-shadow: 0 18px 34px -16px #000; font-size: 14px; line-height: 1.35; transform: translateY(-10px); opacity: 0; transition: transform .6s var(--ease), opacity .6s; }
+.mock.in .ping { transform: none; opacity: 1; transition-delay: .5s; }
+.mock .ping img { width: 30px; height: 30px; border-radius: 8px; background: #0b0b0c; padding: 3px; flex: none; }
+.mock .ping b { display: block; font-weight: 500; }
+.mock .ping span { color: var(--mute); }
+.mock .tg { margin-top: 44px; padding: 16px; border-radius: 18px; border: 1px solid var(--hair); background: #101012; }
+.mock .tg small { color: var(--mute); font-size: 13px; }
+.mock .tg h3 { margin: 2px 0 10px; font: 500 28px/1 var(--serif); }
+.mock .bars { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
+.mock .bars i { width: 7px; border-radius: 2px; background: rgba(207, 169, 83, .32); }
+.mock .bars i:last-child { background: var(--gold); }
+.mock .row { display: flex; align-items: flex-end; gap: 12px; font-size: 14px; color: var(--mute); }
+.mock .row b { color: var(--ink); }
+.mock .map { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(111, 207, 142, .09); font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+.mock .map u { text-decoration: none; color: var(--gold-2); white-space: nowrap; }
+.ticks { display: grid; gap: 10px; margin: 0 0 22px; padding: 0; list-style: none; }
+.ticks li { position: relative; padding-left: 28px; color: var(--mute); }
+.ticks li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 12px; height: 7px; border-left: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(-45deg); }
+.ticks b { color: var(--ink); font-weight: 500; }
+
+/* ---------- plans and deals */
+.two { display: grid; gap: 12px; }
+.two a { display: block; padding: 22px 20px; border-radius: 22px; border: 1px solid var(--line); background: linear-gradient(160deg, rgba(207, 169, 83, .1), rgba(207, 169, 83, .02)); text-decoration: none; transition: transform .25s var(--ease); }
+.two a:active { transform: scale(.98); }
+.two b { display: block; font: 500 30px/1.1 var(--serif); color: var(--gold-2); }
+.two span { color: var(--mute); }
+.two em { display: block; margin-top: 12px; font-style: normal; color: var(--gold-2); font-size: 15px; }
+
+footer { margin-top: 72px; padding: 34px 0 calc(40px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); color: var(--mute); font-size: 15px; }
+footer .wrap { display: grid; gap: 22px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+footer nav a { color: var(--ink); text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; }
+footer p { margin: 0; }
+footer p a { color: var(--gold-2); }
+
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.reveal.in { opacity: 1; transform: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes float { 50% { translate: 0 -8px; } }
+@keyframes ping { 0% { opacity: .7; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.1); } }
+@media (min-width: 860px) {
+  .hero { grid-template-columns: 1.1fr 1fr; padding-top: 70px; }
+  .stage { height: 380px; }
+  .nfc, .acct { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .steps { grid-template-columns: repeat(2, 1fr); }
+  .two { grid-template-columns: 1fr 1fr; }
+  .uses { margin: 0; padding: 4px 0 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .reveal { opacity: 1; transform: none; }
+  .demo .phone { transform: translateY(26px); opacity: 1; } .demo .page { transform: none; }
+  .mock .ping { transform: none; opacity: 1; }
+}
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="/build/">Build yours</a></div></header>
+<main>
+<section class="hero wrap">
+<div>
+<h1>One tap, and they have you.</h1>
+<p class="lede">Etchwell makes cards, tags, bands and stands with a chip inside. Hold a phone to one and a page opens: your details, your pet's info, a shop's menu, a song, or a joke on a friend.</p>
+<div class="cta"><a class="btn gold" href="/shop/">See what we make</a><a class="btn line" href="/s/">Try a sample card</a></div>
+</div>
+<div class="stage" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span><span class="ring r3"></span><div class="tilt" id="tilt"><div class="card3d"></div></div></div>
+</section>
+
+<section class="sec" id="what"><div class="wrap nfc">
+<div class="reveal">
+<h2>What an NFC tag is</h2>
+<p class="lead" style="margin:0 0 22px;color:var(--mute);font-size:18px">It's the same short-range radio your phone uses to pay at a till. Each of our tags holds a tiny chip with no battery and nothing to charge.</p>
+<ul class="facts">
+<li><b>A phone wakes it up</b><span>Bring a phone within a couple of centimetres and the chip powers on from the phone itself, then hands over a web link.</span></li>
+<li><b>The page opens on its own</b><span>No app to download on either phone. iPhones read at the top edge, most Android phones in the middle of the back.</span></li>
+<li><b>The page can change, the tag doesn't</b><span>Your page lives online, so a new number or link doesn't mean a new tag. We update it and the same tag opens the new page.</span></li>
+</ul>
+</div>
+<div class="demo reveal" aria-hidden="true"><div class="tag"></div><span class="wave"></span><span class="wave w2"></span><div class="phone"><div class="screen"><div class="page"><i class="av"></i><i class="nm"></i><i></i><i style="width:80%"></i><i class="bt"></i><i class="bt"></i></div></div></div><span class="cap">Phone near the tag, page opens</span></div>
+</div></section>
+
+<section class="sec" id="range"><div class="wrap">
+<h2 class="reveal">From practical to just for fun</h2>
+<p class="lead reveal">Some of what we make helps a lost pet get home or speaks for you in an emergency. Some of it exists to Rickroll your friends. All of it works the same way.</p>
+<div class="scale reveal" aria-hidden="true">Practical<span></span>Just for fun</div>
+<div class="uses reveal">
+<a class="use" href="/shop/#cards"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="4" y="16" width="36" height="23" rx="2.5"/><circle cx="11" cy="15" r="7.5" fill="#141412"/><path d="M11 11v8M7 15h8"/></svg><small>SAFETY</small><b>Emergency info</b><span>Allergies, conditions and who to call, on a card or a bracelet anyone can read in seconds.</span><em>The Lifeline, Emergency bracelet</em></a>
+<a class="use" href="/shop/#tags"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="11" r="4"/><circle cx="28" cy="31" r="15"/><circle cx="23" cy="26" r="2.2"/><circle cx="33" cy="26" r="2.2"/><circle cx="20" cy="32" r="2"/><circle cx="36" cy="32" r="2"/></svg><small>LOST AND FOUND</small><b>Pets, keys and bags</b><span>A finder taps and can call or text you, with no address printed anywhere.</span><em>Pet tag, If-found fob</em></a>
+<a class="use" href="/shop/#cards"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="4" y="16" width="36" height="23" rx="2.5"/><path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/></svg><small>WORK</small><b>Business and social</b><span>Your contact details and every social in one tap, saved straight to their phone.</span><em>The Card, Business fob, Social band</em></a>
+<a class="use" href="/shop/#counter"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M18 45h20l-4-32H22z"/><path d="M10 48h36"/><path d="M26 24c1.8 1.3 1.8 3.7 0 5M23 21c3.4 2.6 3.4 8.4 0 11"/></svg><small>SHOPS</small><b>Reviews, menus and Wi-Fi</b><span>A stand on the counter, so customers tap instead of asking.</span><em>Counter stand, Tap sticker, Counter Set</em></a>
+<a class="use" href="/shop/#tags"><svg viewBox="0 0 56 56" aria-hidden="true"><ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><path d="M26 16.5h4M28 15v6"/></svg><small>MONEY</small><b>Tips with a tap</b><span>A wristband that opens your Cash App, Venmo or PayPal for customers with no cash.</span><em>Tip band</em></a>
+<a class="use" href="/shop/#tags"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="9" r="4.5"/><path d="M28 46s-15-8.5-15-19a7.5 7.5 0 0 1 15-3 7.5 7.5 0 0 1 15 3c0 10.5-15 19-15 19z"/></svg><small>GIFTS</small><b>A message that plays</b><span>A keychain that opens a note, a photo and a song when they tap it.</span><em>Gift keychain</em></a>
+<a class="use" href="/shop/#fun"><svg viewBox="0 0 56 56" aria-hidden="true"><path d="M8 26V10h16l22 22-16 16z"/><circle cx="16" cy="18" r="2.5"/><path d="M33 23l1.3 3 3.2.3-2.4 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.4-2.1 3.2-.3z"/></svg><small>JUST FOR FUN</small><b>Rickrolls and pranks</b><span>Put any link on it, or a Rickroll that looks like Etchwell until it plays.</span><em>Fun tag</em></a>
+</div>
+</div></section>
+
+<section class="sec" id="order"><div class="wrap">
+<h2 class="reveal">How ordering works</h2>
+<p class="lead reveal">You don't need an account to order. You do need about five minutes.</p>
+<ol class="steps reveal">
+<li><b>Build it</b><span>Pick what you want, fill in what goes on your page and choose its look, with a live preview as you go.</span></li>
+<li><b>We confirm, you pay</b><span>We text you to check the details and the price. Pay in cash or by Cash App, and we start once it's paid.</span></li>
+<li><b>We make it and test it with you</b><span>You try it on your own phone before it's locked, so you know it works before you walk away with it.</span></li>
+<li><b>Change it later</b><span>One change is free in the first 30 days, then $5 a change. If it stops working within a year, we replace it free.</span></li>
+</ol>
+<div class="cta reveal" style="animation:none"><a class="btn gold" href="/build/">Build yours</a><a class="btn line" href="/shop/#details">Prices and the fine print</a></div>
+</div></section>
+
+<section class="sec" id="accounts"><div class="wrap acct">
+<div class="reveal">
+<h2>An account for everything you own</h2>
+<p class="lead" style="margin:0 0 20px;color:var(--mute);font-size:18px">It's free, and you only need one if you want it.</p>
+<ul class="ticks">
+<li><b>Your tags in one place</b>, with how many times each one was tapped</li>
+<li><b>Lost-tag alerts.</b> When someone else taps your pet tag or if-found fob, your phone buzzes and you get an email</li>
+<li><b>Where they found it.</b> The finder can send their location with one tap, and you get a map</li>
+<li><b>Orders and plans</b>, from sent to made to delivered</li>
+<li><b>Gifts and sharing.</b> Hand a tag over with a link, or share one so family get its alerts too</li>
+</ul>
+<div class="cta" style="animation:none;margin-top:0"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/account/">Log in</a></div>
+</div>
+<div class="mock reveal" aria-hidden="true">
+<div class="ping"><img src="/c/img/etchwell.svg" alt=""><div><b>Someone tapped Biscuit's tag</b><span>Open Etchwell to see where.</span></div></div>
+<div class="tg"><small>Pet tag · 5-0012</small><h3>Biscuit</h3>
+<div class="row"><div class="bars"><i style="height:4px"></i><i style="height:2px"></i><i style="height:10px"></i><i style="height:2px"></i><i style="height:6px"></i><i style="height:2px"></i><i style="height:14px"></i><i style="height:3px"></i><i style="height:2px"></i><i style="height:8px"></i><i style="height:2px"></i><i style="height:5px"></i><i style="height:2px"></i><i style="height:30px"></i></div><div><b>14</b> taps · <b>3</b> this week<br>Last tapped just now</div></div>
+<div class="map"><span>Whoever found it shared where they were.</span><u>Open map</u></div></div>
+</div>
+</div></section>
+
+<section class="sec" id="more"><div class="wrap two reveal">
+<a href="/plans/"><b>Plans</b><span>Unlimited changes, a Shop plan for counters, and cover for lost or broken tags. Every tag works without one.</span><em>See plans and prices</em></a>
+<a href="/deals/"><b>Deals</b><span id="dealtxt">Whatever's on sale right now.</span><em>See the deals</em></a>
+</div></section>
+</main>
+<footer><div class="wrap">
+<nav aria-label="Etchwell pages"><a href="/shop/">Products</a><a href="/deals/">Deals</a><a href="/plans/">Plans</a><a href="/build/">Build your card</a><a href="/s/">Sample card</a><a href="/account/">Your account</a></nav>
+<p>Questions, changes or plans? Call or text <a href="sms:3866314592">386 631 4592</a>, or email <a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a>. To order, use Build your card so we get every detail in one place.</p>
+<p>© Etchwell</p>
+</div></footer>
+<script src="/c/nav.js"></script>
+<script>
+(function () {
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tilt = document.getElementById('tilt'), card = tilt.querySelector('.card3d');
+  function lean(x, y) { tilt.style.setProperty('--ry', (x * 26) + 'deg'); tilt.style.setProperty('--rx', (-y * 18) + 'deg'); card.style.setProperty('--sheen', (x * 60) + '%'); }
+  if (!calm) {
+    var stage = tilt.parentNode;
+    stage.addEventListener('pointermove', function (e) { var r = stage.getBoundingClientRect(); lean((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5); });
+    stage.addEventListener('pointerleave', function () { tilt.style.removeProperty('--ry'); tilt.style.removeProperty('--rx'); card.style.removeProperty('--sheen'); });
+  }
+  // sections settle into place as they scroll into view
+  var els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !calm) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -12% 0px' });
+    Array.prototype.forEach.call(els, function (el) { io.observe(el); });
+  } else Array.prototype.forEach.call(els, function (el) { el.classList.add('in'); });
+  // the deals card says how many things are on sale
+  fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    var on = j && j.products ? j.products.filter(function (p) { return p.was != null; }) : [];
+    document.getElementById('dealtxt').textContent = on.length ? (on.length === 1 ? on[0].name + ' is on sale right now.' : on.length + ' things are on sale right now, including ' + on[0].name + '.') : 'Nothing on sale today. Sales show up here first.';
+  }).catch(function () { });
+})();
+</script>
+</body>
+</html>

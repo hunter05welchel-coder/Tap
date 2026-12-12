@@ -96,11 +96,12 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 @media (prefers-reduced-motion: reduce) { .fade, .skel { animation: none; } }
 </style>
 </head>
-<body>
-<header class="bar"><div class="wrap"><a class="brand" href="/shop/" aria-label="Etchwell home"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn line sm" href="/build/">Order</a></div></header>
+<body data-back="/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn line sm" href="/build/">Order</a></div></header>
 <main class="wrap" id="app" aria-live="polite"><div class="skel"></div><div class="skel"></div></main>
 <div class="toast" id="toast" role="status"></div>
 <script src="/build/kinds.js"></script>
+<script src="/c/nav.js"></script>
 <script>
 (function () {
   'use strict';
@@ -141,7 +142,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
     if (pending) h += '<div class="box gold" style="margin-bottom:18px"><b>' + (H.kind === 'claim' ? 'Someone is giving you a tag.' : 'Someone is sharing a tag with you.') + '</b><p class="hint">Log in or make an account, and it goes straight into it.</p></div>';
     if (claims().length && !pending) h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
-    if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+    if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button><button class="btn quiet" type="button" data-act="cancelreset">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
     if (S.forgot) {
       h += '<h2 style="margin-top:6px">Forgot your password?</h2><form id="f-forgot"><label for="fg-email">Your account email</label><input type="email" id="fg-email" autocomplete="email" required><div class="acts"><button class="btn gold" type="submit">Send me a reset link</button><button class="btn quiet" type="button" data-act="back">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
       return app.innerHTML = h;
@@ -212,7 +213,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var plans = d.plans;
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
       + (plans.some(function (p) { return p.active; }) ? '' : '<div class="plan"><div><b>Etchwell Plus</b><small>Unlimited changes to all your tags, and every Plus style on every page.</small></div></div><div class="plan"><div><b>Shop plan</b><small>For counter stands and stickers: change your menu, Wi-Fi or specials any time, and worn stickers replaced.</small></div></div><div class="plan"><div><b>Tag care</b><small>Replacements after the first year, and a new one if you lose it.</small></div></div>')
-      + '<p class="hint">Want a plan, or more time on one? Call or text us at <a href="sms:' + SMS + '">' + PHONE + '</a>.</p></div>';
+      + '<p class="hint">Want a plan, or more time on one? Text us at <a href="sms:' + SMS + '">' + PHONE + '</a> and pay in cash or by Cash App.</p><div class="acts"><a class="btn line sm" href="/plans/">See plans and prices</a></div></div>';
     // details
     h += '<h2>Your details</h2><form class="box" id="f-me"><label for="m-name" style="margin-top:0">Name</label><input type="text" id="m-name" value="' + esc(me.name) + '" autocomplete="name" required><label for="m-phone">Phone</label><input type="tel" id="m-phone" value="' + esc(me.phone) + '" autocomplete="tel"><p class="hint">To change your email, call or text us.</p><div class="acts"><button class="btn line sm" type="submit">Save</button></div></form>'
       + '<form class="box" id="f-pass"><label for="p-cur" style="margin-top:0">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required><label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn line sm" type="submit">Change password</button></div></form>'
@@ -287,6 +288,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var b = e.target.closest('button'); if (!b || b.disabled || b.type === 'submit') return;
     var d = b.dataset, a = d.act;
     if (d.tab) { S.tab = d.tab; S.err = ''; return signedOut(); }
+    if (a === 'cancelreset') { H = { kind: '' }; setHash(''); S.err = ''; S.tab = 'login'; return signedOut(); }
     if (a === 'forgot') { S.forgot = true; S.err = ''; return signedOut(); }
     if (a === 'back') { S.forgot = false; S.err = ''; return signedOut(); }
     if (a === 'retry') return load();

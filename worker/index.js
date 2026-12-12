@@ -30,7 +30,14 @@ const DEFAULT_PRODUCTS = [
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
   { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 }, { id: 'plus', name: 'Profile Plus', price: 500 },
+  { id: 'plusyear', name: 'Etchwell Plus, a year', price: 2400 }, { id: 'plusmonth', name: 'Etchwell Plus, a month', price: 200 },
+  { id: 'shopyear', name: 'Shop plan, a year', price: 6000 }, { id: 'shopmonth', name: 'Shop plan, a month', price: 500 },
+  { id: 'careyear', name: 'Tag care, a year', price: 1200 }, { id: 'caremonth', name: 'Tag care, a month', price: 100 },
 ];
+// A product is on sale while it has a sale price below its price and the end date (if any) hasn't passed.
+function onSale(p, now) { return Number.isInteger(p.sale) && p.sale < p.price && (!p.until || p.until > (now || Date.now())); }
+function livePrice(p, now) { return onSale(p, now) ? p.sale : p.price; }
+const dollars = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 // What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
 const DEFAULT_FUN = { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: [] };
 // A link a fun tag may send someone to: web addresses only, nothing that could run code.
@@ -131,7 +138,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
-    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
   }
 
@@ -142,7 +149,8 @@ export class Store extends DurableObject {
   settings() {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
     const saved = get('products'), products = saved ? saved.concat(DEFAULT_PRODUCTS.filter(p => !saved.some(x => x.id === p.id))) : DEFAULT_PRODUCTS;
-    return { share: get('share') ?? DEFAULT_SHARE, products, fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
+    const now = Date.now();
+    return { share: get('share') ?? DEFAULT_SHARE, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
   }
   // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
   saleOut(x) {
@@ -175,7 +183,7 @@ export class Store extends DurableObject {
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
-      account: this.requestCustomer(r), forWhom: r.for_whom || 'me' };
+      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price };
   }
 
   cardOut(c) {
@@ -232,14 +240,15 @@ export class Store extends DurableObject {
         // Whose order: their account if they're signed in, an account whose checked email matches, or a one-time claim
         // kept in this browser so it joins the account they make next.
         const who = await this.orderOwner(request, body), match = who.customer ? null : this.matchVerified(email);
-        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash);
+        const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? prod.now : null;
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : ''), 'R' + id);
         return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
-      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => ({ id: x.id, name: x.name, price: x.price })) });
+      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => Object.assign({ id: x.id, name: x.name, price: x.now }, x.onSale ? { was: x.price, until: x.until || null, note: x.note || '' } : {})) });
       if (method === 'GET' && path === '/api/fun') { const f = this.settings().fun; return json({ rick: !!f.rick, random: f.random.length > 0 }); }
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
@@ -351,7 +360,12 @@ export class Store extends DurableObject {
           if (!products.length || products.length > 60 || !products.every(x => x && /^[a-z0-9-]{1,30}$/.test(x.id) && String(x.name || '').trim() && Number.isInteger(x.price) && x.price >= 0 && x.price <= 10000000)) return fail(400, 'Each product needs a name and a price');
           if (new Set(products.map(x => x.id)).size !== products.length) return fail(400, 'Two products have the same id');
           if (!products.some(x => !x.hidden)) return fail(400, 'Keep at least one product for sale');
-          const clean = products.map(x => Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }, x.hidden ? { hidden: true } : {}));
+          const before = this.settings().products;
+          const clean = products.map(x => {
+            const keep = before.find(b => b.id === x.id) || {}, o = Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }, x.hidden ? { hidden: true } : {});
+            if (Number.isInteger(keep.sale) && keep.sale < x.price) Object.assign(o, { sale: keep.sale }, keep.until ? { until: keep.until } : {}, keep.note ? { note: keep.note } : {});
+            return o;
+          });
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'share', JSON.stringify(share));
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(clean));
           if (body.fun && typeof body.fun === 'object') {
@@ -364,6 +378,26 @@ export class Store extends DurableObject {
           this.log(me.id, 'settings', 'Changed prices and the split (you get ' + share + '% of team sales)');
           return json(this.settings());
         }
+      }
+
+      // ---- deals: put a product or plan on sale for a while (owner only), or end the sale
+      if (method === 'PUT' && (m = /^\/api\/deals\/([a-z0-9-]{1,30})$/.exec(path))) {
+        if (!owner) return fail(403, 'Only the owner can put things on sale');
+        body = await readJson();
+        if (!body) return fail(400, 'Something went wrong');
+        const saved = this.settings().products.map(({ now, onSale: _, ...p }) => p), p = saved.find(x => x.id === m[1]);
+        if (!p) return fail(404, 'No product with that id');
+        const was = onSale(p) ? p.sale : null;
+        delete p.sale; delete p.until; delete p.note;
+        if (body.sale != null) {
+          const sale = Number(body.sale), until = body.until == null ? null : Number(body.until), note = String(body.note || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+          if (!(Number.isInteger(sale) && sale >= 0 && sale < p.price)) return fail(400, 'The sale price has to be lower than ' + dollars(p.price));
+          if (until != null && !(Number.isInteger(until) && until > Date.now() && until < Date.now() + 366 * 86400000)) return fail(400, 'Pick an end date in the next year, or no end date');
+          Object.assign(p, { sale }, until ? { until } : {}, note ? { note } : {});
+          this.log(me.id, 'deal', p.name + ' on sale: ' + dollars(sale) + ' (was ' + dollars(p.price) + ')' + (until ? ' until ' + new Date(until).toISOString().slice(0, 10) : ''));
+        } else if (was != null) this.log(me.id, 'deal', 'Ended the sale on ' + p.name);
+        this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(saved));
+        return json(this.settings());
       }
 
       // ---- sales: every card or item sold, who sold it, what it cost and whether it is paid

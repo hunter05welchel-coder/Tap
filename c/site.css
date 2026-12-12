@@ -1,0 +1,30 @@
+/* Shared look for Etchwell's own pages (plans, deals). Black and gold, Cormorant for headings, Jost for text. */
+@font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root { --bg: #0b0b0c; --panel: #141415; --panel2: #1b1b1d; --ink: #f3ebda; --mute: #aba28f; --gold: #cfa953; --gold-2: #f0dca0; --line: rgba(207, 169, 83, .26); --hair: rgba(255, 255, 255, .07); --ok: #6fcf8e;
+  --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", "Avenir Next", system-ui, sans-serif; --ease: cubic-bezier(.2, .8, .2, 1); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--ink); font: 400 17px/1.6 var(--sans); overflow-x: hidden; }
+a { color: inherit; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+.bar { position: sticky; top: 0; z-index: 30; background: rgba(11, 11, 12, .8); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+.bar .wrap { display: flex; align-items: center; gap: 8px; min-height: 64px; }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; margin-right: auto; }
+.brand img { width: 34px; height: 34px; } .brand b { font: 600 16px/1 var(--serif); letter-spacing: .3em; color: var(--gold-2); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 14px; border: 0; font: 500 16.5px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .15s var(--ease), border-color .2s; }
+.btn:active { transform: scale(.96); }
+.btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -12px rgba(207, 169, 83, .8); }
+.btn.line { border: 1px solid var(--line); color: var(--gold-2); background: rgba(255, 255, 255, .02); }
+.btn.sm { min-height: 42px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; }
+main { padding: 34px 0 calc(70px + env(safe-area-inset-bottom)); }
+h1 { margin: 0 0 12px; font: 500 clamp(44px, 12vw, 66px)/1 var(--serif); letter-spacing: -.01em; animation: rise .8s var(--ease) both; }
+h2 { margin: 54px 0 14px; font: 500 clamp(30px, 8vw, 40px)/1.08 var(--serif); }
+.lede { margin: 0 0 24px; max-width: 34em; color: var(--mute); font-size: 18px; animation: rise .8s .08s var(--ease) both; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.qa { display: grid; gap: 10px; margin: 0; }
+.qa div { padding: 16px 18px; border-radius: 18px; border: 1px solid var(--hair); background: var(--panel); }
+.qa dt { font-weight: 500; } .qa dd { margin: 4px 0 0; color: var(--mute); font-size: 16px; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
