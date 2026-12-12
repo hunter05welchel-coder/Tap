@@ -24,7 +24,7 @@ export function stockMixin(h) {
   const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars } = h;
   return {
     initStock() {
-      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
+      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
         try { this.sql.exec('ALTER TABLE cards ADD COLUMN ' + col); } catch (e) { /* already there */ }
       }
     },
@@ -145,7 +145,7 @@ export function stockMixin(h) {
       if (!c || !mine) return F(404, 'That tag isn\'t in your account.');
       if (c.off_at) return F(403, 'This tag is switched off. Ask us to switch it back on.');
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
-      const out = x => ({ code: x.code, num: x.num, type: x.type, item: x.item || '', name: x.name, payload: x.payload, state: x.state, rules: this.editRules(x, me.id) });
+      const out = x => ({ code: x.code, num: x.num, type: x.type, item: x.item || '', name: x.name, payload: x.payload, state: x.state, soundOff: !!x.sound_off, rules: this.editRules(x, me.id) });
       if (method === 'GET' && !m[2]) return J({ card: out(c) });
       // their own photo, cover photo or logo, for this page
       if (method === 'POST' && m[3] === 'photo') {

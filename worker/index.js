@@ -208,7 +208,7 @@ export class Store extends DurableObject {
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
   }
 
   async fetch(request) {
@@ -225,7 +225,7 @@ export class Store extends DurableObject {
       }
       let m = /^\/api\/card\/(.*)$/.exec(path);
       if (method === 'GET' && m) {
-        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, name, payload, off_at, state, item, claimed_by FROM cards WHERE code = ?', m[1]) : null;
+        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, name, payload, off_at, state, item, claimed_by, sound_off FROM cards WHERE code = ?', m[1]) : null;
         if (!c) return this.row('SELECT code FROM gone WHERE code = ?', m[1]) ? json({ gone: true }, 410) : fail(404, 'not found');
         if (c.off_at) return json({ off: true }, 410);
         if (c.state) {   // a stock tag: asleep until it's sold, then its first tap sets it up
@@ -233,7 +233,7 @@ export class Store extends DurableObject {
           return json({ blank: c.state, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', mine: !!viewer && viewer.id === c.claimed_by });
         }
         const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
-        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}));
+        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}));
       }
       const acc = await this.accountApi(request, url, path, method);
       if (acc) return acc;
@@ -343,6 +343,17 @@ export class Store extends DurableObject {
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', code, now, me.id, 'create');
         this.log(me.id, 'card', 'Saved card ' + num + ' for ' + name, code);
         return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', code)) }, 201);
+      }
+      m = /^\/api\/cards\/([A-Z0-9]{10})\/sound$/.exec(path);
+      if (m && method === 'POST') {
+        if (!owner) return fail(403, 'Only the owner can turn a tag\'s sound off or on');
+        const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
+        if (!c) return fail(404, 'No card with that code');
+        body = await readJson(); const on = !!(body && body.on), now = Date.now();
+        this.sql.exec('UPDATE cards SET sound_off = ? WHERE code = ?', on ? null : now, c.code);
+        this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, on ? 'soundon' : 'soundoff');
+        this.log(me.id, 'card', (on ? 'Turned the sound back on for ' : 'Turned off the sound on ') + c.num + ' (' + c.name + ')', c.code);
+        return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
       }
       m = /^\/api\/cards\/([A-Z0-9]{10})(\/(off|on))?$/.exec(path);
       if (m) {

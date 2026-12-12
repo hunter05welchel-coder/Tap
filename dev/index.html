@@ -377,6 +377,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var k = m[2].split(':')[0], view = { req: 'requests', card: 'cards', deal: 'deals', cust: 'customers', order: 'orders', stock: 'stock' }[k];
     if (view && S.view !== view) goView(view);
     openDetail(m[2]);
+    if (S.sel !== m[2] && !S.pendingOpen) { S.pendingOpen = m[2]; load(); }   // made after this page loaded: fetch, then open it
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
@@ -384,6 +385,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return Promise.all(calls).then(function (r) {
       S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [] };
       S.err = ''; render(); applyHash();
+      if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
   }
   function fail(e) {
@@ -838,12 +840,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   function cardDetail(c) {
     var sale = S.d.sales.filter(function (x) { return x.cardCode === c.code && x.product !== 'change'; })[0];
-    var HK = { create: 'Saved', edit: 'Changed', off: 'Switched off', on: 'Switched on' }, link = c.type === 'u' ? '/go/' + c.code : '/c/?k=' + c.code;
+    var HK = { create: 'Saved', edit: 'Changed', off: 'Switched off', on: 'Switched on', soundoff: 'Sound turned off', soundon: 'Sound turned back on', setup: 'Set up by the customer', customer: 'Changed by the customer', stock: 'Written as stock' }, link = c.type === 'u' ? '/go/' + c.code : '/c/?k=' + c.code;
     return head('<span>' + esc(c.num) + '</span><i class="chip ' + (c.off ? 'mute' : 'ok') + '">' + (c.off ? 'Switched off' : 'Online') + '</i><span>saved ' + esc(ago(c.updatedAt)) + (c.updatedBy ? ' by ' + esc(c.updatedBy) : '') + '</span>')
       + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc(kindName(c.type)) + ' · ' + c.edits.length + (c.edits.length === 1 ? ' change' : ' changes') + '</div>'
       + '<div class="acts"><a class="btn line" href="/c/?k=' + esc(c.code) + '" target="_blank" rel="noopener">' + ic('open') + 'Open their card</a>'
       + (owner() ? '<button class="btn line" type="button" data-card="' + (c.off ? 'on' : 'off') + '" data-code="' + esc(c.code) + '">' + (c.off ? 'Switch on' : 'Switch off') + '</button>' : '') + '</div>'
       + (owner() ? '<p class="small">Switching a card off shows a notice instead of their page, for a card that was never paid for or was lost. You can switch it back on any time.</p>' : '')
+      + (owner() && c.type !== 'm' ? '<div class="box"><b>Sound</b><div class="small">' + (c.soundOff ? 'Off. Their intro song, song clip or jingle doesn\'t play on this tag, whatever they pick.' : 'On. Their page plays whatever intro sound or song they picked. Turn it off and nothing plays, whatever they pick later.') + '</div><div class="acts"><button class="btn line" type="button" data-sound="' + (c.soundOff ? 'on' : 'off') + '" data-code="' + esc(c.code) + '">' + (c.soundOff ? 'Turn sound back on' : 'Turn off sound') + '</button></div></div>' : '')
       + (sale ? '<div class="box">Sold ' + esc(day(sale.createdAt)) + (owner() ? ' by ' + esc(sale.sellerName) : '') + ' for ' + money(sale.price) + (sale.paid ? ', paid.' : ', not paid yet.') + ' <button class="tx" type="button" data-open="order:' + sale.id + '">See the order</button></div>' : '')
       + '<div class="small">Its tag opens etchwelltap.com' + esc(link) + '</div>'
       + extrasBox(c)
@@ -1187,6 +1190,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
     if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
+    if (d.sound) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/sound', { on: d.sound === 'on' }), d.sound === 'on' ? 'Sound back on' : 'Sound turned off'); }
     if (d.card) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/' + d.card), d.card === 'off' ? 'Card switched off' : 'Card switched on'); }
     if (a === 'pay') { S.pay = id; renderDetail(); var pa = $('p-amt'); if (pa) pa.focus(); return; }
     if (a === 'cancelPay') { S.pay = null; return renderDetail(); }

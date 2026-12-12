@@ -105,6 +105,31 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await dp.waitForSelector('[data-form="sellstock"]');
   console.log('dev stock ok');
 
+  // ---- sound: the owner turns it off on one tag, and nothing plays there, whatever they pick
+  const tune = (await call('POST', '/api/cards', { type: 'p', name: 'Mochi', payload: K.encode('p', { name: 'Mochi', phone: '5550104000', fx: 'au:l.https://open.spotify.com/track/abc' }) }, owner)).data.card;
+  const tp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(tp);
+  await tp.goto(BASE + '/c/?k=' + tune.code); await tp.waitForSelector('.songlink');
+  assert.strictEqual((await call('POST', '/api/cards/' + tune.code + '/sound', { on: false })).status, 401);
+  await dp.goto(BASE + '/dev/#open=card:' + tune.code);
+  await dp.waitForSelector('[data-sound="off"]'); await dp.click('[data-sound="off"]');
+  await dp.waitForSelector('[data-sound="on"]'); assert.match(await dp.innerText('#detail'), /Sound[\s\S]*Off\. Their intro song/);
+  let pub = (await call('GET', '/api/card/' + tune.code)).data; assert.strictEqual(pub.noSound, true);
+  await tp.reload(); await tp.waitForFunction(() => /Mochi/.test(document.body.innerText)); await tp.waitForTimeout(400);
+  assert.strictEqual(await tp.locator('.songlink').count(), 0, 'no song on this tag');
+  // and back on
+  await dp.click('[data-sound="on"]'); await dp.waitForSelector('[data-sound="off"]');
+  assert.ok(!(await call('GET', '/api/card/' + tune.code)).data.noSound);
+  await tp.reload(); await tp.waitForSelector('.songlink');
+  // a teammate can't
+  const dana = (await call('POST', '/api/people', { name: 'Dana' }, owner)).data.key;
+  assert.strictEqual((await call('POST', '/api/cards/' + tune.code + '/sound', { on: false }, dana)).status, 403);
+  // the customer's editor says so and drops the song when sound is off
+  await call('POST', '/api/cards/' + pet.code + '/sound', { on: false }, owner);
+  await p.goto(BASE + '/build/?own=' + pet.code); await p.waitForFunction(() => document.querySelector('h1').textContent === 'Change your page');
+  await p.click('#next'); await p.click('[data-tab="sound"]');
+  assert.match(await p.innerText('#panel'), /Sound is off for this tag/);
+  console.log('sound switch ok');
+
   assert.deepStrictEqual(errors, []);
   console.log('stock pages ok');
   await browser.close();

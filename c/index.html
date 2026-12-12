@@ -565,6 +565,7 @@ body.demo-top #app { margin-top: 46px; }
     var lines = simple ? [] : shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
     var style = FX ? FX.decorate(card, d.fx) : null;   // the layout, cover, frames, type, nameplate and status they picked
+    if (style && NOSOUND) style.au = '';   // Etchwell turned the sound off on this tag
     app.appendChild(card);
 
     var rest = el('div', 'rest');
@@ -698,6 +699,7 @@ body.demo-top #app { margin-top: 46px; }
         var cr = el('div', 'crest foil'), ci = el('i'); ci.appendChild(el('b', 'emoji', '\uD83D\uDC8C')); cr.appendChild(ci); card.insertBefore(cr, card.children[1]);
       }
       var style = FX ? FX.decorate(card, f.fx) : null;
+      if (style && NOSOUND) style.au = '';
     } else {
       var FORM = { fob: 'Fob', band: 'Bracelet', sticker: 'Sticker', card: 'Card' }, hub = el('div', 'hub');
       document.title = f.name || 'Fun tag';
@@ -741,7 +743,7 @@ body.demo-top #app { margin-top: 46px; }
   }
   // A pet tag or if-found tag in someone's Etchwell account: the owner was just told it was tapped, and the finder
   // can send where they are with one tap. Only shown when the owner has an account, and never to the owner.
-  var FOUND = null;
+  var FOUND = null, NOSOUND = false;
   function shareSpot(rest, name) {
     if (!FOUND || !navigator.geolocation) return;
     var box = el('div', 'spot'), b = el('button', 'ghost', 'Share where you are with the owner');
@@ -780,7 +782,7 @@ body.demo-top #app { margin-top: 46px; }
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
       if (res.status === 200 && res.j.blank) blank(res.j, code);
-      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; draw(res.j.payload); }
+      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; draw(res.j.payload); }
       else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });

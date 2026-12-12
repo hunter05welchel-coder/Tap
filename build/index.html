@@ -112,6 +112,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .burst circle { stroke-dasharray: 151; stroke-dashoffset: 151; animation: draw .7s var(--ease) forwards; }
 .burst path { stroke-dasharray: 40; stroke-dashoffset: 40; animation: draw .45s .55s var(--ease) forwards; }
 .burst i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--gold-2); opacity: 0; transform: rotate(calc(var(--a) * 45deg)) translateY(0); animation: spark .8s .55s var(--ease) both; }
+html, body { overflow-x: clip; }   /* a step sliding in never widens the page (phones would zoom out for a moment) */
 .slide-fwd { animation: inR .42s var(--ease) both; }
 .slide-back { animation: inL .42s var(--ease) both; }
 @keyframes inR { from { opacity: 0; transform: translateX(26px); } }
@@ -361,6 +362,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     return '<b>Changes to this tag are ' + money(r.changePrice) + ' now.</b> Send it and we put it on as soon as it\'s paid, by cash or Cash App. With <a href="/plans/">Etchwell Plus</a> you can change every tag you own whenever you like.';
   }
   function ownSave() {
+    if (OC.soundOff && F.parse(card().fx).au) setFx('au', '');
     var r = OC.rules, fx = card().fx || '', extras = F.plusItems(fx), needPlus = extras.length && !r.plusOk;
     var h = '<h2>' + (OC.payload ? 'Save your changes' : 'Ready to go live') + '</h2><div class="note" style="margin-top:6px">' + rulesLine(r) + '</div>';
     if (needPlus) h += '<div class="note"><b>Your look uses Profile Plus: ' + esc(extras.join(', ')) + '.</b> Profile Plus is ' + money(r.plusPrice) + ', paid once and yours on this tag for good.'
@@ -380,6 +382,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   }
   var saving = false;
   function saveOwn() {
+    if (OC.soundOff && F.parse(card().fx).au) setFx('au', '');   // sound is off on this tag: nothing to keep or pay for
     var r = OC.rules, d = card(), name = String(d.name || '').trim(), full = payload(), extras = F.plusItems(d.fx || '').length && !r.plusOk;
     var lite = extras ? K.encode(S.type, Object.assign({}, d, { fx: F.free(d.fx) })) : full, wantPlus = extras && S.plusChoice !== 'drop';
     var call = function (method, path, body) { return fetch(path, { method: method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { if (!res.ok) { var e = new Error(j.error || 'That didn\'t save. Try again.'); e.status = res.status; throw e; } return j; }); }); };
@@ -577,6 +580,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       h += '<p class="hint">Plays when someone opens your page. Tap one to see it in the preview.</p><div class="chips"><button class="opt2" type="button" data-fx="ef" data-v=""' + pressed(!o.ef) + '>None</button>';
       F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '>' + esc(e[1]) + tag(e[2]) + '</button>'; });
       h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play again</button>' : '');
+    } else if (tab === 'sound' && OWN && OC && OC.soundOff) {
+      h += '<div class="note" style="margin-top:6px"><b>Sound is off for this tag.</b> Etchwell turned it off, so no intro sound or song plays on it. Ask us if you\'d like it back on.</div>';
     } else if (tab === 'sound') {
       var a = F.audioInfo(o.au);
       h += '<p class="hint">Phones won\'t play sound until someone taps, so a page with a sound opens on a Tap to open screen first. That tap starts the sound and your effect.</p><div class="chips"><button class="opt2" type="button" data-fx="au" data-v=""' + pressed(!o.au) + '>No sound</button></div>';
