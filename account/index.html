@@ -64,6 +64,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
 .snote .tx { font-style: normal; }
 .tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lostnote { margin: 6px 0 8px; padding-left: 10px; border-left: 2px solid rgba(240, 138, 122, .6); font-style: italic; }
+.lostbox { margin: 12px 0 4px; padding: 14px 16px; border: 1px solid rgba(240, 138, 122, .5); border-radius: 14px; background: rgba(240, 138, 122, .08); }
+.paynow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.paynow span { font-size: 13.5px; color: var(--mute); }
 .chip { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-style: normal; background: rgba(255, 255, 255, .06); color: var(--ink); white-space: nowrap; }
 .chip.gold { background: rgba(207, 169, 83, .16); color: var(--gold-2); }
 .chip.ok { background: rgba(111, 207, 142, .14); color: #bfeccc; }
@@ -119,7 +123,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' ? 'saved' : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' ? 'saved' : '' }; })();
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -155,12 +159,20 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (H.kind === 'save') h += '<div class="box gold" style="margin-bottom:18px"><b>Save that card</b><p class="hint">Log in or make a free account, and it waits under Saved cards with a note of your own.</p></div>';
     if (claims().length && !pending && H.kind !== 'setup' && H.kind !== 'save') h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
     if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button><button class="btn quiet" type="button" data-act="cancelreset">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+    if (S.linkSent) {
+      h += '<h2 style="margin-top:6px">Check your email</h2><p class="hint">If there\'s an account with that email, a login link is on its way. It works once, for 15 minutes. Check your spam folder too.</p><div class="acts"><button class="btn line" type="button" data-act="back">Back to log in</button></div>';
+      return app.innerHTML = h;
+    }
+    if (S.linkAsk) {
+      h += '<h2 style="margin-top:6px">Log in without a password</h2><form id="f-link"><label for="lk-email">Your account email</label><input type="email" id="lk-email" autocomplete="email" required><div class="acts"><button class="btn gold" type="submit">Email me a login link</button><button class="btn quiet" type="button" data-act="back">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
+      return app.innerHTML = h;
+    }
     if (S.forgot) {
       h += '<h2 style="margin-top:6px">Forgot your password?</h2><form id="f-forgot"><label for="fg-email">Your account email</label><input type="email" id="fg-email" autocomplete="email" required><div class="acts"><button class="btn gold" type="submit">Send me a reset link</button><button class="btn quiet" type="button" data-act="back">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
       return app.innerHTML = h;
     }
     h += '<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="login" aria-selected="' + (S.tab === 'login') + '">Log in</button><button type="button" role="tab" data-tab="signup" aria-selected="' + (S.tab === 'signup') + '">Create account</button></div>';
-    if (S.tab === 'login') h += '<form id="f-login"><label for="l-email">Email</label><input type="email" id="l-email" autocomplete="email" required><label for="l-pass">Password</label><input type="password" id="l-pass" autocomplete="current-password" required><div class="acts"><button class="btn gold" type="submit">Log in</button><button class="btn quiet" type="button" data-act="forgot">Forgot your password?</button></div>';
+    if (S.tab === 'login') h += '<form id="f-login"><label for="l-email">Email</label><input type="email" id="l-email" autocomplete="email" required><label for="l-pass">Password</label><input type="password" id="l-pass" autocomplete="current-password" required><div class="acts"><button class="btn gold" type="submit">Log in</button><button class="btn quiet" type="button" data-act="forgot">Forgot your password?</button></div><p class="hint"><button class="tx" type="button" data-act="linkask">Email me a login link instead</button></p>';
     else h += '<form id="f-signup"><label for="s-name">Your name</label><input type="text" id="s-name" autocomplete="name" required><label for="s-email">Email</label><input type="email" id="s-email" autocomplete="email" required><label for="s-phone">Phone <span style="opacity:.7">(optional)</span></label><input type="tel" id="s-phone" autocomplete="tel"><label for="s-pass">Password</label><input type="password" id="s-pass" autocomplete="new-password" minlength="8" required><p class="hint">At least 8 characters.</p><div class="acts"><button class="btn gold" type="submit">Create account</button></div><p class="hint">We keep your name, email and phone to run your orders and alerts, and nothing else.</p>';
     h += (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
     app.innerHTML = h;
@@ -191,6 +203,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   // ---------------------------------------------------------------- signed in
   function load() {
     return api('GET', '/api/account').then(function (d) {
+      if (H.kind === 'login') {   // a login link from their email
+        var lt = H.value; H = { kind: '' }; setHash('');
+        if (!d.me) return api('POST', '/api/account/login-link/use', { token: lt, claims: claims() }).then(signedIn, function (e) { S.err = e.message; S.tab = 'login'; signedOut(); });
+      }
       if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; return signedOut(); }
       if (H.kind === 'setup') return setupTag();
       if (H.kind === 'save') return saveTag();
@@ -206,13 +222,18 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     h += '<div class="stats"><div class="bars" aria-hidden="true">' + t.taps.days.map(function (n, i) { return '<i' + (i === 13 ? ' class="today"' : '') + ' style="height:' + Math.max(2, Math.round(n / max * 38)) + 'px"></i>'; }).join('') + '</div>'
       + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.saves ? '<br>Saved by <b>' + t.saves + '</b> ' + (t.saves === 1 ? 'person' : 'people') : '') + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
     if (t.location) h += '<div class="where"><span>Whoever found it shared where they were, ' + esc(ago(t.location.at)) + '.</span><a href="https://www.google.com/maps?q=' + t.location.lat + ',' + t.location.lng + '" target="_blank" rel="noopener">Open map</a></div>';
+    if (t.opens) h += '<p class="hint">This tag opens the same page as ' + esc(t.opens.name) + ' (' + esc(t.opens.num) + '). Its taps count there.</p>';
+    if (t.lost) h += '<div class="lostbox"><b>Lost mode is on</b><p class="hint">Its page shows LOST' + (t.lost.note ? ' with your note:</p><p class="lostnote">' + esc(t.lost.note) + '</p><p class="hint">' : '. ') + 'You\'re told every time someone taps it.</p><div class="acts"><button class="btn gold sm" type="button" data-found="' + t.code + '">Found it</button><button class="btn line sm" type="button" data-lostask="' + t.code + '">Change the note</button></div></div>';
     if (t.alerts) h += '<p class="hint">' + (S.push === 'on' || S.data.phones ? 'You\'ll get an alert when someone else taps it.' : 'Turn on alerts at the top to hear when someone taps it.') + '</p>';
     h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>' + devChip('open=card:' + t.code, 'Open in dev')
-      + (t.role !== 'shared' && !t.off ? '<a class="btn gold sm" href="/build/?own=' + t.code + '">' + (t.settingUp ? 'Finish setting up' : 'Edit page') + '</a>' : '')
+      + (t.role !== 'shared' && !t.off ? '<a class="btn gold sm" href="/build/?own=' + (t.opens ? t.opens.code : t.code) + '">' + (t.settingUp ? 'Finish setting up' : 'Edit page') + '</a>' : '')
+      + (t.opens && t.role !== 'shared' ? '<button class="btn line sm" type="button" data-ownpage="' + t.code + '">Give it its own page</button>' : '')
+      + (t.alerts && !t.lost && !t.opens ? '<button class="btn line sm" type="button" data-lostask="' + t.code + '">Mark as lost</button>' : '')
       + (t.role === 'owner' ? '<button class="btn line sm" type="button" data-share="' + t.code + '">Share</button>' : '')
       + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>') + '</div>';
     if (t.people.length) h += '<div class="people"><div style="min-height:0">Shared with</div>' + t.people.map(function (p) { return '<div><span>' + esc(p.name) + '</span><button class="btn quiet sm" type="button" data-unshare="' + p.id + '" data-code="' + t.code + '">Remove</button></div>'; }).join('') + '</div>';
     var open = S.open[t.code];
+    if (open === 'lost') h += '<form class="panel" data-lostform="' + t.code + '"><label for="lo-' + t.code + '">A note for whoever finds it <span style="opacity:.7">(optional)</span></label><input type="text" id="lo-' + t.code + '" maxlength="200" value="' + esc(t.lost ? t.lost.note : '') + '" placeholder="Like: reward offered, please call any time"><div class="acts"><button class="btn gold sm" type="submit">' + (t.lost ? 'Save the note' : 'Turn on lost mode') + '</button><button class="btn quiet sm" type="button" data-lostcancel="' + t.code + '">Cancel</button></div><p class="hint">Its page shows LOST at the top until you tap Found it.</p></form>';
     if (open === 'link' && S.link && S.link.code === t.code) h += '<div class="panel"><b>' + (S.link.kind === 'gift' ? 'Send this link to the person it\'s for.' : 'Send this link to the person you\'re sharing with.') + '</b><p class="hint">' + (S.link.kind === 'gift' ? 'When they open it and log in, ' + esc(t.name) + ' moves to their account and leaves yours. ' : 'They\'ll see it in their account and get its alerts too. ') + 'It works once, for ' + S.link.days + ' days.</p><div class="linkbox" style="margin-top:10px">' + esc(S.link.url) + '</div><div class="acts">' + (navigator.share ? '<button class="btn gold sm" type="button" data-sendlink="1">Send it</button>' : '') + '<button class="btn line sm" type="button" data-copylink="1">Copy link</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Done</button></div></div>';
     return h + '</article>';
   }
@@ -245,13 +266,17 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (list.length >= 4) h += '<input type="search" id="s-q" placeholder="Search your saved cards" value="' + esc(S.sq || '') + '" autocomplete="off" aria-label="Search your saved cards">';
     return h + '<div id="savedlist">' + savedList(list) + '</div>';
   }
+  // Cash App with the amount already filled in; they add the order number as the note so we can match it.
+  var CASHTAG = 'sadrider07', payLink = function (cents) { return 'https://cash.app/$' + CASHTAG + '/' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)); };
+  var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
   function activePlan(kind) { return ((S.data && S.data.plans) || []).filter(function (p) { return p.active && p.kind === kind; })[0]; }
   function orderHtml(o) {
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
     var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
+    var payBtn = o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow"><a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a><span>Put ' + esc(o.ref) + ' in the note</span></div>' : '';
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
-    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + '</div>';
+    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn + '</div>';
   }
   function home() {
     var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
@@ -327,6 +352,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   });
   document.addEventListener('submit', function (e) {
     var f = e.target; e.preventDefault(); S.err = ''; S.msg = '';
+    if (f.dataset.lostform) { var lc = f.dataset.lostform; f.querySelector('[type=submit]').disabled = true; return api('POST', '/api/account/tags/' + lc + '/lost', { on: true, note: f.querySelector('input').value }).then(function (j) { S.data = j; S.open[lc] = ''; home(); toast('Lost mode is on'); }, function (x) { f.querySelector('[type=submit]').disabled = false; toast(x.message); }); }
     if (f.dataset.noteform) { var nc = f.dataset.noteform, nv = f.querySelector('input').value; f.querySelector('[type=submit]').disabled = true; return api('POST', '/api/account/saved', { code: nc, note: nv }).then(function (j) { S.data.saved = j.saved; S.noteFor = ''; home(); toast('Note saved'); }, function (x) { f.querySelector('[type=submit]').disabled = false; toast(x.message); }); }
     var done = function (p, after) {
       busy(f, true);
@@ -339,6 +365,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     };
     if (f.id === 'f-login') return done(api('POST', '/api/account/login', { email: val('l-email'), password: val('l-pass'), claims: claims() }), signedIn);
     if (f.id === 'f-signup') return done(api('POST', '/api/account/signup', { name: val('s-name'), email: val('s-email'), phone: val('s-phone'), password: val('s-pass'), claims: claims() }), signedIn);
+    if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email') }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
     if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
     if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
     if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });
@@ -353,12 +380,17 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var d = b.dataset, a = d.act;
     if (d.tab) { S.tab = d.tab; S.err = ''; return signedOut(); }
     if (d.skind !== undefined) { S.skind = d.skind; return home(); }
+    if (d.lostask) { S.open[d.lostask] = 'lost'; home(); var lo = document.getElementById('lo-' + d.lostask); if (lo) lo.focus(); return; }
+    if (d.lostcancel) { S.open[d.lostcancel] = ''; return home(); }
+    if (d.ownpage) { b.disabled = true; return api('POST', '/api/account/cards/' + d.ownpage + '/unlink', {}).then(function () { location.href = '/build/?own=' + d.ownpage; }, function (x) { b.disabled = false; toast(x.message); }); }
+    if (d.found) { b.disabled = true; return api('POST', '/api/account/tags/' + d.found + '/lost', { on: false }).then(function (j) { S.data = j; home(); toast('Glad it\'s back. Lost mode is off.'); }, function (x) { b.disabled = false; toast(x.message); }); }
     if (d.noteedit) { S.noteFor = d.noteedit; home(); var ni = document.getElementById('nt-' + d.noteedit); if (ni) ni.focus(); return; }
     if (d.notecancel) { S.noteFor = ''; return home(); }
     if (d.unsave) { b.disabled = true; return api('POST', '/api/account/saved', { remove: d.unsave }).then(function (j) { S.data.saved = j.saved; home(); toast('Removed from Saved cards'); }, function (x) { b.disabled = false; toast(x.message); }); }
     if (a === 'cancelreset') { H = { kind: '' }; setHash(''); S.err = ''; S.tab = 'login'; return signedOut(); }
     if (a === 'forgot') { S.forgot = true; S.err = ''; return signedOut(); }
-    if (a === 'back') { S.forgot = false; S.err = ''; return signedOut(); }
+    if (a === 'linkask') { S.linkAsk = true; S.err = ''; return signedOut(); }
+    if (a === 'back') { S.forgot = false; S.linkAsk = false; S.linkSent = false; S.err = ''; return signedOut(); }
     if (a === 'retry') return load();
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
     if (a === 'delete') { S.del = true; return home(); }

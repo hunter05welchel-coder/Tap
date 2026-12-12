@@ -24,7 +24,7 @@ export function stockMixin(h) {
   const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind } = h;
   return {
     initStock() {
-      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
+      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'lost_at INTEGER', "lost_note TEXT NOT NULL DEFAULT ''", 'alias_of TEXT', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
         try { this.sql.exec('ALTER TABLE cards ADD COLUMN ' + col); } catch (e) { /* already there */ }
       }
     },
@@ -33,7 +33,7 @@ export function stockMixin(h) {
       const cust = c.claimed_by ? this.row('SELECT id, name, email FROM customers WHERE id = ?', c.claimed_by) : null;
       return { code: c.code, num: c.num, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', state: c.state, name: c.name,
         createdAt: c.created_at, createdBy: who(c.created_by), soldAt: c.sold_at || null, soldBy: c.sold_by ? who(c.sold_by) : '', saleId: c.sale_id || null,
-        claimedAt: c.claimed_at || null, claimedBy: cust ? { id: cust.id, name: cust.name, email: cust.email } : null, setupAt: c.setup_at || null };
+        claimedAt: c.claimed_at || null, claimedBy: cust ? { id: cust.id, name: cust.name, email: cust.email } : null, setupAt: c.setup_at || null, aliasOf: c.alias_of || '' };
     },
 
     // ---- the team: write stock in Tagsmith, sell it, and see where every stock tag is
@@ -74,6 +74,7 @@ export function stockMixin(h) {
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
         this.sql.exec("UPDATE requests SET status = 'done', status_at = ?, status_by = ? WHERE id = ?", now, me.id, r.id);
         this.log(me.id, 'card', (r.item === 'plus' ? 'Turned on Profile Plus for ' : 'Put the change from ' + ref(r.id) + ' on ') + c.num + ' (' + (r.name || c.name) + ')', c.code);
+        this.notifyCustomer(r.customer, r.item === 'plus' ? 'Profile Plus is on' : 'Your change is on your tag', r.item === 'plus' ? 'Your Plus styles are on ' + (r.name || c.name) + ' now.' : (r.name || c.name) + ' shows your change now.', (c.type === 'u' ? '/go/' : '/c/?k=') + c.code);
         return JC({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }
       m = /^\/api\/stock\/([A-Z0-9]{10})(\/(sell|unsell|written))?$/.exec(path);
@@ -147,17 +148,39 @@ export function stockMixin(h) {
         this.linkCard(c.code, me.id, 'owner');
         if (c.sale_id) this.sql.exec("UPDATE sales SET customer = ?, updated_at = ? WHERE id = ? AND customer = 'Walk-in'", me.name, now, c.sale_id);
         this.log(null, 'account', me.name + ' claimed stock tag ' + c.num + ' (' + this.productName(c.item) + ') and is setting it up', c.code);
+        this.notifyOwner('Stock tag claimed', me.name + ' is setting up ' + c.num + ' (' + this.productName(c.item) + ')', '/dev/#open=stock:' + c.code);
+        if (c.sale_id) this.later(this.sendReceipt(c.sale_id));
         return J({ code: c.code, type: c.type, item: c.item || '' });
       }
-      m = /^\/api\/account\/cards\/([A-Z0-9]{10})(\/(photo|request))?$/.exec(path);
+      m = /^\/api\/account\/cards\/([A-Z0-9]{10})(\/(photo|request|link|unlink))?$/.exec(path);
       if (!m) return null;
       const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
       const mine = c && this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", c.code, me.id);   // a gift they're holding to hand over, too
       if (!c || !mine) return F(404, 'That tag isn\'t in your account.');
       if (c.off_at) return F(403, 'This tag is switched off. Ask us to switch it back on.');
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
-      const out = x => ({ code: x.code, num: x.num, type: x.type, item: x.item || '', name: x.name, payload: x.payload, state: x.state, soundOff: !!x.sound_off, rules: this.editRules(x, me.id) });
+      const out = x => Object.assign({ code: x.code, num: x.num, type: x.type, item: x.item || '', name: x.name, payload: x.payload, state: x.state, soundOff: !!x.sound_off, rules: this.editRules(x, me.id) },
+        x.state === 'claimed' ? { pages: this.rows("SELECT c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? AND o.role IN ('owner', 'gift') AND c.type = ? AND c.state = '' AND c.alias_of IS NULL AND c.off_at IS NULL ORDER BY c.created_at DESC", me.id, x.type) } : {},   // pages of theirs this new tag could open instead
+        x.alias_of ? { opens: this.row('SELECT code, num, name FROM cards WHERE code = ?', x.alias_of) } : {});
       if (method === 'GET' && !m[2]) return J({ card: out(c) });
+      // several tags, one page: a new stock tag opens a page they already have, instead of a page of its own
+      if (method === 'POST' && m[3] === 'link') {
+        const b = await readJson() || {}, to = this.row('SELECT * FROM cards WHERE code = ?', str(b.to, 10));
+        if (c.state !== 'claimed') return F(400, 'Only a new tag that isn\'t set up yet can open another page.');
+        if (!to || to.code === c.code || to.state || to.alias_of || to.type !== c.type || !this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", to.code, me.id)) return F(400, 'Pick one of your own pages of the same kind.');
+        const now = Date.now();
+        this.sql.exec("UPDATE cards SET alias_of = ?, name = ?, state = '', setup_at = ?, updated_at = ?, updated_by = 0 WHERE code = ?", to.code, to.name, now, now, c.code);
+        this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, 0, ?)', c.code, now, 'setup');
+        this.log(null, 'card', me.name + ' set up ' + c.num + ' to open the same page as ' + to.num + ' (' + to.name + ')', c.code);
+        this.notifyOwner('Stock tag set up', me.name + ' set up ' + c.num + ' to open ' + to.num + ' (' + to.name + ')', '/dev/#open=card:' + to.code);
+        return J({ card: out(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+      }
+      if (method === 'POST' && m[3] === 'unlink') {   // give it a page of its own after all
+        if (!c.alias_of) return F(400, 'This tag already has its own page.');
+        this.sql.exec("UPDATE cards SET alias_of = NULL, state = 'claimed', claimed_by = ?, payload = '', setup_at = NULL WHERE code = ?", me.id, c.code);
+        this.log(null, 'card', me.name + ' gave ' + c.num + ' a page of its own', c.code);
+        return J({ card: out(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+      }
       // their own photo, cover photo or logo, for this page
       if (method === 'POST' && m[3] === 'photo') {
         const mime = (request.headers.get('content-type') || '').split(';')[0].trim();
@@ -189,12 +212,14 @@ export function stockMixin(h) {
           c.type, name, payload, me.name, me.phone || '', me.email, kind === 'plus' ? 'Profile Plus for ' + c.num + ', with the styles they picked. Put it on once it\'s paid.' : 'A change to ' + c.num + ' they made themselves. Put it on once it\'s paid.', now, 'account:' + me.id, kind, me.id, c.code, price);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         this.log(null, 'request', 'New request ' + ref(id) + ' from ' + me.name + ': ' + (kind === 'plus' ? 'Profile Plus' : 'a change') + ' for ' + c.num + ' (' + dollars(price) + ')', 'R' + id);
+        this.notifyOwner(kind === 'plus' ? 'Profile Plus to switch on' : 'A change to put on', me.name + ': ' + c.num + ', ' + dollars(price) + '. Put it on once it\'s paid.', '/dev/#open=req:' + id);
         return J({ ref: ref(id), price }, 201);
       }
       if (method === 'PUT' && !m[2]) {
         const bad = check();
         if (bad) return F(400, bad);
         if (c.state === 'stock' || c.state === 'sold') return F(409, 'This tag isn\'t yours to set up yet.');
+        if (c.alias_of) return F(409, 'This tag opens another of your pages. Change that page, or give this tag its own page first.');
         const rules = this.editRules(c, me.id);
         if (isPlus(c.type, payload) && !rules.plusOk) return F(402, 'Profile Plus styles need Profile Plus for this page.', { need: 'plus', price: rules.plusPrice });
         if (!rules.free) return F(402, rules.why === 'used' ? 'You\'ve used your free change for this tag.' : 'The free change for this tag was in its first 30 days.', { need: 'change', price: rules.changePrice });
@@ -203,6 +228,7 @@ export function stockMixin(h) {
         this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = 0' + (first ? ", state = '', setup_at = " + now : '') + (rules.why === 'freechange' ? ', free_change_at = ' + now : '') + ' WHERE code = ?', name, payload, now, c.code);
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, 0, ?)', c.code, now, first ? 'setup' : 'customer');
         this.log(null, 'card', me.name + (first ? ' set up ' : ' changed ') + c.num + ' (' + name + ')' + (rules.why === 'freechange' ? ', their free change' : ''), c.code);
+        if (first) this.notifyOwner('Stock tag set up', me.name + ' set up ' + c.num + ' (' + name + ')', '/dev/#open=card:' + c.code);
         return J({ card: out(this.row('SELECT * FROM cards WHERE code = ?', c.code)), was: rules.why });
       }
       return null;

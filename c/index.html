@@ -289,6 +289,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box p { margin: 14px 0 0; font-weight: 600; }
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
+.lostbar { max-width: 520px; margin: 14px auto 0; padding: 16px 18px; border-radius: 16px; background: #b3261e; color: #fff; text-align: center; font: 500 16px/1.45 var(--sans); }
+.lostbar b { display: block; margin-bottom: 4px; font: 700 22px/1.2 var(--sans); letter-spacing: .02em; text-transform: uppercase; }
+.lostbar span { display: block; overflow-wrap: anywhere; }
 a.share { display: table; text-align: center; }
 .bio.msg { white-space: pre-line; }
 .crest b.emoji { font-size: 38px; padding: 0; letter-spacing: 0; visibility: visible; }
@@ -570,6 +573,12 @@ body.demo-top #app { margin-top: 46px; }
     app.appendChild(card);
 
     var rest = el('div', 'rest');
+    if (LOST && (kind === 'p' || kind === 'f')) {   // the owner marked it lost: say so before anything else
+      var lost = el('div', 'lostbar'); lost.setAttribute('role', 'alert');
+      lost.appendChild(el('b', null, kind === 'p' ? d.name + ' is lost' : 'This is lost'));
+      lost.appendChild(el('span', null, LOST.note || (kind === 'p' ? 'Please call the number below. Their family is looking for them.' : 'Please get in touch using the buttons below.')));
+      app.insertBefore(lost, app.firstChild);
+    }
     if (simple) {
       var say = function (t, cls) { if (t) rest.appendChild(el('p', 'bio' + (cls ? ' ' + cls : ''), t)); };
       var btns = el('div', 'hub'), n = 0;
@@ -745,7 +754,7 @@ body.demo-top #app { margin-top: 46px; }
   }
   // A pet tag or if-found tag in someone's Etchwell account: the owner was just told it was tapped, and the finder
   // can send where they are with one tap. Only shown when the owner has an account, and never to the owner.
-  var FOUND = null, NOSOUND = false, SAVE = null;
+  var FOUND = null, NOSOUND = false, SAVE = null, LOST = null;
   function shareSpot(rest, name) {
     if (!FOUND || !navigator.geolocation) return;
     var box = el('div', 'spot'), b = el('button', 'ghost', 'Share where you are with the owner');
@@ -800,7 +809,7 @@ body.demo-top #app { margin-top: 46px; }
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
       if (res.status === 200 && res.j.blank) blank(res.j, code);
-      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; SAVE = res.j.save || null; draw(res.j.payload); }
+      else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; SAVE = res.j.save || null; LOST = res.j.lost || null; draw(res.j.payload); }
       else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });

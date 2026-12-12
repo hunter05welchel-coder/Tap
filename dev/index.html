@@ -246,6 +246,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .xrow { display: flex; align-items: center; gap: 12px; }
 .xrow > div { flex: 1; min-width: 0; }
 .xrow b { display: block; }
+#toast.withundo { display: flex; align-items: center; white-space: nowrap; max-width: calc(100vw - 24px); }
+#toast.withundo.on { pointer-events: auto; }
+#toast .undo { margin-left: 10px; padding: 4px 10px; border: 1px solid rgba(23, 19, 10, .5); border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; pointer-events: auto; }
+.lowbox { display: block; width: 100%; text-align: left; border-color: rgba(240, 138, 122, .45); color: inherit; font: inherit; cursor: pointer; }
+.lowbox b { display: block; color: var(--bad); }
+.railsearch { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); margin: 0 8px 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--panel); color: var(--mute); font: inherit; font-size: 14px; cursor: pointer; }
+.railsearch span { flex: 1; text-align: left; }
+.railsearch kbd { padding: 1px 6px; border: 1px solid var(--hair); border-radius: 5px; font: 12px/1.4 inherit; }
+#gs-q { margin: 6px 0 12px; }
 .btn.bad { color: var(--bad); border-color: rgba(240, 138, 122, .45); }
 .btn.bad.fill { background: var(--bad); border-color: var(--bad); color: #1a0d0a; }
 .confirm { margin: 10px 0 2px; padding: 12px 13px; border: 1px solid rgba(240, 138, 122, .45); border-radius: 12px; background: rgba(240, 138, 122, .08); }
@@ -317,7 +326,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Something went wrong (' + r.status + ').'); e.status = r.status; throw e; } return j; }); });
   }
   var toastT;
-  function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2300); }
+  function toast(t) { var el = $('toast'); el.textContent = t; el.classList.remove('withundo'); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2300); }
+  // A toast with Undo for a few seconds, for anything that's easy to tap by mistake.
+  var undoFn = null;
+  function undoToast(t, fn) {
+    var el = $('toast'); el.innerHTML = esc(t) + ' <button type="button" class="undo">Undo</button>'; el.classList.add('on', 'withundo'); undoFn = fn;
+    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); undoFn = null; }, 6000);
+  }
+  function actUndo(promise, msg, undo) { return act(promise, '').then(function (j) { undoToast(msg, undo); return j; }); }
   function copy(text, what) {
     var fallback = function () { var t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { } t.remove(); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(fallback); else fallback(); } catch (e) { fallback(); }
@@ -407,8 +423,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Covers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
-    root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
-      + '<main id="main"><header class="top"><img src="/c/img/etchwell.svg" alt=""><h1 id="toptitle">Today</h1><button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ic('refresh') + '</button></header><div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>'
+    root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><button class="railsearch" type="button" data-act="search">' + ic('search') + '<span>Search everything</span><kbd>/</kbd></button><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
+      + '<main id="main"><header class="top"><img src="/c/img/etchwell.svg" alt=""><h1 id="toptitle">Today</h1><button class="iconbtn" type="button" data-act="search" aria-label="Search everything">' + ic('search') + '</button><button class="iconbtn" type="button" data-act="refresh" aria-label="Refresh">' + ic('refresh') + '</button></header><div id="view"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></main>'
       + '<section id="detail" aria-label="Details"></section></div><div class="scrim" id="scrim"></div><nav class="tabbar" id="tabbar" aria-label="Sections"></nav>';
     // the top bar lives inside main on a phone, so it scrolls with the list
   }
@@ -504,6 +520,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '</div>';
     var wait = reqOpen.map(function (r) { return reqRow(r); }), seen = {};
     todo.concat(unpaid).forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; wait.push(orderRow(x)); } });
+    var lows = lowStock();
+    if (lows.length) html += '<button class="box lowbox" type="button" data-goto="stock:"><b>Running low on stock</b><span class="small">' + esc(lows.map(function (l) { return l[0] + ': ' + (l[1] ? l[1] + ' left' : 'none left'); }).join(' · ')) + '. Write more in Tagsmith (Cards, Make stock).</span></button>';
     html += '<h3>WAITING ON YOU</h3>' + (wait.length ? '<div class="rows' + (S.anim ? ' stagger' : '') + '">' + wait.slice(0, 8).map(stag).join('') + '</div>' + (wait.length > 8 ? '<div class="acts"><button class="btn line" type="button" data-goto="orders:all">See everything</button></div>' : '')
       : '<div class="empty">' + ic('check') + 'Nothing waiting. New requests from Build your card show up here.</div>');
     var recent = S.d.activity.slice(0, 5);
@@ -737,7 +755,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
       + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder cover.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
         : S.d.customers.some(function (x) { return x.founder; }) ? '' : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div><div class="small">Mark your own customer account once: its orders are free and get your Founder cover.</div>') : '')
-      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button>' + (owner() ? '<button class="btn line bad" type="button" data-delask="' + esc(t.code) + '">Delete</button>' : '') + '</div>'
+      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-role="' + esc(t.role) + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button>' + (owner() ? '<button class="btn line bad" type="button" data-delask="' + esc(t.code) + '">Delete</button>' : '') + '</div>'
         + (S.delAsk === t.code ? '<div class="confirm" role="alert"><b>Delete ' + esc(t.name) + ' for good?</b><div class="small">It leaves every account it\'s in, its taps are wiped, and anyone who taps it sees that it no longer works. This can\'t be undone.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(t.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : ''); }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
       + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
       + '<div class="acts" style="margin-top:8px"><select name="role" aria-label="How it is theirs">' + [['owner', 'Theirs'], ['shared', 'Shared with them'], ['gift', 'A gift for them to hand over']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Put it in</button></div><div class="err" id="oh-err" role="alert" hidden style="margin-top:10px"></div></form>'
@@ -790,10 +808,32 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<div class="grid2"><div><label for="ss-price">Price <small>($)</small></label><input type="text" id="ss-price" name="price" inputmode="decimal" value="' + dollars(price) + '"></div><div><label for="ss-who">Who to <small>(optional)</small></label><input type="text" id="ss-who" name="customer" placeholder="Walk-in" autocomplete="off"></div></div>'
       + '<div class="acts"><button class="btn gold" type="submit" name="method" value="cash">Paid cash</button><button class="btn gold" type="submit" name="method" value="cashapp">Paid Cash App</button><button class="btn line" type="submit" name="method" value="">Not paid yet</button></div><div class="err" id="ss-err" role="alert" hidden style="margin-top:10px"></div></form>';
     if (x.state === 'sold' && mineToUndo) h += '<div class="acts"><button class="btn line" type="button" data-unsell="' + esc(x.code) + '">Undo the sale</button></div><div class="small">Puts it back in stock and takes the sale out of Orders.</div>';
-    if (x.state === '') h += '<div class="acts"><button class="btn line" type="button" data-open="card:' + esc(x.code) + '">Open the card</button><a class="btn line" href="/c/?k=' + esc(x.code) + '" target="_blank" rel="noopener">' + ic('ext') + 'Their page</a></div>';
+    if (x.state === '' && x.aliasOf) h += '<div class="small">Opens the same page as another of their tags.</div>';
+    if (x.state === '') h += '<div class="acts"><button class="btn line" type="button" data-open="card:' + esc(x.aliasOf || x.code) + '">Open the card</button><a class="btn line" href="/c/?k=' + esc(x.code) + '" target="_blank" rel="noopener">' + ic('ext') + 'Their page</a></div>';
     if (x.state === 'stock' && owner()) h += '<div class="acts"><button class="btn line bad" type="button" data-delask="' + esc(x.code) + '">Delete</button></div>'
       + (S.delAsk === x.code ? '<div class="confirm" role="alert"><b>Delete this stock tag?</b><div class="small">Its code stops working. Wipe the tag in Tagsmith before you write it again.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(x.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : '');
     return h;
+  }
+  // One box for everything: orders, sales, cards, accounts and stock, by name, number, phone or email.
+  function searchResults(q) {
+    q = String(q || '').trim().toLowerCase(); var dq = q.replace(/[^0-9]/g, '');
+    if (q.length < 2) return '<div class="small">Type at least two letters or numbers. It looks through requests, orders, cards, accounts and stock.</div>';
+    var hit = function () { for (var i = 0; i < arguments.length; i++) { var v = String(arguments[i] || '').toLowerCase(); if (v && v.indexOf(q) >= 0) return true; if (dq.length >= 4 && v.replace(/[^0-9]/g, '').indexOf(dq) >= 0) return true; } return false; };
+    var groups = [
+      ['REQUESTS', S.d.requests.filter(function (r) { return hit(r.ref, r.name, r.contact.name, r.contact.phone, r.contact.email); }), reqRow],
+      ['ORDERS', S.d.sales.filter(function (x) { return hit(x.num, x.customer, x.cardName); }), orderRow],
+      ['CARDS', S.d.cards.filter(function (c) { return hit(c.num, c.name, c.code); }), cardRow],
+      ['ACCOUNTS', (S.d.customers || []).filter(function (c) { return hit(c.name, c.email, c.phone); }), function (c) { return '<button class="row" type="button" data-open="cust:' + c.id + '"><span class="av">' + esc(initials(c.name)) + '</span><span class="rt"><b>' + esc(c.name) + '</b><small>' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</small></span></button>'; }],
+      ['STOCK', (S.d.stock || []).concat(S.d.setUp || []).filter(function (x) { return hit(x.num, x.code, x.itemName, x.name, x.claimedBy && x.claimedBy.name); }), stockRow]
+    ].filter(function (g) { return g[1].length; });
+    if (!groups.length) return '<div class="empty">' + ic('search') + 'Nothing matches “' + esc(q) + '”.</div>';
+    return groups.map(function (g) { return '<h3>' + g[0] + '</h3><div class="rows">' + g[1].slice(0, 8).map(g[2]).join('') + '</div>' + (g[1].length > 8 ? '<div class="small">And ' + (g[1].length - 8) + ' more. Type a bit more to narrow it down.</div>' : ''); }).join('');
+  }
+  // Running low: kinds of stock tag that are down to the number set in Settings.
+  function lowStock() {
+    var low = S.d.settings.lowStock == null ? 3 : S.d.settings.lowStock, kinds = {};
+    (S.d.stock || []).concat(S.d.setUp || []).forEach(function (x) { var k = x.itemName || kindName(x.type); if (!kinds[k]) kinds[k] = 0; if (x.state === 'stock') kinds[k]++; });
+    return Object.keys(kinds).filter(function (k) { return kinds[k] <= low; }).map(function (k) { return [k, kinds[k]]; }).sort(function (a, b) { return a[1] - b[1]; });   // fewest left first
   }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. Customers change their own pages from their account. To change one for them, open it in Tagsmith and save: their page updates straight away.</p>'
@@ -848,6 +888,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (owner() ? '<p class="small">Switching a card off shows a notice instead of their page, for a card that was never paid for or was lost. You can switch it back on any time.</p>' : '')
       + (owner() && c.type !== 'm' ? '<div class="box"><b>Sound</b><div class="small">' + (c.soundOff ? 'Off. Their intro song, song clip or jingle doesn\'t play on this tag, whatever they pick.' : 'On. Their page plays whatever intro sound or song they picked. Turn it off and nothing plays, whatever they pick later.') + '</div><div class="acts"><button class="btn line" type="button" data-sound="' + (c.soundOff ? 'on' : 'off') + '" data-code="' + esc(c.code) + '">' + (c.soundOff ? 'Turn sound back on' : 'Turn off sound') + '</button></div></div>' : '')
       + (sale ? '<div class="box">Sold ' + esc(day(sale.createdAt)) + (owner() ? ' by ' + esc(sale.sellerName) : '') + ' for ' + money(sale.price) + (sale.paid ? ', paid.' : ', not paid yet.') + ' <button class="tx" type="button" data-open="order:' + sale.id + '">See the order</button></div>' : '')
+      + ((c.alsoOn || []).length ? '<div class="small">Also opens from ' + c.alsoOn.map(function (a) { return esc(a.num); }).join(', ') + ' (the customer linked more tags to this page).</div>' : '')
       + '<div class="small">Its tag opens etchwelltap.com' + esc(link) + (c.saves ? '. Saved by ' + c.saves + (c.saves === 1 ? ' person' : ' people') + ' in their Etchwell account.' : '') + '</div>'
       + extrasBox(c)
       + '<h3>ACCOUNT</h3>' + ((c.owners || []).length ? '<div class="box xbox">' + c.owners.map(function (o) { return '<div class="xrow"><div><b>' + esc(o.name) + '</b><span>' + esc(o.email + ' · ' + { owner: 'Owner', gift: 'A gift to hand over', shared: 'Shared with them' }[o.role]) + '</span></div><button class="btn line" type="button" data-unown="' + o.id + '" data-code="' + esc(c.code) + '">Remove</button></div>'; }).join('') + '</div>' : '<div class="small">Not in anyone\'s account yet.</div>')
@@ -932,6 +973,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + acc('fun', 'spark', 'Fun picks', st.fun.rick ? 'Rickroll set' + (st.fun.random.length ? ', ' + st.fun.random.length + ' random pranks' : ', no random pranks yet') : 'Not set', '<p class="small">What the ready-made fun tags open. Every fun tag looks these up when it is tapped, so a change here reaches every tag already sold. Leave one empty to stop offering it on Build your card.</p>'
         + '<label for="s-rick">Rickroll link</label><input type="text" id="s-rick" name="rick" value="' + esc(st.fun.rick) + '" placeholder="Paste a YouTube link" autocapitalize="off" spellcheck="false" autocomplete="off">'
         + '<label for="s-random">Random prank links <small>(one per line; each tap picks one)</small></label><textarea id="s-random" name="random" autocapitalize="off" spellcheck="false" placeholder="Paste a link, then press enter for the next one">' + esc(st.fun.random.join('\n')) + '</textarea>')
+      + acc('lowstock', 'stock', 'Low stock warning', 'At ' + (st.lowStock == null ? 3 : st.lowStock) + ' or fewer', '<p class="small">Today warns you when a kind of stock tag is down to this many.</p><label for="s-low">Warn at</label><input type="text" id="s-low" name="lowstock" inputmode="numeric" value="' + esc(st.lowStock == null ? 3 : st.lowStock) + '" style="max-width:110px">')
       + acc('coversite', 'covers', 'Card covers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Covers page opens. Paste the link to its card cover page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
       + acc('backup', 'box', 'Backup', 'Download everything in one file', '<p class="small">Cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">' + ic('down') + 'Download a backup</button></div>');
@@ -953,6 +995,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function detailHtml() {
     var s = S.sel || '', i = s.indexOf(':'), k = i < 0 ? s : s.slice(0, i), id = i < 0 ? '' : s.slice(i + 1), x;
     if (k === 'more') return moreDetail();
+    if (k === 'search') return head('<span>Search</span>') + '<h2>Search everything</h2><input type="search" id="gs-q" placeholder="Name, number, phone or email" autocomplete="off" value="' + esc(S.gq || '') + '" aria-label="Search everything"><div id="gs-res">' + searchResults(S.gq || '') + '</div>';
     if (k === 'neworder') return head('') + orderForm(null);
     if (k === 'addperson') return addPersonDetail();
     if (k === 'req' && (x = find(S.d.requests, 'id', id))) return reqDetail(x);
@@ -1034,9 +1077,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var badLink = random.filter(function (x) { return !K.webLink(x); })[0];
     if (badLink) { open('fun'); return formErr('s-err', 'This prank link doesn\'t look like a web link: ' + badLink); }
     form.querySelector('[type=submit]').disabled = true;
-    var coverSite = form.elements.coversite.value.trim();
+    var coverSite = form.elements.coversite.value.trim(), lowS = form.elements.lowstock.value.trim();
+    if (!/^\d{1,3}$/.test(lowS) || +lowS > 100) { open('lowstock'); form.querySelector('[type=submit]').disabled = false; return formErr('s-err', 'The low stock number must be a whole number from 0 to 100.'); }
     if (coverSite && !K.webLink(coverSite)) { open('coversite'); return formErr('s-err', 'The sticker shop link doesn\'t look like a web link.'); }
-    api('PUT', '/api/settings', { share: +share, products: out, fun: { rick: rick, random: random }, coverSite: coverSite }).then(function () { return act(Promise.resolve(), 'Settings saved'); })
+    api('PUT', '/api/settings', { share: +share, products: out, fun: { rick: rick, random: random }, coverSite: coverSite, lowStock: +lowS }).then(function () { return act(Promise.resolve(), 'Settings saved'); })
       .catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('s-err', e.message); });
   }
   document.addEventListener('submit', function (e) {
@@ -1140,11 +1184,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 
   // ---------------------------------------------------------------- taps
   document.addEventListener('click', function (e) {
+    if (e.target.classList && e.target.classList.contains('undo')) { var u = undoFn; undoFn = null; $('toast').classList.remove('on'); if (u) u(); return; }
     if (e.target.id === 'scrim') return closeDetail();
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var d = b.dataset, a = d.act, id = d.id ? +d.id : null;
     if (b.type === 'submit') return;
     if (a === 'retry') return signedOut('');
+    if (a === 'search') { openDetail('search'); var gq = $('gs-q'); if (gq) gq.focus(); return; }
     if (a === 'copySetup') return copy(S.setupKey, 'Key');
     if (a === 'continue') return signIn(S.setupKey);
     if (a === 'out') return signOut();
@@ -1158,6 +1204,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.open) return openDetail(d.open);
     if (d.acc) { S.acc[d.acc] = !S.acc[d.acc]; b.parentNode.classList.toggle('open', S.acc[d.acc]); b.setAttribute('aria-expanded', String(S.acc[d.acc])); return; }
     if (a === 'preview') { S.preview = !S.preview; return renderDetail(); }
+    if (d.req === 'dismissed') { var was = (find(S.d.requests, 'id', id) || {}).status || 'new'; b.disabled = true; return actUndo(api('POST', '/api/requests/' + id, { status: 'dismissed' }), 'Dismissed', function () { return act(api('POST', '/api/requests/' + id, { status: was }), 'Back as it was'); }); }
     if (d.req) { b.disabled = true; return act(api('POST', '/api/requests/' + id, { status: d.req }), { doing: 'Started', done: 'Marked done', dismissed: 'Dismissed', new: 'Reopened' }[d.req]); }
     if (d.pay) { b.disabled = true; return act(api('PUT', '/api/sales/' + id, { paid: true, method: d.pay }), 'Marked paid'); }
     if (d.status) { b.disabled = true; return act(api('PUT', '/api/sales/' + id, { status: d.status }), d.status === 'made' ? 'Marked made' : 'Marked delivered'); }
@@ -1179,19 +1226,20 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.pct) { var fm = b.closest('form'), pr = +fm.dataset.price; fm.elements.sale.value = dollars(Math.round(pr * (100 - +d.pct) / 100)); dealPreview(fm); return; }
     if (d.endsale) { b.disabled = true; return act(api('PUT', '/api/deals/' + d.endsale, { sale: null }), 'Back to full price'); }
     if (d.meacct) { b.disabled = true; return act(api('POST', '/api/customers/' + d.meacct + '/me', { on: d.on === '1' }), d.on === '1' ? 'Set as your own account' : 'No longer your own account'); }
-    if (d.unorder) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/orders', { remove: +d.unorder }), 'Order taken out of their account'); }
+    if (d.unorder) { var oref = 'R-' + String(d.unorder).padStart(4, '0'), ocust = d.cust; b.disabled = true; return actUndo(api('POST', '/api/customers/' + ocust + '/orders', { remove: +d.unorder }), 'Order taken out of their account', function () { return act(api('POST', '/api/customers/' + ocust + '/orders', { ref: oref }), 'Put back in their account'); }); }
     if (d.delask) { S.delAsk = d.delask; renderDetail(); var cf = document.querySelector('.confirm'); if (cf) cf.scrollIntoView({ block: 'nearest' }); return; }
     if (d.delkeep !== undefined) { S.delAsk = null; return renderDetail(); }
     if (d.delcard) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/cards/' + d.delcard), 'Card deleted'); }
     if (d.unsell) { b.disabled = true; return act(api('POST', '/api/stock/' + d.unsell + '/unsell', {}), 'Back in stock'); }
     if (d.apply) { b.disabled = true; return act(api('POST', '/api/requests/' + d.apply + '/apply', {}), 'It\'s on their tag'); }
-    if (d.takecredit) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/credits', { remove: +d.takecredit }), 'Free card taken back'); }
+    if (d.takecredit) { var tcust = d.cust, tc = ((find(S.d.customers, 'id', +tcust) || {}).credits || []).filter(function (x) { return x.id === +d.takecredit; })[0] || {}; b.disabled = true; return actUndo(api('POST', '/api/customers/' + tcust + '/credits', { remove: +d.takecredit }), 'Free card taken back', function () { return act(api('POST', '/api/customers/' + tcust + '/credits', { note: tc.note || '', plus: !!tc.plus }), 'Free card given back'); }); }
+    if (d.unown) { var ucode = d.code, ucust = d.unown, urole = d.role || 'owner'; b.disabled = true; return actUndo(api('POST', '/api/cards/' + ucode + '/owner', { remove: +ucust }), 'Taken out of their account', function () { return act(api('POST', '/api/cards/' + ucode + '/owner', { customer: +ucust, role: urole }), 'Put back in their account'); }); }
     if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
     if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
-    if (d.sound) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/sound', { on: d.sound === 'on' }), d.sound === 'on' ? 'Sound back on' : 'Sound turned off'); }
-    if (d.card) { b.disabled = true; return act(api('POST', '/api/cards/' + d.code + '/' + d.card), d.card === 'off' ? 'Card switched off' : 'Card switched on'); }
+    if (d.sound) { var scode = d.code, son = d.sound === 'on'; b.disabled = true; return actUndo(api('POST', '/api/cards/' + scode + '/sound', { on: son }), son ? 'Sound back on' : 'Sound turned off', function () { return act(api('POST', '/api/cards/' + scode + '/sound', { on: !son }), 'Back as it was'); }); }
+    if (d.card) { var ccode = d.code, cto = d.card; b.disabled = true; return actUndo(api('POST', '/api/cards/' + ccode + '/' + cto), cto === 'off' ? 'Card switched off' : 'Card switched on', function () { return act(api('POST', '/api/cards/' + ccode + '/' + (cto === 'off' ? 'on' : 'off')), 'Back as it was'); }); }
     if (a === 'pay') { S.pay = id; renderDetail(); var pa = $('p-amt'); if (pa) pa.focus(); return; }
     if (a === 'cancelPay') { S.pay = null; return renderDetail(); }
     if (a === 'addPerson') { S.newKey = null; return openDetail('addperson'); }
@@ -1209,7 +1257,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     }
     if (a === 'export') { b.disabled = true; return api('GET', '/api/export').then(function (j) { b.disabled = false; download('etchwell-backup-' + today() + '.json', JSON.stringify(j, null, 1), 'application/json'); toast('Backup downloaded'); }).catch(fail); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sel) closeDetail(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && S.sel) closeDetail();
+    if (e.key === '/' && S.d && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); openDetail('search'); var gq = $('gs-q'); if (gq) gq.focus(); }
+  });
+  document.addEventListener('input', function (e) { if (e.target.id === 'gs-q') { S.gq = e.target.value; var gr = $('gs-res'); if (gr) gr.innerHTML = searchResults(S.gq); } });
   WIDE.addEventListener('change', function () { if (S.d) { var el = $('detail'); el.classList.remove('open'); $('scrim').classList.remove('on'); document.body.style.overflow = ''; renderDetail(); placeInd(); } });
   window.addEventListener('resize', function () { requestAnimationFrame(placeInd); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden && S.me && S.d && !S.edit && !S.pay && !S.busy && S.sel !== 'neworder' && S.sel !== 'addperson') load(); });

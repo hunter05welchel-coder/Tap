@@ -128,6 +128,39 @@ export const accountMixin = {
   },
   freeCards(customerId) { return (this.row('SELECT COUNT(*) AS n FROM credits WHERE customer = ? AND used_at IS NULL', customerId) || {}).n; },
   freePlusCards(customerId) { return (this.row('SELECT COUNT(*) AS n FROM credits WHERE customer = ? AND used_at IS NULL AND with_plus = 1', customerId) || {}).n; },
+  // The owner's own phone and inbox (the account he marked as his on the dev side): new orders, claimed stock,
+  // changes waiting. Nothing is sent until that account is marked.
+  notifyOwner(title, body, link) {
+    const c = this.row('SELECT * FROM customers WHERE id = ?', this.ownerAccount() || 0);
+    if (c) this.later(this.tell(c, title, body, link));
+  },
+  // A customer's order moved on: told on their phone and by email, without waiting on a text from us.
+  notifyCustomer(customerId, title, body, link) {
+    const c = customerId ? this.row('SELECT * FROM customers WHERE id = ?', customerId) : null;
+    if (c && c.id !== this.ownerAccount()) this.later(this.tell(c, title, body, link));
+  },
+  // A receipt by email once a sale is paid and we know who bought it: what, how much, and the free-replacement date.
+  async sendReceipt(saleId) {
+    const x = this.row('SELECT * FROM sales WHERE id = ?', saleId);
+    if (!x || !x.paid || x.receipt_at || !this.mailOn()) return false;
+    const r = x.request_id ? this.row('SELECT customer, contact_email FROM requests WHERE id = ?', x.request_id) : null;
+    const card = x.card_code ? this.row('SELECT code, type, claimed_by FROM cards WHERE code = ?', x.card_code) : null;
+    const who = r && r.customer ? this.row('SELECT name, email FROM customers WHERE id = ?', r.customer) : card && card.claimed_by ? this.row('SELECT name, email FROM customers WHERE id = ?', card.claimed_by) : null;
+    const to = who ? who.email : r && EMAIL.test(r.contact_email || '') ? r.contact_email : '';
+    if (!to) return false;
+    const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
+    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App' }[x.method] || '';
+    const site = this.env.SITE || 'https://etchwelltap.com';
+    const text = (who ? 'Hi ' + who.name.split(/\s+/)[0] + ',\n\n' : '') + 'Thanks for your order from Etchwell. Here is your receipt.\n\n'
+      + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + money(x.price) + '\n'
+      + 'Paid ' + (how ? how + ' ' : '') + 'on ' + day(x.paid_at || x.created_at) + '\nOrder number ' + x.num + '\n\n'
+      + 'If it stops working before ' + day((x.made_at || x.created_at) + 365 * DAY) + ', we replace it free.\n'
+      + (card ? 'Your page: ' + site + (card.type === 'u' ? '/go/' : '/c/?k=') + card.code + '\n' : '')
+      + '\nQuestions? Call or text 386 631 4592.';
+    const ok = await this.mail(to, 'Your Etchwell receipt (' + x.num + ')', text);
+    if (ok) this.sql.exec('UPDATE sales SET receipt_at = ? WHERE id = ?', Date.now(), x.id);
+    return ok;
+  },
   // A note to one customer: a notification on each phone they turned alerts on for, and an email once it's checked.
   async tell(c, title, body, link) {
     const vapid = await this.vapid(), origin = this.env.SITE || 'https://etchwelltap.com';
@@ -262,6 +295,25 @@ export const accountMixin = {
       if (!c || !(await passOk(pass, c.pass))) { this.tried('login:' + email); this.tried('loginip:' + ip); return F(401, 'That email and password don’t match.'); }
       const adopted = await this.adoptOrders(c, b.claims);
       return J({ me: this.customerOut(c), adopted }, 200, { 'set-cookie': await this.session(c.id) });
+    }
+    if (method === 'POST' && path === '/api/account/login-link') {
+      if (!this.mailOn()) return F(400, 'Email isn\'t set up yet. Log in with your password.');
+      const b = await readJson() || {}, email = str(b.email, 200).toLowerCase();
+      if (!EMAIL.test(email)) return F(400, 'Enter the email on your account.');
+      if (this.limited('linkip:' + ip, 10, 3600000) || this.limited('link:' + email, 3, 3600000)) return F(429, 'We sent a few links already. Check your email, or wait an hour.');
+      const c = this.row('SELECT * FROM customers WHERE email = ?', email);
+      if (c) { const t = await this.token('login', c.id, null, 15 * 60000); await this.mail(email, 'Your Etchwell login link', 'Hi ' + c.name.split(/\s+/)[0] + ',\n\nTap this link to log in to your Etchwell account. It works once, for 15 minutes.\n\n' + url.origin + '/account/#login=' + t + '\n\nIf you didn\'t ask for it, you can ignore this email.'); }
+      return J({ sent: true });
+    }
+    if (method === 'POST' && path === '/api/account/login-link/use') {
+      const b = await readJson() || {}, t = await this.useToken('login', b.token);
+      if (!t) return F(400, 'This login link has expired or was already used. Ask for a new one.');
+      this.spend(t);
+      const c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
+      if (!c) return F(400, 'That account no longer exists.');
+      if (!c.verified_at) this.sql.exec('UPDATE customers SET verified_at = ? WHERE id = ?', Date.now(), c.id);   // the link came to their inbox, so the email is theirs
+      const adopted = await this.adoptOrders(c, b.claims);
+      return J({ me: this.customerOut(this.row('SELECT * FROM customers WHERE id = ?', c.id)), adopted }, 200, { 'set-cookie': await this.session(c.id) });
     }
     if (method === 'POST' && path === '/api/account/forgot') {
       const b = await readJson() || {}, email = str(b.email, 200).toLowerCase();
@@ -401,6 +453,17 @@ export const accountMixin = {
       }
       return J({ ok: true, kind: t.kind, name: card.name, from: giver ? giver.name : '' });
     }
+    // lost mode: a pet tag or if-found tag's page shows LOST with their note, until they turn it off
+    let lm = /^\/api\/account\/tags\/([A-Z0-9]{10})\/lost$/.exec(path);
+    if (lm && method === 'POST') {
+      const card = this.row('SELECT * FROM cards WHERE code = ?', lm[1]);
+      if (!card || !this.row('SELECT 1 AS x FROM owners WHERE code = ? AND customer = ?', card.code, me.id)) return F(404, 'That tag isn\'t in your account.');
+      if (!ALERT_TYPES[card.type]) return F(400, 'Lost mode is for pet tags and if-found tags.');
+      const b = await readJson() || {}, on = b.on !== false, now = Date.now();
+      this.sql.exec('UPDATE cards SET lost_at = ?, lost_note = ? WHERE code = ?', on ? card.lost_at || now : null, on ? str(b.note, 200) : '', card.code);
+      this.log(null, 'card', me.name + (on ? ' marked ' : ' found ') + card.num + ' (' + card.name + ')' + (on ? ' as lost' : ', lost mode off'), card.code);
+      return J(this.accountOut(me));
+    }
     m = /^\/api\/account\/tags\/([A-Z0-9]{10})\/(give|share|remove|change)$/.exec(path);
     if (m && method === 'POST') {
       const mine = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', m[1], me.id), card = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
@@ -437,12 +500,12 @@ export const accountMixin = {
   // Everything the account page shows.
   accountOut(me) {
     const now = Date.now(), today = Math.floor(now / DAY);
-    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at, c.state FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
+    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at, c.state, c.lost_at, c.lost_note, c.alias_of FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
       const byDay = {}; for (const r of this.rows('SELECT day, n FROM taps WHERE code = ? AND day > ?', t.code, today - 14)) byDay[r.day] = r.n;
       const days = []; for (let d = today - 13; d <= today; d++) days.push(byDay[d] || 0);
       const loc = this.row('SELECT at, lat, lng FROM taplog WHERE code = ? AND lat IS NOT NULL AND at > ? ORDER BY id DESC', t.code, now - 7 * DAY);
       return {
-        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', t.code) || {}).n, since: t.since, alerts: !!ALERT_TYPES[t.type],
+        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', opens: t.alias_of ? (this.row('SELECT code, num, name FROM cards WHERE code = ?', t.alias_of) || null) : null, lost: t.lost_at ? { at: t.lost_at, note: t.lost_note } : null, saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', t.code) || {}).n, since: t.since, alerts: !!ALERT_TYPES[t.type],
         taps: { total: (this.row('SELECT COALESCE(SUM(n), 0) AS n FROM taps WHERE code = ?', t.code) || {}).n, week: days.slice(7).reduce((a, b) => a + b, 0), days, last: (this.row('SELECT MAX(at) AS at FROM taplog WHERE code = ?', t.code) || {}).at || null },
         location: loc ? { at: loc.at, lat: loc.lat, lng: loc.lng } : null,
         people: t.role === 'owner' ? this.rows("SELECT c.id, c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role = 'shared'", t.code) : [],
@@ -453,7 +516,7 @@ export const accountMixin = {
       const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
       return { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
-        logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
+        logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));

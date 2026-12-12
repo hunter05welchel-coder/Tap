@@ -162,6 +162,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS gone (code TEXT PRIMARY KEY, num TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER NOT NULL);
     `);
+    try { this.sql.exec('ALTER TABLE sales ADD COLUMN receipt_at INTEGER'); } catch (e) { /* already there */ }
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
     this.initStock();
@@ -176,7 +177,7 @@ export class Store extends DurableObject {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
     const saved = get('products'), products = saved ? saved.concat(DEFAULT_PRODUCTS.filter(p => !saved.some(x => x.id === p.id))) : DEFAULT_PRODUCTS;
     const now = Date.now();
-    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
+    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, lowStock: get('lowStock') ?? 3, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
   }
   // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
   saleOut(x) {
@@ -206,6 +207,13 @@ export class Store extends DurableObject {
     return person;
   }
 
+  // What an order costs them, when it's one item and we can say exactly (more than one may get a deal we confirm by text).
+  orderDue(r) {
+    if (!r || r.free || r.price == null || (r.qty || 1) !== 1 || r.status === 'dismissed') return null;
+    const plusProd = this.settings().products.find(p => p.id === 'plus'), plus = !['change', 'plus'].includes(r.item) && isPlus(r.type, r.payload) && !r.credit_plus ? (plusProd ? plusProd.now : 500) : 0;
+    const due = r.price - (r.credit_off || 0) + plus;
+    return due > 0 ? due : null;
+  }
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
@@ -216,7 +224,7 @@ export class Store extends DurableObject {
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', c.code) || {}).n, edits: changes.filter(x => x.kind === 'edit' || x.kind === 'customer').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, soundOff: !!c.sound_off, saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', c.code) || {}).n, alsoOn: this.rows('SELECT code, num FROM cards WHERE alias_of = ?', c.code), edits: changes.filter(x => x.kind === 'edit' || x.kind === 'customer').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload), owners: this.ownersOf(c.code) };
   }
 
   async fetch(request) {
@@ -233,8 +241,13 @@ export class Store extends DurableObject {
       }
       let m = /^\/api\/card\/(.*)$/.exec(path);
       if (method === 'GET' && m) {
-        const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, name, payload, off_at, state, item, claimed_by, sound_off FROM cards WHERE code = ?', m[1]) : null;
+        let c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT code, type, name, payload, off_at, state, item, claimed_by, sound_off, lost_at, lost_note, alias_of FROM cards WHERE code = ?', m[1]) : null;
         if (!c) return this.row('SELECT code FROM gone WHERE code = ?', m[1]) ? json({ gone: true }, 410) : fail(404, 'not found');
+        if (c.alias_of && !c.off_at) {   // one of several tags that open the same page
+          c = this.row('SELECT code, type, name, payload, off_at, state, item, claimed_by, sound_off, lost_at, lost_note FROM cards WHERE code = ?', c.alias_of);
+          if (!c) return json({ gone: true }, 410);
+          m[1] = c.code;
+        }
         if (c.off_at) return json({ off: true }, 410);
         if (c.state) {   // a stock tag: asleep until it's sold, then its first tap sets it up
           const viewer = c.state === 'claimed' ? await this.customer(request) : null;
@@ -242,7 +255,7 @@ export class Store extends DurableObject {
         }
         const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
         const save = await this.saveState(request, m[1], c.type);
-        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}));
+        return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}, c.lost_at ? { lost: { note: c.lost_note } } : {}));
       }
       const acc = await this.accountApi(request, url, path, method);
       if (acc) return acc;
@@ -304,7 +317,9 @@ export class Store extends DurableObject {
         }
         if (cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
         this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : '') + (credit ? ', one free with a free card' + (credit.with_plus && styled ? ', Profile Plus included' : '') : ''), 'R' + id);
-        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
+        const due = this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id));
+        if (!founder) this.notifyOwner('New order ' + 'R-' + String(id).padStart(4, '0'), cname + ': ' + (item ? (qty > 1 ? qty + ' × ' : '') + this.productName(item) : name) + (credit ? ', with a free card' : ''), '/dev/#open=req:' + id);
+        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, due ? { due } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
@@ -313,8 +328,9 @@ export class Store extends DurableObject {
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
         const code = m[1], to = loc => new Response(null, { status: 302, headers: { location: loc, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
-        const c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, name, payload, off_at, state FROM cards WHERE code = ?', code) : null;
+        let c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, name, payload, off_at, state, alias_of FROM cards WHERE code = ?', code) : null;
         if (!c) return to('/c/?k=' + encodeURIComponent(code));
+        if (c.alias_of) return to('/go/' + c.alias_of);   // another tag for the same fun page
         if (c.off_at || c.state || c.type !== 'u') return to('/c/?k=' + code);                     // switched off, or a normal card: its page says what to do
         const f = funFields(c.payload), fun = this.settings().fun, away = async loc => { await this.tapped(request, code, c); return to(loc); };   // a tap that leaves the site is counted here
         if (f.mode === 'link' && safeUrl(f.link)) return away(safeUrl(f.link));
@@ -347,7 +363,7 @@ export class Store extends DurableObject {
       if (stock) return stock;
 
       if (method === 'GET' && path === '/api/cards') {
-        return json({ cards: this.rows("SELECT * FROM cards WHERE state = '' ORDER BY created_at DESC").map(c => this.cardOut(c)) });   // stock tags are under /api/stock
+        return json({ cards: this.rows("SELECT * FROM cards WHERE state = '' AND alias_of IS NULL ORDER BY created_at DESC").map(c => this.cardOut(c)) });   // stock tags are under /api/stock; extra tags for a page are listed on that page
       }
       if (method === 'POST' && path === '/api/cards') {
         body = await readJson();
@@ -473,6 +489,7 @@ export class Store extends DurableObject {
         }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
         if (code && r.item !== 'change' && isPlus(r.type, r.payload)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // the tag joins the account it was ordered from
+        if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }
@@ -503,6 +520,11 @@ export class Store extends DurableObject {
             if (list.length > 50) return fail(400, 'Keep the random prank list to 50 links or fewer');
             const bad = list.find(x => !safeUrl(x)); if (bad) return fail(400, 'This prank link doesn\'t look like a web link: ' + bad.slice(0, 80));
             this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'fun', JSON.stringify({ rick: rick ? safeUrl(rick) : '', random: list.map(safeUrl) }));
+          }
+          if (body.lowStock !== undefined) {   // warn on Today when a kind of stock tag is down to this many
+            const low = Number(body.lowStock);
+            if (!(Number.isInteger(low) && low >= 0 && low <= 100)) return fail(400, 'The low stock number must be a whole number from 0 to 100');
+            this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'lowStock', JSON.stringify(low));
           }
           if (body.coverSite !== undefined) {
             const site = String(body.coverSite || '').trim();
@@ -595,6 +617,7 @@ export class Store extends DurableObject {
         this.sql.exec('INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           num, card ? card.code : null, f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, f.paid ? now : null, f.method, f.status, f.note, me.id, share, reqId, '[]', now, f.status === 'todo' ? null : now, now);
         const x = this.row('SELECT * FROM sales WHERE id = last_insert_rowid()');
+        if (x.paid) this.later(this.sendReceipt(x.id));
         this.log(me.id, 'sale', 'Sold ' + (f.qty > 1 ? f.qty + ' × ' : '') + this.productName(f.product) + ' to ' + f.customer + ' for $' + (f.price / 100).toFixed(2) + (f.paid ? ' (paid' + (f.method ? ', ' + { cash: 'cash', cashapp: 'Cash App', other: 'other' }[f.method] : '') + ')' : ' (not paid yet)'), 'S' + x.id);
         return json({ sale: this.saleOut(x) }, 201);
       }
@@ -609,7 +632,7 @@ export class Store extends DurableObject {
           if (typeof f === 'string') return fail(400, f);
           const paidAt = f.paid ? (x.paid ? x.paid_at : now) : null, madeAt = f.status === 'todo' ? null : (x.made_at || now);
           this.sql.exec('UPDATE sales SET product = ?, qty = ?, price = ?, customer = ?, paid = ?, paid_at = ?, method = ?, status = ?, note = ?, made_at = ?, updated_at = ? WHERE id = ?', f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, paidAt, f.method, f.status, f.note, madeAt, now, x.id);
-          if (f.paid && !x.paid) this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') marked paid', 'S' + x.id);
+          if (f.paid && !x.paid) { this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') marked paid', 'S' + x.id); this.later(this.sendReceipt(x.id)); }
           else if (f.status !== x.status) this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') is now ' + { todo: 'to make', made: 'made', done: 'delivered' }[f.status], 'S' + x.id);
           else this.log(me.id, 'sale', 'Updated order ' + x.num + ' (' + f.customer + ')', 'S' + x.id);
           return json({ sale: this.saleOut(this.row('SELECT * FROM sales WHERE id = ?', x.id)) });
