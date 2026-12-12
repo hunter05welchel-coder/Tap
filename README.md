@@ -15,6 +15,8 @@ Etchwell's customer pages, served at https://etchwelltap.com by Cloudflare.
 - `account/` customer accounts: their tags, orders, plans, tap counts and lost alerts; `sw.js` shows the alerts on their phone
 - `worker/` the server for `/api/*`; song search asks Apple Music (`SONG_API` overrides it for local tests). `worker/accounts.js` is accounts, `worker/push.js` phone notifications
 
+Free cards: the owner gives an account a credit on the dev side; the customer ticks "Use my free card" on their next order and one item is free (not changes, Profile Plus or plans). Dismissing that order hands the credit back. Deleting a card for good keeps its code on a `gone` list so its page says it no longer works and the code is never reused.
+
 Accounts are optional for ordering. A tag joins an account only through proof: an order placed while logged in, a guest order from the same phone (a one-time claim kept on that phone), an email the customer has confirmed, a gift or share link, or Etchwell adding it on the dev side. A phone number alone never does, because anyone can type anyone's number.
 
 Account emails (confirm your email, password resets, email alerts) need a Resend API key in the `RESEND_KEY` repository secret, with etchwelltap.com verified in Resend. Without it, phone notifications still work, and Etchwell makes password reset links on the dev side.

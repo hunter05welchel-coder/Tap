@@ -46,6 +46,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .hint { margin: 8px 0 0; font-size: 14.5px; color: var(--mute); }
 .box { margin-top: 14px; padding: 18px; border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); }
 .box.gold { border-color: var(--line); background: linear-gradient(160deg, rgba(207, 169, 83, .12), rgba(207, 169, 83, .03)); }
+.free .note { margin: 10px 0 0; padding-left: 12px; border-left: 2px solid var(--gold); font-style: italic; color: var(--ink); }
 .err { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 138, 122, .1); color: #ffc2b8; font-size: 15.5px; }
 .msg { margin: 0 0 18px; padding: 13px 15px; border-radius: 13px; background: rgba(111, 207, 142, .1); color: #c9f0d6; font-size: 15.5px; }
 .tabs { display: flex; gap: 6px; padding: 5px; border-radius: 15px; background: var(--panel); border: 1px solid var(--hair); }
@@ -198,7 +199,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
     var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
-    var pay = o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
+    var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
     return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + '</div>';
   }
   function home() {
@@ -207,6 +208,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
     if (S.err) h += '<div class="err" role="alert" style="margin:0 0 18px">' + esc(S.err) + '</div>';
     if (d.mail && !me.verified) h += '<div class="box gold" style="margin-bottom:6px"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
+    // free cards Etchwell gave them
+    var free = d.credits || [];
+    if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + '</p>'
+      + free.filter(function (x) { return x.note; }).map(function (x) { return '<p class="note">' + esc(x.note) + '</p>'; }).join('') + '<div class="acts"><a class="btn gold sm" href="/build/">Use it</a></div></div>';
     // lost alerts
     h += '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
       + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';

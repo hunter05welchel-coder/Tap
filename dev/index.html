@@ -246,6 +246,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .xrow { display: flex; align-items: center; gap: 12px; }
 .xrow > div { flex: 1; min-width: 0; }
 .xrow b { display: block; }
+.btn.bad { color: var(--bad); border-color: rgba(240, 138, 122, .45); }
+.btn.bad.fill { background: var(--bad); border-color: var(--bad); color: #1a0d0a; }
+.confirm { margin: 10px 0 2px; padding: 12px 13px; border: 1px solid rgba(240, 138, 122, .45); border-radius: 12px; background: rgba(240, 138, 122, .08); }
+.confirm b { display: block; }
 .xrow span { display: block; font-size: 14px; opacity: .7; }
 .xrow img { width: 54px; height: 40px; object-fit: cover; border-radius: 8px; }
 .xrow .btn { margin: 0; }
@@ -537,6 +541,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
       + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers Profile Plus and changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
       + (r.free ? '<div class="note" style="margin-top:12px"><b>Your own card.</b> Ordered from your account, so there\'s no charge.</div>' : '')
+      + (r.creditOff ? '<div class="note" style="margin-top:12px"><b>Free card.</b> They used a free card, so one is free (' + money(r.creditOff) + ' off)' + (r.qty > 1 ? '. Charge for the other ' + (r.qty - 1) + '.' : ' and there\'s nothing to charge for it.') + '</div>' : '')
       + coverBox(r)
       + (r.price != null && r.item ? '<div class="small">Quoted ' + money(r.price) + ' each when they ordered' + (r.price < (find(products(), 'id', r.item) || {}).price ? ', a sale price' : '') + '.</div>' : '')
       + (r.forWhom === 'gift' ? '<div class="small" style="color:var(--gold-2)">A gift: it waits in their account until they hand it over with a link.</div>' : '')
@@ -728,15 +733,30 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
       + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder cover.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
         : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div>') : '')
-      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button></div>'; }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
+      + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button>' + (owner() ? '<button class="btn line bad" type="button" data-delask="' + esc(t.code) + '">Delete</button>' : '') + '</div>'
+        + (S.delAsk === t.code ? '<div class="confirm" role="alert"><b>Delete ' + esc(t.name) + ' for good?</b><div class="small">It leaves every account it\'s in, its taps are wiped, and anyone who taps it sees that it no longer works. This can\'t be undone.</div><div class="acts"><button class="btn bad fill" type="button" data-delcard="' + esc(t.code) + '">Delete for good</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : ''); }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
       + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
       + '<div class="acts" style="margin-top:8px"><select name="role" aria-label="How it is theirs">' + [['owner', 'Theirs'], ['shared', 'Shared with them'], ['gift', 'A gift for them to hand over']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Put it in</button></div><div class="err" id="oh-err" role="alert" hidden style="margin-top:10px"></div></form>'
       + '<h3>ORDERS</h3>' + ((c.orderList || []).length ? '<div class="box xbox">' + c.orderList.map(function (o) { return '<div class="xrow"><button class="inl" type="button" data-open="req:' + o.id + '" style="text-align:left;text-decoration:none"><b>' + esc(o.ref + ' · ' + (o.itemName || o.name)) + '</b><span>' + esc((o.qty > 1 ? o.qty + ' × ' : '') + o.name + ' · ' + ({ new: 'New', doing: 'Being made', done: 'Done', dismissed: 'Dismissed' }[o.status] || o.status)) + '</span></button><button class="btn line" type="button" data-unorder="' + o.id + '" data-cust="' + c.id + '">Take out</button></div>'; }).join('') + '</div>' : '<div class="small">No orders in this account yet.</div>')
       + '<form class="box" data-form="orderhere" data-cust="' + c.id + '" novalidate><label for="or-ref" style="margin-top:0">Put an order in this account</label><div class="acts" style="margin-top:8px"><input type="text" id="or-ref" name="ref" placeholder="R-0012" autocomplete="off" style="max-width:150px"><button class="btn gold" type="submit">Put it in</button></div><div class="small">Its tag comes too, if it has been made.</div><div class="err" id="or-err" role="alert" hidden style="margin-top:10px"></div></form>'
+      + freeBox(c)
       + '<h3>PLANS</h3>' + (c.plans.length ? '<div class="box xbox">' + c.plans.map(function (p) { return '<div class="xrow"><div><b>' + esc(p.name) + '</b><span>' + (p.active ? 'Paid through ' : 'Ended ') + esc(new Date(p.ends).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) + '</span></div>' + (p.active && owner() ? '<button class="btn line" type="button" data-endplan="' + p.id + '" data-cust="' + c.id + '">End now</button>' : '') + '</div>'; }).join('') + '</div>' : '<div class="small">No plans yet.</div>')
       + '<form class="box" data-form="plan" data-cust="' + c.id + '"><label for="pl-kind">Add months they paid for</label><div class="acts" style="margin-top:8px"><select id="pl-kind" name="kind">' + PLANS.map(function (p) { return '<option value="' + p[0] + '">' + p[1] + '</option>'; }).join('') + '</select><select name="months" aria-label="Months">' + [1, 3, 6, 12].map(function (n) { return '<option value="' + n + '">' + n + (n === 1 ? ' month' : ' months') + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Add</button></div><div class="small">Adds to the end of a plan they already have.</div></form>'
       + '<h3>PASSWORD</h3><div class="small">If they forget it, make a link and text it to them. It works once, for 24 hours.</div><div class="acts"><button class="btn line" type="button" data-resetlink="' + c.id + '">Make a reset link</button></div>'
       + (S.resetLink && S.resetLink.id === c.id ? '<div class="box"><div class="small" style="word-break:break-all">' + esc(S.resetLink.link) + '</div><div class="acts"><button class="btn line" type="button" data-copy="' + esc(S.resetLink.link) + '">Copy link</button></div></div>' : '');
+  }
+  // Free cards: the owner gives the account a credit, and their next order that uses it gets one item free.
+  function freeBox(c) {
+    var list = c.credits || [], waiting = list.filter(function (x) { return !x.usedAt; }), used = list.filter(function (x) { return x.usedAt; });
+    var h = '<h3>FREE CARDS</h3>';
+    if (list.length) h += '<div class="box xbox">' + waiting.map(function (x) {
+      return '<div class="xrow"><div><b>Free card, not used yet</b><span>' + esc('Given ' + day(x.createdAt) + (x.by ? ' by ' + x.by : '') + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (owner() ? '<button class="btn line" type="button" data-takecredit="' + x.id + '" data-cust="' + c.id + '">Take back</button>' : '') + '</div>';
+    }).join('') + used.map(function (x) {
+      return '<div class="xrow"><div><b>Used' + (x.request ? ' on ' + esc(x.request.ref) + (x.request.itemName ? ' · ' + esc(x.request.itemName) : '') : '') + '</b><span>' + esc('Given ' + day(x.createdAt) + ', used ' + day(x.usedAt) + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (x.request ? '<button class="btn line" type="button" data-open="req:' + x.request.id + '">Open</button>' : '') + '</div>';
+    }).join('') + '</div>';
+    if (!owner()) return h + (list.length ? '' : '<div class="small">No free cards in this account.</div>');
+    return h + '<form class="box" data-form="givecredit" data-cust="' + c.id + '" novalidate><label for="gc-note" style="margin-top:0">Give a free card</label><div class="small" style="margin-top:4px">They pick any one item the next time they order while logged in, and it\'s free. We\'ll tell them on their phone, and by email once their email is checked.</div>'
+      + '<input type="text" id="gc-note" name="note" maxlength="140" placeholder="A note for them (optional), like Thanks for the referral" autocomplete="off" style="margin-top:10px"><div class="acts" style="margin-top:10px"><button class="btn gold" type="submit">Give a free card</button></div><div class="err" id="gc-err" role="alert" hidden style="margin-top:10px"></div></form>';
   }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. To change what one says, open it in Tagsmith and save: the customer\'s card updates straight away.</p>'
@@ -925,6 +945,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!WIDE.matches) { el.classList.add('open'); $('scrim').classList.add('on'); document.body.style.overflow = 'hidden'; }
   }
   function openDetail(sel) {
+    S.delAsk = null;
     S.sel = sel; S.edit = null; S.pay = null; S.preview = false;
     if (sel.indexOf('member:') !== 0 && sel !== 'addperson') S.newKey = null;
     Array.prototype.forEach.call(root.querySelectorAll('.row'), function (r) { r.setAttribute('aria-current', r.dataset.open === sel ? 'true' : 'false'); });
@@ -991,6 +1012,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       if (hits.length > 1) return formErr('oh-err', hits.length + ' tags have that name. Use the number instead: ' + hits.map(function (k) { return k.num; }).join(', ') + '.');
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/cards/' + hits[0].code + '/owner', { customer: +form.dataset.cust, role: form.elements.role.value }).then(function () { return act(Promise.resolve(), hits[0].num + ' is in their account'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('oh-err', e.message); });
+    }
+    if (kind === 'givecredit') {
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/customers/' + form.dataset.cust + '/credits', { note: form.elements.note.value.trim() }).then(function () { return act(Promise.resolve(), 'Free card given'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('gc-err', e.message); });
     }
     if (kind === 'orderhere') {
       var ref = form.elements.ref.value.trim();
@@ -1109,6 +1134,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.endsale) { b.disabled = true; return act(api('PUT', '/api/deals/' + d.endsale, { sale: null }), 'Back to full price'); }
     if (d.meacct) { b.disabled = true; return act(api('POST', '/api/customers/' + d.meacct + '/me', { on: d.on === '1' }), d.on === '1' ? 'Set as your own account' : 'No longer your own account'); }
     if (d.unorder) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/orders', { remove: +d.unorder }), 'Order taken out of their account'); }
+    if (d.delask) { S.delAsk = d.delask; renderDetail(); var cf = document.querySelector('.confirm'); if (cf) cf.scrollIntoView({ block: 'nearest' }); return; }
+    if (d.delkeep !== undefined) { S.delAsk = null; return renderDetail(); }
+    if (d.delcard) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/cards/' + d.delcard), 'Card deleted'); }
+    if (d.takecredit) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/credits', { remove: +d.takecredit }), 'Free card taken back'); }
     if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }

@@ -49,6 +49,8 @@ function coverFor(type, item, on, wanted, founder) {
   if (founder && g === 'card' && (wanted === 'founder' || !wanted)) return 'founder';   // the owner's own design, offered to nobody else
   return COVER_GROUPS[g].includes(wanted) ? wanted : COVER_GROUPS[g].includes(COVER_DEFAULT[type]) ? COVER_DEFAULT[type] : COVER_GROUPS[g][0];
 }
+// Things a free card can't be: changes, Profile Plus and plans
+const NOT_FREE = new Set(['change', 'plus', 'plusyear', 'plusmonth', 'shopyear', 'shopmonth', 'careyear', 'caremonth']);
 const DEFAULT_COVER_SITE = 'https://vinyldisorder.com/products/custom-credit-card-covers';
 // What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
 const DEFAULT_FUN = { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: [] };
@@ -149,8 +151,9 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, person INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS gone (code TEXT PRIMARY KEY, num TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER NOT NULL);
     `);
-    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
   }
 
@@ -195,7 +198,7 @@ export class Store extends DurableObject {
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
-      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free,
+      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0,
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null };
   }
 
@@ -215,7 +218,7 @@ export class Store extends DurableObject {
       let m = /^\/api\/card\/(.*)$/.exec(path);
       if (method === 'GET' && m) {
         const c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT type, name, payload, off_at FROM cards WHERE code = ?', m[1]) : null;
-        if (!c) return fail(404, 'not found');
+        if (!c) return this.row('SELECT code FROM gone WHERE code = ?', m[1]) ? json({ gone: true }, 410) : fail(404, 'not found');
         if (c.off_at) return json({ off: true }, 410);
         const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
         return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}));
@@ -258,9 +261,14 @@ export class Store extends DurableObject {
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);   // every card comes with a printed cover
         this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', who.customer) : null;
+        if (credit) {
+          this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', now, id, credit.id);
+          this.sql.exec('UPDATE requests SET credit = ?, credit_off = ? WHERE id = ?', credit.id, quoted, id);
+        }
         if (cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
-        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : ''), 'R' + id);
-        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, who.customer || match ? {} : { claim: who.claim }), 201);
+        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : '') + (credit ? ', one free with a free card' : ''), 'R' + id);
+        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
@@ -314,7 +322,7 @@ export class Store extends DurableObject {
         const n = ((this.row('SELECT n FROM counters WHERE digit = ?', digit) || {}).n || 0) + 1;
         this.sql.exec('INSERT INTO counters (digit, n) VALUES (?, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', digit, n);
         let code;
-        do { code = randomCode(10); } while (this.row('SELECT code FROM cards WHERE code = ?', code));
+        do { code = randomCode(10); } while (this.row('SELECT code FROM cards WHERE code = ? UNION SELECT code FROM gone WHERE code = ?', code, code));
         const num = digit + '-' + String(n).padStart(4, '0');
         this.sql.exec('INSERT INTO cards (code, num, type, name, payload, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', code, num, type, name, payload, now, me.id, now, me.id);
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', code, now, me.id, 'create');
@@ -336,6 +344,18 @@ export class Store extends DurableObject {
           this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
           this.log(me.id, 'card', 'Changed card ' + c.num + ' (' + name + ')', c.code);
           return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+        }
+        // deleted for good: out of every account, its taps gone, and its page says it no longer works
+        if (method === 'DELETE' && !m[2]) {
+          if (!owner) return fail(403, 'Only the owner can delete cards');
+          const now = Date.now();
+          this.sql.exec('INSERT INTO gone (code, num, name, at, by) VALUES (?, ?, ?, ?, ?) ON CONFLICT(code) DO NOTHING', c.code, c.num, c.name, now, me.id);
+          for (const t of ['owners', 'taps', 'taplog', 'changes', 'tokens']) this.sql.exec('DELETE FROM ' + t + ' WHERE code = ?', c.code);
+          this.sql.exec('UPDATE requests SET card_code = NULL WHERE card_code = ?', c.code);
+          this.sql.exec('UPDATE sales SET card_code = NULL WHERE card_code = ?', c.code);
+          this.sql.exec('DELETE FROM cards WHERE code = ?', c.code);
+          this.log(me.id, 'card', 'Deleted card ' + c.num + ' (' + c.name + ') for good');
+          return json({ deleted: c.code });
         }
         if (method === 'POST' && m[3]) {
           if (!owner) return fail(403, 'Only the owner can switch cards off or on');
@@ -394,6 +414,14 @@ export class Store extends DurableObject {
         if (!['new', 'doing', 'done', 'dismissed'].includes(status)) return fail(400, 'Unknown status');
         const code = /^[A-Z0-9]{10}$/.test(String((body && body.cardCode) || '')) ? body.cardCode : r.card_code;
         this.sql.exec('UPDATE requests SET status = ?, status_at = ?, status_by = ?, card_code = ? WHERE id = ?', status, Date.now(), me.id, code || null, r.id);
+        if (r.credit && status === 'dismissed' && r.status !== 'dismissed') {
+          this.sql.exec('UPDATE credits SET used_at = NULL, request_id = NULL WHERE id = ? AND request_id = ?', r.credit, r.id);
+          this.sql.exec('UPDATE requests SET credit_off = NULL WHERE id = ?', r.id);
+        } else if (r.credit && r.status === 'dismissed' && status !== 'dismissed') {
+          const back = this.row('SELECT id FROM credits WHERE id = ? AND used_at IS NULL', r.credit);
+          if (back) { this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', Date.now(), r.id, back.id); this.sql.exec('UPDATE requests SET credit_off = price WHERE id = ?', r.id); }
+          else this.sql.exec('UPDATE requests SET credit = NULL WHERE id = ?', r.id);
+        }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');   // the tag joins the account it was ordered from
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });

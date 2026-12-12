@@ -53,6 +53,8 @@ export const accountMixin = {
       CREATE INDEX IF NOT EXISTS taplog_code ON taplog(code, at);
       CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL, kind TEXT NOT NULL, starts INTEGER NOT NULL, ends INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER);
       CREATE TABLE IF NOT EXISTS attempts (k TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS credits (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL, note TEXT NOT NULL, created_at INTEGER NOT NULL, created_by INTEGER NOT NULL, request_id INTEGER, used_at INTEGER);
+      CREATE INDEX IF NOT EXISTS credits_customer ON credits(customer, used_at);
       CREATE INDEX IF NOT EXISTS attempts_k ON attempts(k, at);
     `);
     for (const col of ['customer INTEGER', "for_whom TEXT NOT NULL DEFAULT 'me'", 'claim TEXT']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
@@ -105,7 +107,17 @@ export const accountMixin = {
     return row;
   },
   spend(row) { this.sql.exec('UPDATE tokens SET used_at = ? WHERE hash = ?', Date.now(), row.hash); },
-  customerOut(c) { return Object.assign({ id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at }, c.id === this.ownerAccount() ? { founder: true } : {}); },
+  customerOut(c) { return Object.assign({ id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at, freeCards: this.freeCards(c.id) }, c.id === this.ownerAccount() ? { founder: true } : {}); },
+  // Free cards Etchwell has given an account and it hasn't used yet: each makes one item free on an order.
+  freeCards(customerId) { return (this.row('SELECT COUNT(*) AS n FROM credits WHERE customer = ? AND used_at IS NULL', customerId) || {}).n; },
+  // A note to one customer: a notification on each phone they turned alerts on for, and an email once it's checked.
+  async tell(c, title, body, link) {
+    const vapid = await this.vapid(), origin = this.env.SITE || 'https://etchwelltap.com';
+    for (const s of this.rows('SELECT * FROM pushsubs WHERE customer = ?', c.id)) {
+      try { const st = await sendPush(s, { title, body, url: link, tag: 'etchwell' }, vapid, 'https://etchwelltap.com'); if (st === 404 || st === 410) this.sql.exec('DELETE FROM pushsubs WHERE endpoint = ?', s.endpoint); } catch (e) { }
+    }
+    if (c.verified_at) await this.mail(c.email, title, 'Hi ' + c.name.split(/\s+/)[0] + ',\n\n' + body + '\n\n' + origin + link);
+  },
   // The owner's own customer account (set on the dev side): orders from it are free and can have the Founder cover.
   ownerAccount() { const r = this.row("SELECT v FROM settings WHERE k = 'ownerAccount'"); return r ? JSON.parse(r.v) : 0; },
   activePlan(customerId, kind) { return this.row('SELECT * FROM plans WHERE customer = ? AND kind = ? AND starts <= ? AND ends > ? ORDER BY ends DESC', customerId, kind, Date.now(), Date.now()); },
@@ -290,7 +302,7 @@ export const accountMixin = {
     if (method === 'POST' && path === '/api/account/delete') {
       const b = await readJson() || {};
       if (!(await passOk(String(b.password || ''), me.pass))) return F(401, 'Your password isn’t right.');
-      for (const t of ['csessions', 'owners', 'pushsubs', 'tokens']) this.sql.exec('DELETE FROM ' + t + ' WHERE customer = ?', me.id);
+      for (const t of ['csessions', 'owners', 'pushsubs', 'tokens', 'credits']) this.sql.exec('DELETE FROM ' + t + ' WHERE customer = ?', me.id);
       this.sql.exec('UPDATE requests SET customer = NULL WHERE customer = ?', me.id);
       this.sql.exec('DELETE FROM customers WHERE id = ?', me.id);
       this.log(null, 'account', me.name + ' deleted their account');
@@ -400,10 +412,11 @@ export const accountMixin = {
       const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
       return { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
-        logged: !!sale, paid: !!(sale && sale.paid), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
+        logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
-    return { me: this.customerOut(me), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans };
+    const credits = this.rows('SELECT id, note, created_at FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at }));
+    return { me: this.customerOut(me), credits, mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)
@@ -413,6 +426,10 @@ export const accountMixin = {
       tags: this.rows('SELECT o.role, c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ?', c.id),
       plans: this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', c.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= Date.now() && p.ends > Date.now(), note: p.note })),
       orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n,
+      credits: this.rows('SELECT * FROM credits WHERE customer = ? ORDER BY id DESC LIMIT 50', c.id).map(x => {
+        const r = x.request_id ? this.row('SELECT id, item FROM requests WHERE id = ?', x.request_id) : null;
+        return { id: x.id, note: x.note, createdAt: x.created_at, by: (this.row('SELECT name FROM people WHERE id = ?', x.created_by) || {}).name || '', usedAt: x.used_at, request: r ? { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), itemName: r.item ? this.productName(r.item) : '' } : null };
+      }),
       orderList: this.rows('SELECT id, item, qty, status, created_at, name, card_code FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 100', c.id).map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), item: r.item, itemName: r.item ? this.productName(r.item) : '', qty: r.qty, status: r.status, name: r.name, cardCode: r.card_code || '', createdAt: r.created_at })) });
     if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });
     let m = /^\/api\/customers\/(\d+)\/me$/.exec(path);
@@ -447,6 +464,28 @@ export const accountMixin = {
       if (cur) this.sql.exec('UPDATE plans SET ends = ? WHERE id = ?', cur.ends + add, cur.id);
       else this.sql.exec('INSERT INTO plans (customer, kind, starts, ends, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)', c.id, kind, now, now + add, str(b.note, 200), now, me.id);
       this.log(me.id, 'account', (cur ? 'Extended ' : 'Started ') + PLAN_NAMES[kind] + ' for ' + c.name + ' by ' + months + (months === 1 ? ' month' : ' months'));
+      return J({ customer: out(c) });
+    }
+    // ---- free cards: the owner gives an account a credit for any one item; it's used on their next order that asks for it
+    m = /^\/api\/customers\/(\d+)\/credits$/.exec(path);
+    if (m && method === 'POST') {
+      if (!owner) return F(403, 'Only the owner can give free cards');
+      const c = this.row('SELECT * FROM customers WHERE id = ?', +m[1]);
+      if (!c) return F(404, 'No such customer');
+      const b = await readJson() || {};
+      if (b.remove) {
+        const x = this.row('SELECT * FROM credits WHERE id = ? AND customer = ?', Number(b.remove), c.id);
+        if (!x) return F(404, 'That free card isn\'t in this account');
+        if (x.used_at) return F(400, 'That free card has been used, so it can\'t be taken back');
+        this.sql.exec('DELETE FROM credits WHERE id = ?', x.id);
+        this.log(me.id, 'account', 'Took back a free card from ' + c.name);
+        return J({ customer: out(c) });
+      }
+      if (this.freeCards(c.id) >= 20) return F(400, 'This account already has 20 free cards waiting');
+      const note = str(b.note, 140), now = Date.now();
+      this.sql.exec('INSERT INTO credits (customer, note, created_at, created_by) VALUES (?, ?, ?, ?)', c.id, note, now, me.id);
+      this.log(me.id, 'account', 'Gave ' + c.name + ' a free card' + (note ? ': ' + note : ''));
+      this.later(this.tell(c, 'You have a free card from Etchwell', 'Order any one item while you\'re logged in to your account, and it\'s on us.' + (note ? '\n\n' + note : ''), '/build/'));
       return J({ customer: out(c) });
     }
     m = /^\/api\/customers\/(\d+)\/orders$/.exec(path);

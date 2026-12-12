@@ -760,6 +760,7 @@ body.demo-top #app { margin-top: 46px; }
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, j: j }; });
     }).then(function (res) {
       if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; draw(res.j.payload); }
+      else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
       else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });
       else notice('This card has not been set up yet', 'If you just bought it, it may still be on its way. Text Etchwell and it will be sorted.');
