@@ -58,12 +58,14 @@
     var on = items.filter(function (p) { return p.was != null; }).sort(function (a, b) { return (a.until || 9e15) - (b.until || 9e15); });
     if (!on.length) { list.innerHTML = '<div class="empty"><b>Nothing is on sale right now.</b>Sales show up here first. Everything we make is on the products page at its usual price.</div>'; return; }
     list.innerHTML = on.map(function (p, i) {
-      return '<article class="deal" style="animation-delay:' + (i * 60) + 'ms"><h3>' + esc(p.name) + '</h3><span class="off">' + Math.round((1 - p.price / p.was) * 100) + '% off</span>'
+      return '<article class="deal" data-id="' + p.id + '" style="animation-delay:' + (i * 60) + 'ms"><h3>' + esc(p.name) + '</h3><span class="off">' + Math.round((1 - p.price / p.was) * 100) + '% off</span>'
         + '<div class="pr"><b>' + money(p.price) + '</b><s>' + money(p.was) + '</s></div>'
-        + '<div class="meta">' + [p.note ? esc(p.note) : '', ends(p.until)].filter(Boolean).join(' · ') + '</div><div class="acts">' + action(p) + '</div></article>';
+        + '<div class="meta">' + [p.note ? esc(p.note) : '', ends(p.until)].filter(Boolean).join(' · ') + '</div><div class="acts">' + action(p) + (window.EtchwellDev ? EtchwellDev.chip('open=deal:' + p.id, 'Edit deal') : '') + '</div></article>';
     }).join('');
   }
-  fetch('/api/products', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { draw(j.products || []); })
+  var last = null;
+  document.addEventListener('etchwell-dev', function () { if (last) draw(last); });   // the owner's Edit buttons
+  fetch('/api/products', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) { last = j.products || []; draw(last); })
     .catch(function () { list.innerHTML = '<div class="empty"><b>The deals didn’t load.</b>Check your signal and pull down to refresh.</div>'; });
 })();
 </script>

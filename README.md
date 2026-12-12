@@ -11,6 +11,7 @@ Etchwell's customer pages, served at https://etchwelltap.com by Cloudflare.
 - `build/` Build your card, where customers send a request; `dev/` the dev side for orders, money, deals and the team. Deals: the owner puts any product or plan on sale with an end date; an order keeps the price the customer saw
 - `c/flair.js` and `c/flair.css` profile styles: themes, layouts, covers, frames, type, nameplates, status, effects and intro sounds. Options marked Plus are Profile Plus
 - `c/covers.js` printed card covers: the sets per card type and their defaults; print files in `c/covers/print/` (85.6 x 54 mm, 600 dpi), ordered from the sticker shop on the dev side under Covers
+- `c/devdock.js` the owner's dev buttons on the public pages: live numbers, the dev side in a slide-out panel opened right at a record, and Edit buttons on prices. They load only when the browser holds the owner's dev key and is signed in to the account marked as his on the dev side
 - `account/` customer accounts: their tags, orders, plans, tap counts and lost alerts; `sw.js` shows the alerts on their phone
 - `worker/` the server for `/api/*`; song search asks Apple Music (`SONG_API` overrides it for local tests). `worker/accounts.js` is accounts, `worker/push.js` phone notifications
 

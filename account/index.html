@@ -181,7 +181,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
     if (t.location) h += '<div class="where"><span>Whoever found it shared where they were, ' + esc(ago(t.location.at)) + '.</span><a href="https://www.google.com/maps?q=' + t.location.lat + ',' + t.location.lng + '" target="_blank" rel="noopener">Open map</a></div>';
     if (t.alerts) h += '<p class="hint">' + (S.push === 'on' || S.data.phones ? 'You\'ll get an alert when someone else taps it.' : 'Turn on alerts at the top to hear when someone taps it.') + '</p>';
-    h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>'
+    h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>' + devChip('open=card:' + t.code, 'Open in dev')
       + (t.role !== 'shared' ? '<button class="btn line sm" type="button" data-change="' + t.code + '">Ask for a change</button>' : '')
       + (t.role === 'owner' ? '<button class="btn line sm" type="button" data-share="' + t.code + '">Share</button>' : '')
       + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>') + '</div>';
@@ -191,13 +191,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (open === 'link' && S.link && S.link.code === t.code) h += '<div class="panel"><b>' + (S.link.kind === 'gift' ? 'Send this link to the person it\'s for.' : 'Send this link to the person you\'re sharing with.') + '</b><p class="hint">' + (S.link.kind === 'gift' ? 'When they open it and log in, ' + esc(t.name) + ' moves to their account and leaves yours. ' : 'They\'ll see it in their account and get its alerts too. ') + 'It works once, for ' + S.link.days + ' days.</p><div class="linkbox" style="margin-top:10px">' + esc(S.link.url) + '</div><div class="acts">' + (navigator.share ? '<button class="btn gold sm" type="button" data-sendlink="1">Send it</button>' : '') + '<button class="btn line sm" type="button" data-copylink="1">Copy link</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Done</button></div></div>';
     return h + '</article>';
   }
+  function devChip(t, l) { return window.EtchwellDev ? EtchwellDev.chip(t, l) : ''; }   // the owner's own buttons, on his device only
+  document.addEventListener('etchwell-dev', function () { if (S.data) home(); });
   function activePlan(kind) { return ((S.data && S.data.plans) || []).filter(function (p) { return p.active && p.kind === kind; })[0]; }
   function orderHtml(o) {
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
     var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
     var pay = o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
-    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + '</div>';
+    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + '</div>';
   }
   function home() {
     var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });

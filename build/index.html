@@ -272,6 +272,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
   if (askType && KINDS[askType[1]] && (S.step === 0 || S.type !== askType[1])) { S.type = askType[1]; S.step = 1; }
   function save() { try { localStorage.setItem('ew.build', JSON.stringify(S)); } catch (e) { } }
+  document.addEventListener('etchwell-dev', function () { if (S.ref) render(); });   // the owner's Open in dev button
   // Logged in on etchwelltap.com? Then the order goes in their account, and their details fill themselves in.
   var ME = null;
   fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
@@ -581,7 +582,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, by cash or Cash App.</div>';
     } else if (S.step === 4) {
       h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div><p class="sub">We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.</p>'
-        + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/">Open your account</a><button class="btn line" type="button" id="again">Build another</button></div></div>'
+        + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
           : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }
     if (errMsg) h += '<div class="err" role="alert">' + esc(errMsg) + '</div>';

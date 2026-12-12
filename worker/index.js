@@ -436,6 +436,32 @@ export class Store extends DurableObject {
         }
       }
 
+      // ---- the owner's glance, for the dev buttons on the public site: what needs him, and today's takings
+      if (method === 'GET' && path === '/api/glance') {
+        if (!owner) return fail(403, 'Only the owner');
+        const since = Number(url.searchParams.get('since')) || (Date.now() - 86400000);
+        return json({
+          newRequests: (this.row("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'") || {}).n,
+          coversToOrder: (this.row("SELECT COUNT(*) AS n FROM requests WHERE cover IS NOT NULL AND cover_status = '' AND status <> 'dismissed'") || {}).n,
+          takenToday: (this.row('SELECT COALESCE(SUM(price), 0) AS n FROM sales WHERE paid = 1 AND paid_at >= ?', since) || {}).n,
+          onSale: this.settings().products.filter(p => p.onSale && !p.hidden).length
+        });
+      }
+      // ---- one product's full price, changed from the page it's shown on (owner only)
+      if (method === 'PUT' && (m = /^\/api\/products\/([a-z0-9-]{1,30})$/.exec(path))) {
+        if (!owner) return fail(403, 'Only the owner can change prices');
+        body = await readJson();
+        const price = Number(body && body.price);
+        if (!(Number.isInteger(price) && price >= 0 && price <= 10000000)) return fail(400, 'Enter the price, like 25 or 24.50');
+        const saved = this.settings().products.map(({ now, onSale: _, ...p }) => p), p = saved.find(x => x.id === m[1]);
+        if (!p) return fail(404, 'No product with that id');
+        const was = p.price; p.price = price;
+        if (Number.isInteger(p.sale) && p.sale >= price) { delete p.sale; delete p.until; delete p.note; }   // a sale above the new price would be no sale
+        this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'products', JSON.stringify(saved));
+        this.log(me.id, 'settings', p.name + ': ' + dollars(was) + ' → ' + dollars(price));
+        return json(this.settings());
+      }
+
       // ---- deals: put a product or plan on sale for a while (owner only), or end the sale
       if (method === 'PUT' && (m = /^\/api\/deals\/([a-z0-9-]{1,30})$/.exec(path))) {
         if (!owner) return fail(403, 'Only the owner can put things on sale');

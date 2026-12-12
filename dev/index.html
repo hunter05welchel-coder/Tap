@@ -363,11 +363,22 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function signOut() { S.key = null; S.me = null; try { localStorage.removeItem('ew.key'); } catch (x) { } closeDetail(true); signedOut(''); }
 
   // ---------------------------------------------------------------- data
+  var EMBED = window.parent !== window;   // opened in the slide-out panel on the public site
+  function applyHash() {
+    var h = location.hash.slice(1), m = /^(go|open)=([a-z]+(?::[A-Za-z0-9_-]+)?)$/.exec(h);
+    if (!m || !S.d) return;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    if (m[1] === 'go') { if (VIEWS[m[2]]) goView(m[2]); return; }
+    var k = m[2].split(':')[0], view = { req: 'requests', card: 'cards', deal: 'deals', cust: 'customers', order: 'orders' }[k];
+    if (view && S.view !== view) goView(view);
+    openDetail(m[2]);
+  }
+  window.addEventListener('hashchange', applyHash);
   function load() {
     var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; })];
     return Promise.all(calls).then(function (r) {
       S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [] };
-      S.err = ''; render();
+      S.err = ''; render(); applyHash();
     }).catch(fail);
   }
   function fail(e) {
@@ -378,7 +389,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   // Run a change, show what happened, and reload everything so every screen agrees.
   function act(promise, msg) {
     S.busy = true; S.err = '';
-    return promise.then(function (j) { S.busy = false; if (msg) toast(msg); S.flash = S.sel; return load().then(function () { return j; }); }).catch(fail);
+    return promise.then(function (j) {
+      S.busy = false; if (msg) toast(msg); S.flash = S.sel;
+      if (EMBED) try { window.parent.postMessage({ ew: 'changed' }, location.origin); } catch (e) { }   // the page behind refreshes when the panel closes
+      return load().then(function () { return j; });
+    }).catch(fail);
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
@@ -635,6 +650,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var h = head('<span>Deal</span>' + (p.onSale ? '<i class="chip ok">On sale</i>' : '<span>Full price</span>')) + '<h2>' + esc(p.name) + '</h2>'
       + '<div class="line2">' + (p.onSale ? '<b>' + money(p.now) + '</b> now, ' + money(p.price) + ' full price' + (p.until ? ' · ends ' + esc(shortDate(p.until)) : '') : money(p.price)) + '</div>';
     if (!owner()) return h + '<div class="small">Only the owner can change prices.</div>';
+    h += '<form class="box" data-form="fullprice" data-id="' + esc(p.id) + '" novalidate><label for="fp-price" style="margin-top:0">Full price <small>($)</small></label><div class="acts" style="margin-top:8px"><input type="text" id="fp-price" name="price" inputmode="decimal" value="' + dollars(p.price) + '" style="max-width:130px" autocomplete="off"><button class="btn line" type="submit">Save price</button></div><div class="err" id="fp-err" role="alert" hidden style="margin-top:10px"></div></form>';
     h += '<form class="box" data-form="deal" data-id="' + esc(p.id) + '" data-price="' + p.price + '" novalidate>'
       + '<label style="margin-top:0">Quick discounts</label><div class="acts" style="margin-top:6px">' + [10, 15, 20, 25, 50].map(function (n) { return '<button class="btn line" type="button" data-pct="' + n + '">' + n + '% off</button>'; }).join('') + '</div>'
       + '<label for="d-sale">Sale price <small>($)</small></label><input type="text" id="d-sale" name="sale" inputmode="decimal" value="' + (p.onSale ? dollars(p.now) : '') + '" placeholder="' + dollars(Math.round(p.price * .8)) + '" autocomplete="off">'
@@ -994,6 +1010,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       if (tot === null) return formErr('cb-err', 'Type what the order cost, like 8.50.');
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/covers/ordered', { ids: ids, total: tot }).then(function () { return act(Promise.resolve(), ids.length === 1 ? 'Cover marked ordered' : ids.length + ' covers marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cb-err', e.message); });
+    }
+    if (kind === 'fullprice') {
+      var fp = cents(form.elements.price.value);
+      if (fp === null) return formErr('fp-err', 'Type the price, like 25 or 24.50.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('PUT', '/api/products/' + form.dataset.id, { price: fp }).then(function () { return act(Promise.resolve(), 'Price saved'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('fp-err', e.message); });
     }
     if (kind === 'deal') {
       var sale = cents(form.elements.sale.value), price = +form.dataset.price, end = dealEnds(form);

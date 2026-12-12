@@ -114,6 +114,12 @@
     document.getElementById('ask').href = 'sms:3866314592?body=' + encodeURIComponent('Hi Etchwell, I\'d like a plan. Which one: Etchwell Plus, Shop plan or Tag care? Yearly or monthly?');
   }
   document.addEventListener('click', function (e) { var b = e.target.closest('.seg button'); if (b) { per = b.dataset.per; paint(); } });
+  document.addEventListener('etchwell-dev', function () {   // the owner's Edit buttons
+    Array.prototype.forEach.call(document.querySelectorAll('.plan'), function (pl) {
+      var pr = pl.querySelector('.price');
+      pl.insertAdjacentHTML('beforeend', '<div style="display:flex;gap:6px;margin-top:14px">' + EtchwellDev.chip('open=deal:' + pr.dataset.year, 'Edit yearly') + EtchwellDev.chip('open=deal:' + pr.dataset.month, 'Edit monthly') + '</div>');
+    });
+  });
   // Prices come from the dev side, so a price change or a sale shows here straight away.
   fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     (j && j.products || []).forEach(function (p) { P[p.id] = p; }); paint();

@@ -106,4 +106,6 @@
     if (fromHere && history.length > 1) history.back(); else location.href = fallback;
   }
   window.EtchwellNav = { back: goBack, open: open, close: close };
+  // the owner's dev buttons, only fetched on a device that has signed in to the dev side
+  try { if (localStorage.getItem('ew.key')) { var dd = document.createElement('script'); dd.src = '/c/devdock.js'; document.head.appendChild(dd); } } catch (e) { }
 })();

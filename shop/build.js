@@ -179,6 +179,7 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 .sheet .price { padding-top: 6px; }
 .price s { margin-left: 8px; font-size: 16px; color: var(--mute); }
 .price b s { display: inline; }
+.item .devedit { position: relative; z-index: 2; margin-top: 8px; }
 .item .sale { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #17130a; font: 600 12px/1.4 var(--sans); font-style: normal; pointer-events: none; }
 .sheet .what { margin: 14px 0 0; }
 .sheet ul { margin: 12px 0 0; padding: 0; list-style: none; color: var(--mute); font-size: 16px; }
@@ -266,12 +267,22 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
   if (/^https?:/.test(location.protocol)) fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100); };
     (j && j.products || []).forEach(function (p) {
-      var it = document.querySelector('.item[data-id="' + p.id + '"]'); if (!it || p.was == null) return;
+      var it = document.querySelector('.item[data-id="' + p.id + '"]'); if (!it) return;
+      if (p.was == null) { var b = it.querySelector('.price b'); if (b && b.textContent !== money(p.price)) b.textContent = money(p.price); return; }   // a full price changed since this page was built
       var ends = p.until ? 'until ' + new Date(p.until - 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
       it.querySelector('.price').innerHTML = '<b>' + money(p.price) + '<s>' + money(p.was) + '</s></b><span>' + [p.note, ends].filter(Boolean).join(', ') .replace(/^./, function (c) { return c.toUpperCase(); }) + (p.note || ends ? '' : 'On sale') + '</span>';
       if (!it.querySelector('.sale')) it.insertAdjacentHTML('afterbegin', '<i class="sale">Sale</i>');
     });
   }).catch(function () { });
+  // The owner's Edit buttons (only on his device, signed in to his own account): price and sales, in the dev panel.
+  function devChips() {
+    if (!(window.EtchwellDev && EtchwellDev.on)) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.item'), function (it) {
+      if (it.querySelector('.ewdev-chip')) return;
+      it.insertAdjacentHTML('beforeend', '<div class="devedit">' + EtchwellDev.chip('open=deal:' + it.dataset.id, 'Edit price') + '</div>');
+    });
+  }
+  document.addEventListener('etchwell-dev', devChips); devChips();
   // Tapping a product opens its story, with its Build button.
   var sheet = document.getElementById('sheet'), scrim = document.getElementById('scrim'), inner = document.getElementById('sh-in'), opener = null;
   function open(id) {
