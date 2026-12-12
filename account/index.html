@@ -160,7 +160,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (claims().length && !pending && H.kind !== 'setup' && H.kind !== 'save') h += '<div class="box gold" style="margin-bottom:18px"><b>Your order is waiting.</b><p class="hint">Make an account (or log in) and the order you just sent joins it, so you can follow it and find your tag here once it\'s made.</p></div>';
     if (H.kind === 'reset') return app.innerHTML = '<h1>Choose a new password</h1><p class="lede">Use at least 8 characters.</p><form id="f-reset"><label for="r-pass">New password</label><input type="password" id="r-pass" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn gold" type="submit">Save and log in</button><button class="btn quiet" type="button" data-act="cancelreset">Back to log in</button></div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
     if (S.linkSent) {
-      h += '<h2 style="margin-top:6px">Check your email</h2><p class="hint">If there\'s an account with that email, a login link is on its way. It works once, for 15 minutes. Check your spam folder too.</p><div class="acts"><button class="btn line" type="button" data-act="back">Back to log in</button></div>';
+      h += '<h2 style="margin-top:6px">Check your email</h2><p class="hint">If there\'s an account with that email, a login link is on its way. It works once, for 15 minutes. Check your spam folder too.' + (H.kind === 'setup' ? ' The link carries on setting up your new tag, so you won\'t need to tap it again.' : H.kind === 'save' ? ' The link saves the card too.' : '') + '</p><div class="acts"><button class="btn line" type="button" data-act="back">Back to log in</button></div>';
       return app.innerHTML = h;
     }
     if (S.linkAsk) {
@@ -205,7 +205,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     return api('GET', '/api/account').then(function (d) {
       if (H.kind === 'login') {   // a login link from their email
         var lt = H.value; H = { kind: '' }; setHash('');
-        if (!d.me) return api('POST', '/api/account/login-link/use', { token: lt, claims: claims() }).then(signedIn, function (e) { S.err = e.message; S.tab = 'login'; signedOut(); });
+        if (!d.me) return api('POST', '/api/account/login-link/use', { token: lt, claims: claims() }).then(function (j) { if (j.then) H = { kind: j.then.kind, value: j.then.code }; return signedIn(j); }, function (e) { S.err = e.message; S.tab = 'login'; signedOut(); });
       }
       if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; return signedOut(); }
       if (H.kind === 'setup') return setupTag();
@@ -365,7 +365,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     };
     if (f.id === 'f-login') return done(api('POST', '/api/account/login', { email: val('l-email'), password: val('l-pass'), claims: claims() }), signedIn);
     if (f.id === 'f-signup') return done(api('POST', '/api/account/signup', { name: val('s-name'), email: val('s-email'), phone: val('s-phone'), password: val('s-pass'), claims: claims() }), signedIn);
-    if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email') }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
+    if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email'), then: H.kind === 'setup' || H.kind === 'save' ? { kind: H.kind, code: H.value } : undefined }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
     if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
     if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
     if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });

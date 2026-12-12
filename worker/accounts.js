@@ -302,7 +302,9 @@ export const accountMixin = {
       if (!EMAIL.test(email)) return F(400, 'Enter the email on your account.');
       if (this.limited('linkip:' + ip, 10, 3600000) || this.limited('link:' + email, 3, 3600000)) return F(429, 'We sent a few links already. Check your email, or wait an hour.');
       const c = this.row('SELECT * FROM customers WHERE email = ?', email);
-      if (c) { const t = await this.token('login', c.id, null, 15 * 60000); await this.mail(email, 'Your Etchwell login link', 'Hi ' + c.name.split(/\s+/)[0] + ',\n\nTap this link to log in to your Etchwell account. It works once, for 15 minutes.\n\n' + url.origin + '/account/#login=' + t + '\n\nIf you didn\'t ask for it, you can ignore this email.'); }
+      // what they were doing when they asked (setting up a new tag, saving a card), so the link finishes it on any phone
+      const then = b.then && /^(setup|save)$/.test(b.then.kind) && /^[A-Z0-9]{10}$/.test(String(b.then.code || '')) ? b.then.kind + ':' + b.then.code : null;
+      if (c) { const t = await this.token('login', c.id, then, 15 * 60000); await this.mail(email, 'Your Etchwell login link', 'Hi ' + c.name.split(/\s+/)[0] + ',\n\nTap this link to log in to your Etchwell account. It works once, for 15 minutes.\n\n' + url.origin + '/account/#login=' + t + '\n\nIf you didn\'t ask for it, you can ignore this email.'); }
       return J({ sent: true });
     }
     if (method === 'POST' && path === '/api/account/login-link/use') {
@@ -312,8 +314,8 @@ export const accountMixin = {
       const c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
       if (!c) return F(400, 'That account no longer exists.');
       if (!c.verified_at) this.sql.exec('UPDATE customers SET verified_at = ? WHERE id = ?', Date.now(), c.id);   // the link came to their inbox, so the email is theirs
-      const adopted = await this.adoptOrders(c, b.claims);
-      return J({ me: this.customerOut(this.row('SELECT * FROM customers WHERE id = ?', c.id)), adopted }, 200, { 'set-cookie': await this.session(c.id) });
+      const adopted = await this.adoptOrders(c, b.claims), then = /^(setup|save):([A-Z0-9]{10})$/.exec(t.code || '');
+      return J(Object.assign({ me: this.customerOut(this.row('SELECT * FROM customers WHERE id = ?', c.id)), adopted }, then ? { then: { kind: then[1], code: then[2] } } : {}), 200, { 'set-cookie': await this.session(c.id) });
     }
     if (method === 'POST' && path === '/api/account/forgot') {
       const b = await readJson() || {}, email = str(b.email, 200).toLowerCase();

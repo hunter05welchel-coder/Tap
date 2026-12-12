@@ -111,6 +111,21 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   const lp2 = await (await browser.newContext()).newPage(); watch(lp2);
   await lp2.goto(url); await lp2.waitForFunction(() => /expired or was already used/.test(document.body.innerText));
   console.log('login link ok');
+  // a stock tag tapped while logged out: the emailed link finishes setting it up, even opened in another browser
+  const stk = (await call('POST', '/api/stock', { type: 'b', item: 'card' }, owner)).data.stock;
+  await call('POST', '/api/stock/' + stk.code + '/written', {}, owner); await call('POST', '/api/stock/' + stk.code + '/sell', { method: 'cash' }, owner);
+  await fetch(MOCK + '/clear', { method: 'POST' });
+  const sp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(sp);
+  await sp.goto(BASE + '/c/?k=' + stk.code); await sp.waitForSelector('.setup a.go');
+  await Promise.all([sp.waitForURL(/#setup=/), sp.click('.setup a.go')]);
+  await sp.click('[data-tab="login"]'); await sp.click('[data-act="linkask"]'); await sp.fill('#lk-email', 'kim@example.com'); await sp.click('#f-link [type=submit]');
+  await sp.waitForFunction(() => /won't need to tap it again/.test(document.body.innerText));
+  const link2 = await until(async () => (await mails()).find(m => /login link/.test(m.subject)), 'setup login link');
+  const sp2 = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(sp2);
+  await sp2.goto(/(http\S+#login=[A-Z0-9]+)/.exec(link2.text)[1]);
+  await sp2.waitForURL(/\/build\/\?own=/); await sp2.waitForFunction(() => document.querySelector('h1').textContent === 'Set up your business card');
+  assert.strictEqual(await sp2.inputValue('#f-name').catch(() => ''), 'Kim Park', 'filled in from her account');
+  console.log('login link to setup ok');
 
   // ---- a change she made herself, put on by the team: she's told
   await fetch(MOCK + '/clear', { method: 'POST' });
