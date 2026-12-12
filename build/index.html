@@ -79,6 +79,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .note { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; animation: rise .4s var(--ease) both; font-size: 15.5px; color: var(--mute); }
 .note b { color: var(--ink); font-weight: 500; }
 .fams { display: flex; flex-wrap: wrap; gap: 8px; }
+.stkb { margin: 14px 0 6px; padding: 14px 16px 2px; border: 1px solid var(--line); border-radius: 16px; background: rgba(207, 169, 83, .04); }
+.stkb .sub2 { margin-top: 0; }
+.stkb .stk-c { width: 128px; }
+@media (min-width: 700px) { .stkb .stk-c { width: 150px; } }
 .covers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .cov { display: flex; flex-direction: column; gap: 3px; padding: 8px 8px 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .02); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: border-color .2s, transform .15s, background .2s; }
 .cov:active { transform: scale(.97); }
@@ -260,6 +264,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
 <script src="/c/flair.js"></script>
 <script src="/c/nav.js"></script>
 <script src="/c/covers.js"></script>
+<script src="/c/stickers.js"></script>
 <script src="kinds.js"></script>
 <script>
 (function () {
@@ -285,6 +290,10 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // A product's "Build yours" button opens straight on its form.
   var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
   if (askType && KINDS[askType[1]] && (S.step === 0 || S.type !== askType[1])) { S.type = askType[1]; S.step = 1; }
+  // a sticker picked on the products page or the homepage (fun tags have one only on a card)
+  var askCover = /[?&]cover=([a-z]+)(?:&|$)/.exec(location.search);
+  if (askCover) S.cover = askCover[1];
+  if (/[?&]on=card(?:&|$)/.test(location.search) && S.type === 'u') (S.data.u || (S.data.u = { links: [] })).on = 'card';
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   document.addEventListener('etchwell-dev', function () { if (S.ref) render(); });   // the owner's Open in dev button
@@ -448,7 +457,16 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var FREECARD = function () { var it = itemNow(); return !!(ME && ME.freeCards > 0 && !FOUNDER() && it && NOT_FREE.indexOf(it.id) < 0); };
   var USEFREE = function () { return FREECARD() && S.useFree !== false; };
   var FREEPLUS = function () { return !!(ME && ME.freePlusCards > 0 && F.isPlus(card().fx)); };   // a free card with Profile Plus, and a look that uses it
-  function coverNow() { var it = itemNow(); return CV && it ? CV.pick(S.type, it.id, (card() || {}).on, S.cover, FOUNDER()) : null; }
+  // what they're ordering, even before the product list has loaded
+  function itemId() { var it = itemNow(), list = K.ITEMS[S.type] || []; return it ? it.id : list.indexOf(S.item) >= 0 ? S.item : list[0]; }
+  function coverNow() { var id = itemId(); return CV && id ? CV.pick(S.type, id, (card() || {}).on, S.cover, FOUNDER()) : null; }
+  // The sticker looks for this kind of card, at the top of the details: they can see what they'd be holding first.
+  function stickerRow() {
+    var g = !OWN && CV && window.EtchwellStickers ? CV.groupFor(S.type, itemId(), card().on) : null; if (!g) return '';
+    return '<div class="stkb"><div class="sub2">Your card\'s sticker</div><p class="hint">Every card comes with a matte sticker in one of these looks. Tap one to see it up close. You can change it any time before you send your order.</p>'
+      + EtchwellStickers.strip(g, { picked: coverNow(), pick: true, founder: FOUNDER(), type: S.type }) + '</div>';
+  }
+  document.addEventListener('etchwell-sticker', function (e) { S.cover = e.detail.id; save(); render(); });
   function coverPicker() {
     var it = itemNow(), on = (card() || {}).on, g = CV && it ? CV.groupFor(S.type, it.id, on) : null;
     if (!g) return '';
@@ -486,7 +504,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     }).join('');
   }
   // ---------------------------------------------------------------- the look step: packs, theme and every style option
-  var TABS = [['packs', 'Packs'], ['theme', 'Theme'], ['layout', 'Layout'], ['banner', 'Cover'], ['avatar', 'Frames'], ['name', 'Name'], ['effect', 'Effect'], ['sound', 'Sound']];
+  var TABS = [['packs', 'Packs'], ['theme', 'Theme'], ['layout', 'Layout'], ['banner', 'Banner'], ['avatar', 'Frames'], ['name', 'Name'], ['effect', 'Effect'], ['sound', 'Sound']];
   var pressed = function (b) { return ' aria-pressed="' + !!b + '"'; };
   var tag = function (plus) { return plus ? ' <i class="tag">Plus</i>' : ''; };
   function plusPrice() { var p = (PRODUCTS || []).filter(function (x) { return x.id === 'plus'; })[0]; return p ? p.price : 500; }
@@ -523,7 +541,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   function paneFor(tab, d, o, c) {
     var h = '', ini = esc(initialsOf(d)), photoOk = !!KINDS[S.type].img;
     if (tab === 'packs') {
-      h += '<p class="hint">A pack sets the theme, cover, frames, type and effect in one go. You can change any part after.</p><div class="grid2">';
+      h += '<p class="hint">A pack sets the theme, banner, frames, type and effect in one go. You can change any part after.</p><div class="grid2">';
       F.PACKS.forEach(function (p) {
         var st = F.parse(F.packStyle(p));
         h += '<button class="pack" type="button" data-pack="' + p[0] + '"' + pressed(d.pack === p[0]) + '><span class="pk">' + (st.bn ? bnEl(st.bn) : '<span class="pkn"></span>') + (F.banner(st.bn) && F.banner(st.bn).video ? '<span class="mv" aria-hidden="true">▶</span>' : '') + '</span><b class="nf-' + (st.nf || 'elegant') + '">' + esc(p[1]) + '</b>' + tag(F.isPlus(st)) + '</button>';
@@ -553,11 +571,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       F.MOVING.forEach(function (id) { h += sw(F.find(F.BANNERS, id), 'm-' + id); });
       h += '</div><div class="sub2">Still artwork</div><div class="swatches">';
       F.BANNERS.filter(function (b) { return b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
-      h += '</div><div class="sub2">Colours</div><div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No cover</button>';
+      h += '</div><div class="sub2">Colours</div><div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No banner</button>';
       F.BANNERS.filter(function (b) { return !b[2]; }).forEach(function (b) { h += sw(b, b[0]); });
       var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
       h += '</div><div class="own"><span>Or pick two colours of your own, free. Your frames and name effects use them too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use these colours</button></div>';
-      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the cover' + tag(1) + ' <span class="opt">Upload it below. Wide photos work best.</span></span></label>' + (o.cv ? photoBox('cv') : '');
+      h += '<div class="sub2">Your own photo</div><label class="check"><input type="checkbox" id="f-cv"' + (o.cv ? ' checked' : '') + '><span>Use a photo of mine as the banner' + tag(1) + ' <span class="opt">Upload it below. Wide photos work best.</span></span></label>' + (o.cv ? photoBox('cv') : '');
     } else if (tab === 'avatar') {
       h += '<div class="sub2" style="margin-top:0">Around your photo</div><p class="hint">Goes around your photo, or your initials if you don\'t have one.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
       F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
@@ -683,7 +701,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       });
     } else if (S.step === 1) {
       var d = card();
-      h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>';
+      h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>' + stickerRow();
       if (OWN && OC && OC.state === 'claimed' && (OC.pages || []).length) h = '<div class="note samepage" style="margin-top:0"><b>Already have a ' + esc(K0.label.toLowerCase()) + ' page?</b> This tag can open it too, so both show the same page and a change to one shows on both.<div class="acts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + OC.pages.map(function (pg) { return '<button class="btn line small" type="button" data-samepage="' + pg.code + '">Open ' + esc(pg.name) + '</button>'; }).join('') + '</div><p class="sub" style="margin:10px 0 0">Or give it its own page below.</p></div>' + h;
       h += K0.fields.filter(function (f) { return K.shown(f, d); }).map(function (f) { return field(f, d[f[0]] || ''); }).join('');
       if (S.type === 'u' && d.mode === 'link') h += '<div class="note"><b>Linking your own video or song?</b> If it is ever taken down or made private, your tag will still go to that link, but there will be nothing there to play. Your tag goes through etchwelltap.com, so we can point it at a new link. The first change in 30 days is free, after that it\'s $5.</div>';

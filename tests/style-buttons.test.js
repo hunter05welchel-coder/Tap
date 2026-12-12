@@ -84,7 +84,7 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   assert.strictEqual(await pv.locator('.bn').evaluate(e => e.style.getPropertyValue('--b2')), '#ff8800');
   for (const x of F.BANNERS) assert.strictEqual(await p.locator('.sw[data-v="' + x[0] + '"]').count(), 1);
   for (const id of F.MOVING) assert.strictEqual(await p.locator('.sw[data-v="m-' + id + '"]').count(), 1);
-  await p.check('#f-cv'); await settle(); assert.match(await fx(), /cv:ask/); assert.match(await p.locator('.plusbar').innerText(), /Own cover photo/);
+  await p.check('#f-cv'); await settle(); assert.match(await fx(), /cv:ask/); assert.match(await p.locator('.plusbar').innerText(), /Own banner photo/);
   await p.uncheck('#f-cv'); await settle(); assert.doesNotMatch(await fx(), /cv:/);
 
   // ---- frames: around the photo, the status ring (typed and from an idea), around the card
@@ -138,7 +138,7 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
 
   // ---- Remove the Plus extras leaves the free parts
   await p.click('[data-tab="packs"]'); await p.click('[data-pack="royal"]'); await settle();
-  assert.match(await p.locator('.plusbar').innerText(), /Black and gold moving cover, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Golden dust effect|Black and gold moving cover, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Royal fanfare jingle/);
+  assert.match(await p.locator('.plusbar').innerText(), /Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Golden dust effect|Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Royal fanfare jingle/);
   await p.click('[data-act="free"]'); await settle();
   assert.strictEqual(await fx(), 'nf:elegant|ef:dust'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
 

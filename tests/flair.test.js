@@ -24,10 +24,10 @@ const apple = http.createServer((req, res) => {
   // ---- the rules: only known values survive, Plus is worked out the same way everywhere
   const fs = require('fs'), C = __dirname + '/../c/';
   const all = F.pack({ bn: 'aurora', fr: 'neon', nf: 'elegant', ne: 'glow', st: 'Back Monday', ef: 'confetti', au: 'a.102' });
-  assert.deepStrictEqual(F.plusItems(all), ['Northern lights cover', 'Neon pulse frame', 'Song clip']);
+  assert.deepStrictEqual(F.plusItems(all), ['Northern lights banner', 'Neon pulse frame', 'Song clip']);
   assert.strictEqual(F.free(all), 'nf:elegant|ne:glow|st:Back Monday|ef:confetti');
   assert.ok(!F.isPlus(F.free(all)) && !F.isPlus('bn:sunset|fr:ring|ef:confetti|au:s.s-tada|au:l.youtu.be/x|ly:left|ph:bw|bt:solid|lg:ask|cf:gallery|nf:modern|nw:b'));
-  assert.deepStrictEqual(F.plusItems('ly:poster|ph:duo|bt:glass|bn:m-rain|cv:ask|fr:gold|sr:Hiring|cf:holo|ne:foil|np:pearl|ef:snow'), ['Poster layout', 'Duotone photo', 'Glass buttons', 'Rainy night moving cover', 'Own cover photo', 'Gold leaf frame', 'Status ring', 'Holographic card frame', 'Foil name', 'Pearl nameplate', 'Snowfall effect']);
+  assert.deepStrictEqual(F.plusItems('ly:poster|ph:duo|bt:glass|bn:m-rain|cv:ask|fr:gold|sr:Hiring|cf:holo|ne:foil|np:pearl|ef:snow'), ['Poster layout', 'Duotone photo', 'Glass buttons', 'Rainy night moving banner', 'Own banner photo', 'Gold leaf frame', 'Status ring', 'Holographic card frame', 'Foil name', 'Pearl nameplate', 'Snowfall effect']);
   const bad = F.parse('bn:"><script>|fr:x|nf:Comic Sans|ne:blink|st:<b>' + 'x'.repeat(60) + '|ef:boom|au:l.javascript:alert(1)|ly:grid|ph:sepia|bt:3d|cv:../x|lg:abc|np:wood|cf:x|nw:9|sr:' + 'y'.repeat(40));
   assert.deepStrictEqual(['bn', 'fr', 'nf', 'ne', 'ef', 'au', 'ly', 'ph', 'bt', 'cv', 'lg', 'np', 'cf', 'nw'].map(k => bad[k]), Array(14).fill(''));
   assert.strictEqual(bad.st.length, F.MAX_STATUS); assert.strictEqual(bad.sr.length, F.MAX_RING);
@@ -178,7 +178,7 @@ const apple = http.createServer((req, res) => {
   const inPv = async (sel, test, what) => { for (let i = 0; i < 40; i++) { if (test(await p.frameLocator('#pv').locator(sel).count().catch(() => 0))) return; await p.waitForTimeout(100); } assert.fail(what + ' in the preview'); };
   await p.click('[data-pack="afterhours"]'); await p.waitForTimeout(300);
   assert.match(await pvHash(), /~n0~.*bn:m-rain\|fr:neon\|cf:neon\|nf:neon\|ne:flicker\|ef:fireworks\|au:s\.j-synthwave$/);
-  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Rainy night moving cover, Neon pulse frame, Neon tube card frame, Neon flicker name, Fireworks effect, Synthwave jingle/);
+  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Rainy night moving banner, Neon pulse frame, Neon tube card frame, Neon flicker name, Fireworks effect, Synthwave jingle/);
   await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /m-rain|fr:neon|fireworks|flicker|au:/);
   await p.click('[data-tab="banner"]'); assert.strictEqual(await p.locator('.sw .mv').count(), F.MOVING.length); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 1);
   await p.click('[data-tab="layout"]'); await p.click('[data-fx="ly"][data-v="poster"]'); await inPv('.poster img', n => n === 1, 'a sample photo on the poster');
@@ -202,7 +202,7 @@ const apple = http.createServer((req, res) => {
   await p.click('#songres [data-play]'); await p.waitForTimeout(300); assert.ok((await p.evaluate(() => window.__plays)).includes('http://127.0.0.1:8799/clip.wav'), 'clip plays in the builder');
   await p.click('[data-song="102"]'); await p.waitForSelector('#songpick .song.chosen');
   assert.match(await p.locator('#songpick').innerText(), /Night Drive[\s\S]*Listen on Apple Music/);
-  const plusNow = 'Poster layout, Northern lights cover, Status ring, Marble nameplate, Song clip';
+  const plusNow = 'Poster layout, Northern lights banner, Status ring, Marble nameplate, Song clip';
   assert.match(await p.locator('.plusbar').innerText(), new RegExp(plusNow));
   await p.fill('#f-songlink', 'not a link'); await p.click('[data-act="songlink"]'); assert.match(await p.locator('.err').innerText(), /doesn't look right/);
   assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
@@ -218,7 +218,7 @@ const apple = http.createServer((req, res) => {
   assert.match(await p.locator('[data-open^="req:"]').first().innerText(), /\+ Plus/);
   await p.click('[data-open^="req:"]'); await p.waitForTimeout(400);
   const det = await p.locator('#detail').innerText();
-  assert.match(det, new RegExp('Profile Plus covers: ' + plusNow)); assert.match(det, /Cover\s+Northern lights \(Plus\)/); assert.match(det, /Logo\s+Yes\. Ask them to send it\./);
+  assert.match(det, new RegExp('Profile Plus covers: ' + plusNow)); assert.match(det, /Banner\s+Northern lights \(Plus\)/); assert.match(det, /Logo\s+Yes\. Ask them to send it\./);
   assert.match(det, /Status ring\s+Taking orders \(Plus\)/); assert.match(det, /Type\s+Modern, bold/); assert.match(det, /Intro sound\s+Apple Music song 102 \(Plus\)/);
   // once their card is made, the logo they send goes in from the dev side
   const made = (await (await fetch(BASE + '/api/cards', { method: 'POST', headers: { authorization: 'Bearer ' + owner, 'content-type': 'application/json' }, body: JSON.stringify({ type: 's', name: 'Mia Chen', payload: reqs[0].payload }) })).json()).card;

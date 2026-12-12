@@ -60,6 +60,9 @@ const ART = {
   sticker: '<path d="M46 28A18 18 0 1 1 28 10"/><path d="M28 10a18 18 0 0 1 18 18H34a6 6 0 0 1-6-6z"/><path d="M20 28c2 1.6 2 4.4 0 6M16 25c4 3 4 9 0 12"/>',
   stand: '<path d="M18 45h20l-4-32H22z"/><path d="M10 48h36"/><path d="M26 24c1.8 1.3 1.8 3.7 0 5M23 21c3.4 2.6 3.4 8.4 0 11"/>'
 };
+// The printed sticker that comes on each card-shaped product: its looks show in the product's sheet (c/stickers.js).
+const STICKERS = { card: ['card', 'Every card comes with a sticker in one of these looks.'], counterset: ['shop', 'All five cards come with a sticker in one of these looks.'], lifeline: ['emergency', 'Every Lifeline comes with a sticker in one of these looks.'], fun: ['fun', 'On a card, it comes with a sticker in one of these looks.'] };
+const stickers = id => STICKERS[id] ? `<div class="stkbox"><h3>Sticker looks</h3><p>${STICKERS[id][1]} Tap one to see it up close, then build yours with it.</p><div data-stickers="${STICKERS[id][0]}"></div></div>` : '';
 const svg = (id, size) => `<svg class="art" viewBox="0 0 56 56" width="${size}" height="${size}" aria-hidden="true">${ART[id] || ART.card}</svg>`;
 const link = it => `../build/?${it.build ? 'type=' + it.build + '&amp;' : ''}item=${it.id}`;
 const item = (it, g) => `<article class="item" data-id="${it.id}" data-group="${g.id}">
@@ -69,7 +72,7 @@ ${svg(it.id, 52)}
 <p class="short">${esc(SHORT[it.id] || '')}</p>
 <div class="price"><b>${esc(it.price)}</b><span>${esc(it.unit)}</span></div>
 <a class="order" href="${link(it)}">Build yours</a>
-<template><p class="what">${esc(it.what)}</p><ul>${it.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul></template>
+<template><p class="what">${esc(it.what)}</p><ul>${it.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul>${stickers(it.id)}</template>
 </article>`;
 const html = `<!doctype html>
 <html lang="en">
@@ -170,6 +173,9 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 /* ---------- the product sheet */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
+.stkbox { margin: 22px 0 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.stkbox h3 { margin: 0 0 4px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
+.stkbox p { margin: 0; color: var(--mute); font-size: 15.5px; }
 .sheet { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; padding: 10px 22px calc(26px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #121214; border-top: 1px solid var(--line); box-shadow: 0 -24px 70px rgba(0, 0, 0, .7); transform: translateY(105%); transition: transform .45s var(--spring); }
 .sheet.on { transform: none; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: #3a3730; margin: 2px auto 10px; }
@@ -233,7 +239,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don't count.</dd></div>
 <div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
-<div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour covers, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving covers filmed for Etchwell, your own cover photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
+<div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners filmed for Etchwell, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
 <div><dt>Printed covers</dt><dd>Every card comes with a printed vinyl cover in a style made for what it does: elegant for business, bold for shops, high-visibility for emergency cards, loud for fun ones. You pick it when you order, or keep ours.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
@@ -290,6 +296,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
     var it = document.querySelector('.item[data-id="' + id + '"]'); if (!it) return;
     inner.innerHTML = it.querySelector('svg.art').outerHTML + '<h2 id="sh-t">' + it.querySelector('h3').innerHTML + '</h2>' + it.querySelector('.price').outerHTML + it.querySelector('template').innerHTML
       + '<a class="btn gold" href="' + it.querySelector('a.order').getAttribute('href') + '">Build yours</a>';
+    if (window.EtchwellStickers) EtchwellStickers.mount(inner);
     sheet.classList.add('on'); scrim.classList.add('on'); document.body.style.overflow = 'hidden'; sheet.scrollTop = 0;
     setTimeout(function () { sheet.querySelector('.close').focus(); }, 60);
   }
@@ -302,6 +309,8 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 })();
 </script>
 <script src="../c/nav.js"></script>
+<script src="../c/covers.js"></script>
+<script src="../c/stickers.js"></script>
 </body>
 </html>
 `;

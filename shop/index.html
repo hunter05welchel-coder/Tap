@@ -97,6 +97,9 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 /* ---------- the product sheet */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
+.stkbox { margin: 22px 0 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.stkbox h3 { margin: 0 0 4px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
+.stkbox p { margin: 0; color: var(--mute); font-size: 15.5px; }
 .sheet { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; max-height: 88vh; overflow-y: auto; padding: 10px 22px calc(26px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #121214; border-top: 1px solid var(--line); box-shadow: 0 -24px 70px rgba(0, 0, 0, .7); transform: translateY(105%); transition: transform .45s var(--spring); }
 .sheet.on { transform: none; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: #3a3730; margin: 2px auto 10px; }
@@ -157,7 +160,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <p class="short">Your page, in your wallet</p>
 <div class="price"><b>$25</b><span>one card</span></div>
 <a class="order" href="../build/?item=card">Build yours</a>
-<template><p class="what">Your business or social card. Contact details, every social, and a Save contact button, on a page in the look you choose.</p><ul><li>Hand it over in place of a paper card that gets thrown away</li><li>One tap saves you to their contacts</li><li>All your socials in one place for whoever you meet</li></ul></template>
+<template><p class="what">Your business or social card. Contact details, every social, and a Save contact button, on a page in the look you choose.</p><ul><li>Hand it over in place of a paper card that gets thrown away</li><li>One tap saves you to their contacts</li><li>All your socials in one place for whoever you meet</li></ul><div class="stkbox"><h3>Sticker looks</h3><p>Every card comes with a sticker in one of these looks. Tap one to see it up close, then build yours with it.</p><div data-stickers="card"></div></div></template>
 </article>
 <article class="item" data-id="counterset" data-group="cards">
 <button class="hit" type="button" data-open="counterset" aria-label="More about The Counter Set"></button>
@@ -166,7 +169,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <p class="short">Five cards for a shop</p>
 <div class="price"><b>$75</b><span>five cards</span></div>
 <a class="order" href="../build/?type=r&amp;item=counterset">Build yours</a>
-<template><p class="what">Five cards for a shop, salon or cafe, each opening the same page for your customers.</p><ul><li>Customers tap to leave a Google review while they are still happy</li><li>Menu, price list, Wi-Fi and directions without printing anything</li><li>One at the till, one on each table</li></ul></template>
+<template><p class="what">Five cards for a shop, salon or cafe, each opening the same page for your customers.</p><ul><li>Customers tap to leave a Google review while they are still happy</li><li>Menu, price list, Wi-Fi and directions without printing anything</li><li>One at the till, one on each table</li></ul><div class="stkbox"><h3>Sticker looks</h3><p>All five cards come with a sticker in one of these looks. Tap one to see it up close, then build yours with it.</p><div data-stickers="shop"></div></div></template>
 </article>
 <article class="item" data-id="lifeline" data-group="cards">
 <button class="hit" type="button" data-open="lifeline" aria-label="More about The Lifeline"></button>
@@ -175,7 +178,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <p class="short">Emergency info in one tap</p>
 <div class="price"><b>$15</b><span>one card</span></div>
 <a class="order" href="../build/?type=m&amp;item=lifeline">Build yours</a>
-<template><p class="what">An emergency card. Allergies, conditions, medication and the people to call, readable in seconds by anyone who taps it.</p><ul><li>In a wallet for anyone with an allergy or a condition</li><li>For an older relative who lives alone</li><li>In a child's school bag, with a parent's number</li></ul></template>
+<template><p class="what">An emergency card. Allergies, conditions, medication and the people to call, readable in seconds by anyone who taps it.</p><ul><li>In a wallet for anyone with an allergy or a condition</li><li>For an older relative who lives alone</li><li>In a child's school bag, with a parent's number</li></ul><div class="stkbox"><h3>Sticker looks</h3><p>Every Lifeline comes with a sticker in one of these looks. Tap one to see it up close, then build yours with it.</p><div data-stickers="emergency"></div></div></template>
 </article></div></section>
 <section id="tags" class="group"><div class="gh"><h2>Fobs, bands and keychains</h2><p class="intro">The same idea in something you already carry or wear.</p></div><div class="grid"><article class="item" data-id="pettag" data-group="tags">
 <button class="hit" type="button" data-open="pettag" aria-label="More about Pet tag"></button>
@@ -247,7 +250,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <p class="short">Your link, a Rickroll or a prank</p>
 <div class="price"><b>$15</b><span>fob, bracelet, sticker or card</span></div>
 <a class="order" href="../build/?type=u&amp;item=fun">Build yours</a>
-<template><p class="what">Paste a share link and a tap opens it: your song, a playlist, a video, anything. Or pick a Rickroll, a random prank, or a surprise message.</p><ul><li>Rickroll your friends: the link looks like Etchwell until it plays</li><li>Your favourite song or playlist on your keys</li><li>A surprise message stuck under a desk or inside a gift</li></ul></template>
+<template><p class="what">Paste a share link and a tap opens it: your song, a playlist, a video, anything. Or pick a Rickroll, a random prank, or a surprise message.</p><ul><li>Rickroll your friends: the link looks like Etchwell until it plays</li><li>Your favourite song or playlist on your keys</li><li>A surprise message stuck under a desk or inside a gift</li></ul><div class="stkbox"><h3>Sticker looks</h3><p>On a card, it comes with a sticker in one of these looks. Tap one to see it up close, then build yours with it.</p><div data-stickers="fun"></div></div></template>
 </article></div></section>
 <section id="counter" class="group"><div class="gh"><h2>For the counter</h2><p class="intro">For shops that want customers to tap without being handed anything.</p></div><div class="grid"><article class="item" data-id="sticker" data-group="counter">
 <button class="hit" type="button" data-open="sticker" aria-label="More about Tap sticker"></button>
@@ -276,7 +279,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don't count.</dd></div>
 <div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
-<div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour covers, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving covers filmed for Etchwell, your own cover photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
+<div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners filmed for Etchwell, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
 <div><dt>Printed covers</dt><dd>Every card comes with a printed vinyl cover in a style made for what it does: elegant for business, bold for shops, high-visibility for emergency cards, loud for fun ones. You pick it when you order, or keep ours.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
@@ -333,6 +336,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
     var it = document.querySelector('.item[data-id="' + id + '"]'); if (!it) return;
     inner.innerHTML = it.querySelector('svg.art').outerHTML + '<h2 id="sh-t">' + it.querySelector('h3').innerHTML + '</h2>' + it.querySelector('.price').outerHTML + it.querySelector('template').innerHTML
       + '<a class="btn gold" href="' + it.querySelector('a.order').getAttribute('href') + '">Build yours</a>';
+    if (window.EtchwellStickers) EtchwellStickers.mount(inner);
     sheet.classList.add('on'); scrim.classList.add('on'); document.body.style.overflow = 'hidden'; sheet.scrollTop = 0;
     setTimeout(function () { sheet.querySelector('.close').focus(); }, 60);
   }
@@ -345,5 +349,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 })();
 </script>
 <script src="../c/nav.js"></script>
+<script src="../c/covers.js"></script>
+<script src="../c/stickers.js"></script>
 </body>
 </html>

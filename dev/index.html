@@ -848,7 +848,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       return '<div class="xrow"><div><b>' + what + '</b><span>' + (has ? 'On their page.' : 'They asked for one. ' + hint) + '</span></div>'
         + (has ? '<img src="/p/' + esc(v) + '" alt="">' : '') + '<button class="btn line" type="button" data-extra="' + k + '" data-code="' + esc(c.code) + '">' + (has ? 'Replace' : 'Add') + '</button></div>';
     };
-    return '<h3>ON THEIR PAGE</h3><div class="box xbox">' + (o.cv ? row('cv', 'Cover photo', 'Ask them to send a wide photo.') : '') + (o.lg ? row('lg', 'Logo', 'Ask them to send it, ideally on a plain background.') : '') + '</div>';
+    return '<h3>ON THEIR PAGE</h3><div class="box xbox">' + (o.cv ? row('cv', 'Banner photo', 'Ask them to send a wide photo.') : '') + (o.lg ? row('lg', 'Logo', 'Ask them to send it, ideally on a plain background.') : '') + '</div>';
   }
   // Shrinks the picture on this device first (the server takes up to 1.5 MB), then uploads it.
   function uploadExtra(code, key) {
@@ -870,7 +870,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
             .then(function (j) {
               var d = K.decode(c.type, c.payload) || {}; d.fx = window.EtchwellFlair.set(d.fx || '', key, j.id);
               return api('PUT', '/api/cards/' + code, { name: c.name, payload: K.encode(c.type, d) });
-            }), key === 'cv' ? 'Cover photo added to their page' : 'Logo added to their page');
+            }), key === 'cv' ? 'Banner photo added to their page' : 'Logo added to their page');
         }, 'image/webp', 0.88);
       };
       im.onerror = function () { URL.revokeObjectURL(url); toast('That file is not a picture we can use.'); };

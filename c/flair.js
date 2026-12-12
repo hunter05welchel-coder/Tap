@@ -177,8 +177,8 @@
     var add = function (list, k, what) { var it = find(list, o[k]); if (it && it[2]) out.push(it[1] + ' ' + what); };
     add(LAYOUTS, 'ly', 'layout'); add(LOOKS, 'ph', 'photo');
     add(BUTTONS, 'bt', 'buttons');
-    if ((x = banner(o.bn)) && x.plus) out.push(x.name + (x.video ? ' moving cover' : ' cover'));
-    if (o.cv) out.push('Own cover photo');
+    if ((x = banner(o.bn)) && x.plus) out.push(x.name + (x.video ? ' moving banner' : ' banner'));
+    if (o.cv) out.push('Own banner photo');
     add(FRAMES, 'fr', 'frame');
     if (o.sr) out.push('Status ring');
     add(CARD_FRAMES, 'cf', 'card frame'); add(NAME_FX, 'ne', 'name');
@@ -193,8 +193,8 @@
     var o = parse(fx), out = [], x, tag = function (name, plus) { return name + (plus ? ' (Plus)' : ''); };
     var one = function (label, list, k) { var it = o[k] && find(list, o[k]); if (it) out.push([label, tag(it[1], it[2])]); };
     one('Layout', LAYOUTS, 'ly'); one('Photo look', LOOKS, 'ph'); one('Buttons', BUTTONS, 'bt');
-    if (o.bn) { var c = CUSTOM.exec(o.bn); x = banner(o.bn); out.push(['Cover', c ? 'Own colours #' + c[1] + ' and #' + c[2] : tag(x.name + (x.video ? ', moving' : ''), x.plus)]); }
-    if (o.cv) out.push(['Own cover photo', o.cv === 'ask' ? 'Yes (Plus). Ask them to send it.' : 'Added (Plus)']);
+    if (o.bn) { var c = CUSTOM.exec(o.bn); x = banner(o.bn); out.push(['Banner', c ? 'Own colours #' + c[1] + ' and #' + c[2] : tag(x.name + (x.video ? ', moving' : ''), x.plus)]); }
+    if (o.cv) out.push(['Own banner photo', o.cv === 'ask' ? 'Yes (Plus). Ask them to send it.' : 'Added (Plus)']);
     if (o.lg) out.push(['Logo', o.lg === 'ask' ? 'Yes. Ask them to send it.' : 'Added']);
     one('Photo frame', FRAMES, 'fr');
     if (o.sr) out.push(['Status ring', tag(o.sr, true)]);
