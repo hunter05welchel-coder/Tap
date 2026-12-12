@@ -64,3 +64,12 @@ assets/raw/np/frost.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUq
 assets/raw/np/marble.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032759_872bfa0b-3f35-4175-bee0-e382596812f4.png
 assets/raw/np/rosequartz.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032759_f54bdd4e-ac61-457f-93f8-5abaadb0cb5f.png
 assets/raw/img/sample-photo.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033145_58d0bea8-b383-484e-a45d-fb92da7c663c.png
+assets/raw/vid/embers.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033224_e1eacc7f-2862-4e04-826d-fed07fa3a4a9.mp4
+assets/raw/vid/fog.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033226_065f4927-2a53-4244-b327-e202ffa53f87.mp4
+assets/raw/vid/sakura.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033227_b9259cde-0949-4a45-aab2-099366c10013.mp4
+assets/raw/vid/stars.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033225_d2c896c9-3fd5-4432-a858-d8d6674ac97d.mp4
+assets/raw/vid/seaset.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033222_2e47845b-7daf-4d28-ae0a-3e15bcea30d2.mp4
+assets/raw/vid/holo.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033249_2327c824-0674-4fa7-a1d7-29a0b4667820.mp4
+assets/raw/vid/marble.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033249_693e262f-0372-4fb0-8196-249c3b72d1c8.mp4
+assets/raw/vid/clouds.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033249_7826a09d-5309-458a-9808-a14e08ad8247.mp4
+assets/raw/vid/city.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_033249_23c9df88-53ba-4374-90d7-9152dd97970f.mp4
