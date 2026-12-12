@@ -737,7 +737,6 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       d = card();
       if (t.dataset.k) d[t.dataset.k] = t.value;
       if (t.dataset.lv) d.links[+t.dataset.lv][1] = t.value;
-      if (t.id === 'wantsPhoto') d.wantsPhoto = t.checked;
       save(); showPreview();
     } else if (S.step === 2) {
       if (t.id === 'f-st' || t.id === 'f-sr') { var dd = card(); dd.fx = F.set(dd.fx, t.id.slice(2), t.value); dd.pack = ''; save(); showPreview(); if (t.id === 'f-sr') ringTyped(); }
@@ -751,7 +750,6 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   panel.addEventListener('change', function (e) {
     var t = e.target;
     if (S.step === 1 && t.dataset.li) { card().links[+t.dataset.li][0] = t.value; save(); render(); var nx = panel.querySelector('[data-lv="' + t.dataset.li + '"]'); if (nx) nx.focus(); }
-    if (S.step === 1 && t.id === 'wantsPhoto') { card().wantsPhoto = t.checked; save(); }
     if (S.step === 3 && t.id === 'f-usefree') { S.useFree = t.checked; save(); }
     if (S.step === 3 && t.name === 'pluschoice') { S.plusChoice = t.value; save(); }
     if (S.step === 2 && (t.id === 'f-cv' || t.id === 'f-lg')) { setFx(t.id.slice(2), t.checked ? 'ask' : ''); render(); refocus('#' + t.id); }

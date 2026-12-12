@@ -196,7 +196,6 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>') + '</div>';
     if (t.people.length) h += '<div class="people"><div style="min-height:0">Shared with</div>' + t.people.map(function (p) { return '<div><span>' + esc(p.name) + '</span><button class="btn quiet sm" type="button" data-unshare="' + p.id + '" data-code="' + t.code + '">Remove</button></div>'; }).join('') + '</div>';
     var open = S.open[t.code];
-    if (open === 'change') h += '<form class="panel" data-changeform="' + t.code + '"><label for="ch-' + t.code + '">What would you like changed?</label><textarea id="ch-' + t.code + '" maxlength="1000" placeholder="New phone number, a different link, a new photo…" required></textarea><p class="hint">We\'ll text you to confirm. The first change in 30 days is free, then $5 a change' + (activePlan('plus') ? ', but changes are included in your Etchwell Plus' : '') + '.</p><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Cancel</button></div></form>';
     if (open === 'link' && S.link && S.link.code === t.code) h += '<div class="panel"><b>' + (S.link.kind === 'gift' ? 'Send this link to the person it\'s for.' : 'Send this link to the person you\'re sharing with.') + '</b><p class="hint">' + (S.link.kind === 'gift' ? 'When they open it and log in, ' + esc(t.name) + ' moves to their account and leaves yours. ' : 'They\'ll see it in their account and get its alerts too. ') + 'It works once, for ' + S.link.days + ' days.</p><div class="linkbox" style="margin-top:10px">' + esc(S.link.url) + '</div><div class="acts">' + (navigator.share ? '<button class="btn gold sm" type="button" data-sendlink="1">Send it</button>' : '') + '<button class="btn line sm" type="button" data-copylink="1">Copy link</button><button class="btn quiet sm" type="button" data-closepanel="' + t.code + '">Done</button></div></div>';
     return h + '</article>';
   }
@@ -295,7 +294,6 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });
     if (f.id === 'f-pass') return done(api('POST', '/api/account/password', { current: val('p-cur'), next: val('p-new') }), function () { toast('Password changed'); home(); });
     if (f.id === 'f-delete') return done(api('POST', '/api/account/delete', { password: val('d-pass') }), function () { S.data = null; S.del = false; S.msg = 'Your account is deleted.'; S.tab = 'login'; signedOut(); });
-    if (f.dataset.changeform) { var code = f.dataset.changeform; return done(api('POST', '/api/account/tags/' + code + '/change', { note: f.querySelector('textarea').value }), function (j) { S.open[code] = ''; S.msg = 'Change sent (' + j.ref + '). We\'ll text you to confirm.'; load(); }); }
   });
   document.addEventListener('change', function (e) {
     if (e.target.id === 'emailAlerts') api('PUT', '/api/account/me', { emailAlerts: e.target.checked }).then(function (d) { S.data = d; toast(e.target.checked ? 'Email alerts on' : 'Email alerts off'); }, function (x) { toast(x.message); });
@@ -315,7 +313,6 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'pushon') return pushOn(b);
     if (a === 'pushoff') return pushOff();
     if (a === 'pushtest') { b.disabled = true; return api('POST', '/api/account/push/test', {}).then(function (j) { b.disabled = false; toast(j.sent ? 'Test sent' : 'That didn\'t reach this phone. Turn alerts off and on again.'); }, function (x) { b.disabled = false; toast(x.message); }); }
-    if (d.change) { S.open[d.change] = S.open[d.change] === 'change' ? '' : 'change'; home(); var ta = document.getElementById('ch-' + d.change); if (ta) ta.focus(); return; }
     if (d.closepanel) { S.open[d.closepanel] = ''; S.link = null; return home(); }
     if (d.give || d.share) {
       var code = d.give || d.share; b.disabled = true;
