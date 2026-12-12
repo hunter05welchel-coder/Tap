@@ -80,6 +80,7 @@ const call = async (method, path, { key, body, raw, type, ip } = {}) => {
   const pic = await fetch(r.data.url.replace(/^https?:\/\/[^/]+/, BASE)); assert.strictEqual(pic.status, 200); assert.strictEqual(pic.headers.get('content-type'), 'image/png');
   assert.ok(Buffer.from(await pic.arrayBuffer()).equals(png)); assert.match(pic.headers.get('cache-control'), /immutable/);
   assert.strictEqual((await call('POST', '/api/photos', { key: dana2, raw: Buffer.from('hi'), type: 'text/plain' })).status, 415);
+  assert.strictEqual((await call('POST', '/api/photos', { key: dana2, raw: Buffer.from('<html><script>alert(1)</script>'), type: 'image/png' })).status, 415, 'not a photo, whatever it says');
   assert.strictEqual((await call('POST', '/api/photos', { key: dana2, raw: Buffer.alloc(1500001), type: 'image/jpeg' })).status, 413);
   assert.strictEqual((await call('POST', '/api/photos', { raw: png, type: 'image/png' })).status, 401);
   assert.strictEqual((await fetch(BASE + '/p/ZZZZZZZZZZZZ')).status, 404);

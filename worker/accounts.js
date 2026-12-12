@@ -305,7 +305,9 @@ export const accountMixin = {
     if (method === 'POST' && path === '/api/account/delete') {
       const b = await readJson() || {};
       if (!(await passOk(String(b.password || ''), me.pass))) return F(401, 'Your password isn’t right.');
+      const held = this.rows('SELECT code FROM owners WHERE customer = ?', me.id).map(x => x.code);
       for (const t of ['csessions', 'owners', 'pushsubs', 'tokens', 'credits']) this.sql.exec('DELETE FROM ' + t + ' WHERE customer = ?', me.id);
+      held.forEach(code => this.settleClaim(code));   // a stock tag they hadn't finished goes back to waiting for its first tap
       this.sql.exec('UPDATE requests SET customer = NULL WHERE customer = ?', me.id);
       this.sql.exec('DELETE FROM customers WHERE id = ?', me.id);
       this.log(null, 'account', me.name + ' deleted their account');
@@ -354,7 +356,7 @@ export const accountMixin = {
         if (!this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", card.code, t.customer)) return F(400, 'This gift was already handed over.');
         this.spend(t);
         this.sql.exec('DELETE FROM owners WHERE code = ?', card.code);   // a clean handover: the new owner decides who else sees it
-        this.linkCard(card.code, me.id, 'owner');
+        this.linkCard(card.code, me.id, 'owner'); this.settleClaim(card.code);
         this.log(null, 'account', (giver ? giver.name : 'Someone') + ' handed ' + card.num + ' (' + card.name + ') to ' + me.name, card.code);
       } else {
         if (!this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role = 'owner'", card.code, t.customer)) return F(400, 'This link no longer works. Ask for a new one.');
@@ -519,16 +521,20 @@ export const accountMixin = {
       const b = await readJson() || {};
       if (b.remove) {
         const gone = this.row('SELECT name FROM customers WHERE id = ?', Number(b.remove));
-        this.sql.exec('DELETE FROM owners WHERE code = ? AND customer = ?', card.code, Number(b.remove));
+        this.sql.exec('DELETE FROM owners WHERE code = ? AND customer = ?', card.code, Number(b.remove)); this.settleClaim(card.code);
         if (gone) this.log(me.id, 'account', 'Took ' + card.num + ' (' + card.name + ') out of ' + gone.name + '’s account', card.code);
         return J({ card: this.cardOut(card) });
       }
       const role = ['owner', 'shared', 'gift'].includes(b.role) ? b.role : 'owner';
+      if (card.state === 'stock') return F(400, 'This is a stock tag that hasn\'t been sold. Sell it first (Stock), then put it in their account, or let them tap it.');
+
       const c = b.customer ? this.row('SELECT * FROM customers WHERE id = ?', Number(b.customer)) : this.row('SELECT * FROM customers WHERE email = ?', str(b.email, 200).toLowerCase());
       if (!c) return F(404, 'No account with that email. Ask them to sign up at etchwelltap.com/account first.');
+      if (card.state === 'sold' && role !== 'shared') this.sql.exec("UPDATE cards SET state = 'claimed', claimed_by = ?, claimed_at = ? WHERE code = ? AND state = 'sold'", c.id, Date.now(), card.code);   // a sold stock tag, now theirs to set up
       const had = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', card.code, c.id);
       if (had) this.sql.exec('UPDATE owners SET role = ? WHERE code = ? AND customer = ?', role, card.code, c.id);   // staff can set the role outright
       else this.linkCard(card.code, c.id, role);
+      this.settleClaim(card.code);
       this.log(me.id, 'account', 'Put ' + card.num + ' (' + card.name + ') in ' + c.name + '’s account' + (role === 'shared' ? ', shared with them' : role === 'gift' ? ', as a gift to hand over' : ''), card.code);
       return J({ card: this.cardOut(card) });
     }

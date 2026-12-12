@@ -21,7 +21,7 @@ const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const ref = id => 'R-' + String(id).padStart(4, '0');
 
 export function stockMixin(h) {
-  const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars } = h;
+  const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind } = h;
   return {
     initStock() {
       for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
@@ -110,6 +110,16 @@ export function stockMixin(h) {
       return null;
     },
 
+    // A stock tag someone is part-way through setting up follows its owner: handed over or moved, it's the new
+    // owner's to finish; left in no account at all (deleted, taken out), it goes back to waiting for its first tap.
+    settleClaim(code) {
+      const c = this.row("SELECT code, claimed_by FROM cards WHERE code = ? AND state = 'claimed'", code);
+      if (!c) return;
+      const o = this.row("SELECT customer FROM owners WHERE code = ? AND role IN ('owner', 'gift') ORDER BY since", code);
+      if (o) { if (o.customer !== c.claimed_by) this.sql.exec('UPDATE cards SET claimed_by = ? WHERE code = ?', o.customer, code); }
+      else this.sql.exec("UPDATE cards SET state = 'sold', claimed_by = NULL, claimed_at = NULL WHERE code = ?", code);
+    },
+
     // What changing this page costs right now, for this customer.
     editRules(c, customerId) {
       const now = Date.now(), plusPlan = !!this.activePlan(customerId, 'plus'), plusOk = !!c.plus_at;
@@ -135,6 +145,7 @@ export function stockMixin(h) {
         const now = Date.now();
         this.sql.exec("UPDATE cards SET state = 'claimed', claimed_by = ?, claimed_at = ? WHERE code = ? AND state = 'sold'", me.id, now, c.code);
         this.linkCard(c.code, me.id, 'owner');
+        if (c.sale_id) this.sql.exec("UPDATE sales SET customer = ?, updated_at = ? WHERE id = ? AND customer = 'Walk-in'", me.name, now, c.sale_id);
         this.log(null, 'account', me.name + ' claimed stock tag ' + c.num + ' (' + this.productName(c.item) + ') and is setting it up', c.code);
         return J({ code: c.code, type: c.type, item: c.item || '' });
       }
@@ -154,9 +165,10 @@ export function stockMixin(h) {
         if (this.limited('photo:' + me.id, 30, DAY)) return F(429, 'That\'s a lot of photos today. Try again tomorrow.');
         const data = await request.arrayBuffer();
         if (!data.byteLength || data.byteLength > MAX_PHOTO) return F(413, 'That photo is too large. Try a smaller one.');
+        if (!photoKind(data)) return F(415, 'That file isn\'t a photo we can use. Try a JPEG or PNG.');
         let id;
         do { id = randomCode(12); } while (this.row('SELECT id FROM photos WHERE id = ?', id));
-        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, 0)', id, mime, data, data.byteLength, Date.now());
+        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, 0)', id, photoKind(data), data, data.byteLength, Date.now());
         return J({ id }, 201);
       }
       const b = method === 'GET' ? null : await readJson() || {};

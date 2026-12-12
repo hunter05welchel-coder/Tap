@@ -57,6 +57,24 @@ if (require.main === module) (async () => {
   assert.strictEqual((await call('GET', '/api/account/cards/' + biz.code, null, null, lee.cookie)).status, 404);
   let mine = (await call('GET', '/api/account/cards/' + biz.code, null, null, kim.cookie)).data.card;
   assert.deepStrictEqual([mine.type, mine.payload, mine.rules.why, mine.rules.free, mine.rules.plusOk], ['b', '', 'setup', true, false]);
+  assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.find(x => x.num === biz.num).customer, 'Kim', 'a name typed at the sale is kept');
+  // a half-set-up tag never gets stuck: taken out of the account, it waits for a first tap again; put in another account, it's theirs to finish
+  const spare2 = (await call('POST', '/api/stock', { type: 'p', item: 'pettag' }, owner)).data.stock;
+  await call('POST', '/api/stock/' + spare2.code + '/sell', { method: 'cash' }, owner);
+  await call('POST', '/api/account/setup/' + spare2.code, {}, null, lee.cookie);
+  assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.find(x => x.num === spare2.num).customer, 'Lee Ray', 'a walk-in sale gets the buyer\'s name');
+  const leeId0 = (await call('GET', '/api/account/me', null, null, lee.cookie)).data.me.id, kimId0 = (await call('GET', '/api/account/me', null, null, kim.cookie)).data.me.id;
+  await call('POST', '/api/cards/' + spare2.code + '/owner', { remove: leeId0 }, owner);
+  assert.strictEqual((await call('GET', '/api/card/' + spare2.code)).data.blank, 'sold', 'back to waiting');
+  await call('POST', '/api/cards/' + spare2.code + '/owner', { customer: kimId0, role: 'owner' }, owner);
+  r = await call('GET', '/api/card/' + spare2.code, null, null, kim.cookie); assert.deepStrictEqual([r.data.blank, r.data.mine], ['claimed', true], 'hers to finish');
+  // her account deleted before she finishes: it waits for a first tap again
+  const tmp = await call('POST', '/api/account/signup', { name: 'Tia Lane', email: 'tia@example.com', password: 'tia-lane-2026' }, null, null, '10.6.0.3');
+  const spare3 = (await call('POST', '/api/stock', { type: 'p', item: 'pettag' }, owner)).data.stock;
+  await call('POST', '/api/stock/' + spare3.code + '/sell', { method: 'cash' }, owner);
+  await call('POST', '/api/account/setup/' + spare3.code, {}, null, tmp.cookie);
+  await call('POST', '/api/account/delete', { password: 'tia-lane-2026' }, null, tmp.cookie);
+  assert.strictEqual((await call('GET', '/api/card/' + spare3.code)).data.blank, 'sold');
   console.log('claiming ok');
 
   // ---- setting it up: her details go live; Plus styles need Profile Plus; her own photo
@@ -91,6 +109,9 @@ if (require.main === module) (async () => {
   assert.strictEqual((await fetch(BASE + '/p/' + photo)).status, 200);
   ph = await fetch(BASE + '/api/account/cards/' + biz.code + '/photo', { method: 'POST', headers: { 'content-type': 'text/html', cookie: kim.cookie }, body: 'x' });
   assert.strictEqual(ph.status, 415);
+  ph = await fetch(BASE + '/api/account/cards/' + biz.code + '/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg', cookie: kim.cookie }, body: '<svg onload=alert(1)>' });
+  assert.strictEqual(ph.status, 415, 'checked by its bytes');
+  const served = await fetch(BASE + '/p/' + photo); assert.deepStrictEqual([served.headers.get('content-type'), served.headers.get('x-content-type-options')], ['image/png', 'nosniff']);
   console.log('setting up ok');
 
   // ---- after the first day: one free change in the first 30 days, then a $5 change order (Etchwell Plus: free)
@@ -129,5 +150,10 @@ if (require.main === module) (async () => {
   assert.strictEqual(await op('image/png', png, '10.6.9.1'), 201);
   for (let i = 0; i < 12; i++) await op('image/png', png, '10.6.9.2');
   assert.strictEqual(await op('image/png', png, '10.6.9.2'), 429, 'a limit per connection');
+  // the backup holds accounts' tags, free cards, stock and deleted numbers, and no secrets
+  const dump = (await call('GET', '/api/export', null, owner)).data;
+  assert.ok(dump.freeCards && dump.deletedCards && dump.taps && dump.owners.length, 'everything in the backup');
+  assert.ok(dump.cards.some(c => c.state === 'stock' && c.item), 'stock tags with their kind');
+  assert.ok(!/pbkdf2|"pass"|"claim"|token_hash|key_hash/.test(JSON.stringify(dump)), 'no secrets in the backup');
   console.log('stock api ok');
 })().catch(e => { console.error(e); process.exit(1); });

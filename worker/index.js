@@ -24,6 +24,14 @@ const TYPE_DIGIT = { b: 1, s: 2, r: 3, m: 4, p: 5, f: 6, t: 7, g: 8, u: 0 }; // 
 const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L, so a code read aloud can't be misheard
 const MAX_PAYLOAD = 16000, MAX_NAME = 120, MAX_PHOTO = 1500000;
 const PHOTO_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1 };
+// What a photo really is, from its first bytes (whatever the upload claimed): JPEG, PNG or WebP, or nothing.
+function photoKind(buf) {
+  const b = new Uint8Array(buf.slice(0, 12));
+  if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) return 'image/png';
+  if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
+  return '';
+}
 // Products and their usual prices in cents. The owner can change these on the dev side.
 const DEFAULT_PRODUCTS = [
   { id: 'card', name: 'The Card', price: 2500 }, { id: 'counterset', name: 'The Counter Set (5 cards)', price: 7500 }, { id: 'lifeline', name: 'The Lifeline', price: 1500 },
@@ -241,7 +249,7 @@ export class Store extends DurableObject {
       if (method === 'GET' && m) {
         const ph = /^[A-Z0-9]{12}$/.test(m[1]) ? this.row('SELECT mime, data FROM photos WHERE id = ?', m[1]) : null;
         if (!ph) return new Response('Not found', { status: 404 });
-        return new Response(ph.data, { headers: { 'content-type': ph.mime, 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
+        return new Response(ph.data, { headers: { 'content-type': ph.mime, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cache-control': 'public, max-age=31536000, immutable', ...CORS } });
       }
 
       // ---- the website's card builder: anyone can send a request; only the shop can read them
@@ -253,9 +261,10 @@ export class Store extends DurableObject {
         if (this.limited('ophoto:' + ip, 12, 86400000) || this.limited('ophoto:all', 400, 86400000)) return fail(429, 'That\'s a lot of photos today. Try again tomorrow, or add it after you order.');
         const data = await request.arrayBuffer();
         if (!data.byteLength || data.byteLength > MAX_PHOTO) return fail(413, 'That photo is too large. Try a smaller one.');
+        if (!photoKind(data)) return fail(415, 'That file isn\'t a photo we can use. Try a JPEG or PNG.');
         let id;
         do { id = randomCode(12); } while (this.row('SELECT id FROM photos WHERE id = ?', id));
-        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, 0)', id, mime, data, data.byteLength, Date.now());
+        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, 0)', id, photoKind(data), data, data.byteLength, Date.now());
         return json({ id }, 201);
       }
       if (method === 'POST' && path === '/api/requests') {
@@ -644,9 +653,10 @@ export class Store extends DurableObject {
         if (!PHOTO_TYPES[mime]) return fail(415, 'Photos must be JPEG, PNG or WebP');
         const data = await request.arrayBuffer();
         if (!data.byteLength || data.byteLength > MAX_PHOTO) return fail(413, 'That photo is too large');
+        if (!photoKind(data)) return fail(415, 'That file isn\'t a JPEG, PNG or WebP photo');
         let id;
         do { id = randomCode(12); } while (this.row('SELECT id FROM photos WHERE id = ?', id));
-        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, mime, data, data.byteLength, Date.now(), me.id);
+        this.sql.exec('INSERT INTO photos (id, mime, data, size, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, photoKind(data), data, data.byteLength, Date.now(), me.id);
         return json({ id, url: url.origin + '/p/' + id }, 201);
       }
 
@@ -691,9 +701,10 @@ export class Store extends DurableObject {
           changes: this.rows('SELECT * FROM changes ORDER BY id'),
           people: this.rows('SELECT id, name, role, created_at, off_at FROM people ORDER BY id'),
           photos: this.rows('SELECT id, mime, size, created_at FROM photos ORDER BY created_at'),
-          requests: this.rows('SELECT id, type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, status, status_at, card_code, item, qty FROM requests ORDER BY id'),
+          requests: this.rows('SELECT * FROM requests ORDER BY id').map(({ claim, sender, ...r }) => r),   // without the one-time claim codes
           sales: this.rows('SELECT * FROM sales ORDER BY id'), payments: this.rows('SELECT * FROM payments ORDER BY id'), activity: this.rows('SELECT * FROM activity ORDER BY id'), settings: this.settings(),
           customers: this.rows('SELECT id, email, name, phone, email_alerts, verified_at, created_at FROM customers ORDER BY id'), owners: this.rows('SELECT * FROM owners'), plans: this.rows('SELECT * FROM plans ORDER BY id'),
+          freeCards: this.rows('SELECT * FROM credits ORDER BY id'), deletedCards: this.rows('SELECT * FROM gone ORDER BY at'), taps: this.rows('SELECT * FROM taps ORDER BY code, day'),
         });
       }
       return fail(404, 'Unknown request');
@@ -703,4 +714,4 @@ export class Store extends DurableObject {
   }
 }
 Object.assign(Store.prototype, accountMixin);
-Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars }));
+Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));
