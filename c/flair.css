@@ -243,16 +243,17 @@
 .av { isolation: isolate; }
 .deco { position: absolute; z-index: 3; pointer-events: none; display: block; }
 .deco img { display: block; width: 100%; height: auto; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .35)); }
-/* where each piece sits, as a share of the photo's size */
-.deco-crown { width: 62%; left: 19%; top: -44%; transform: rotate(-7deg); transform-origin: 50% 100%; }
+/* where each piece sits, as a share of the photo's size. Measured so a piece rests on the ring and never covers
+   the photo by more than the ring's own width (tests/deco-fit.py works these out from the pictures). */
+.deco-crown { width: 56%; left: 22%; top: -50.2%; }
 .deco-halo { width: 80%; left: 10%; top: -27%; animation: frFloat 3.2s ease-in-out infinite; }
 .deco-halo img { filter: drop-shadow(0 0 8px rgba(255, 214, 110, .8)); }
 .deco-wings { width: 190%; left: -45%; top: -38%; z-index: -1; animation: frFlap 4s ease-in-out infinite; transform-origin: 50% 60%; }
-.deco-ears { width: 114%; left: -7%; top: -27%; }
-.deco-bunny { width: 98%; left: 1%; top: -72%; }
-.deco-horns { width: 84%; left: 8%; top: -17%; }
-.deco-flowers { width: 118%; left: -9%; top: -17%; }
-.deco-headphones { width: 152%; left: -26%; top: -27%; }
+.deco-ears { width: 108%; left: -4%; top: -25.6%; }
+.deco-bunny { width: 92%; left: 4%; top: -79.8%; }
+.deco-horns { width: 80%; left: 10%; top: -14.6%; }
+.deco-flowers { width: 118%; left: -9%; top: -37.7%; }
+.deco-headphones { width: 153.7%; left: -26.9%; top: -17%; }
 .deco-butterflies { width: 56%; left: 64%; top: -30%; animation: frFlutter 5s ease-in-out infinite; }
 /* metal pieces catch the light now and then */
 .deco-crown::after, .deco-halo::after, .deco-headphones::after { content: ""; position: absolute; inset: 0; -webkit-mask: var(--src) center / 100% 100% no-repeat; mask: var(--src) center / 100% 100% no-repeat; background: linear-gradient(110deg, transparent 42%, rgba(255, 255, 255, .85) 50%, transparent 58%) 0 0 / 260% 100% no-repeat; animation: frGlint 5.5s ease-in-out infinite; }
