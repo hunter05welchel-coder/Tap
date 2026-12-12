@@ -51,3 +51,13 @@ assets/raw/img/bn-clouds.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvD
 assets/raw/img/headphones-v1.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030141_7f91155f-e4e8-44c3-aff0-73ee3ae86b4c.png
 assets/raw/img/headphones-v2.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030140_403a28f3-9aa9-4b81-9547-9f896a9f5b2f.png
 assets/raw/img/headphones-v3.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_030141_3d83446a-21a8-4905-a393-967596590541.png
+vid/test-aurora.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032458_a7cd7f3f-ce46-4950-8f59-2d6bdaa932b5.mp4
+vid/test-rain.mp4 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032458_1163b70b-d0ba-4508-aeb2-c2c073bdde87.mp4
+np/gold.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032547_50589e1b-db8e-4a68-a0b0-27d5d18dcf22.png
+np/carbon.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032545_b3e4e979-3137-4c1d-8a6a-87836345ac0e.png
+np/velvet.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032547_0e41ad48-02c2-4f20-bc3e-d20df121020a.png
+np/chrome.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032545_d34a3a3e-6c32-4bf1-b4dc-57c8a99f7844.png
+np/obsidian.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032547_da7cb8f2-a50f-4626-aafe-e30e4bb9a956.png
+np/pearl.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032546_1101fb5a-fea1-488f-80bf-da01358da775.png
+np/walnut.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032547_4b5f5193-f189-4a42-a265-ff586f54231c.png
+np/frost.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_032548_3de57886-7275-46ec-ae9d-4ff494442267.png
