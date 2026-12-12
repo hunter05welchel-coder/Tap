@@ -284,6 +284,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
 .bio.msg { white-space: pre-line; }
+.crest b.emoji { font-size: 38px; padding: 0; letter-spacing: 0; visibility: visible; }
 .bio.note-h { margin-bottom: 4px; font-weight: 600; opacity: .8; }
 .bio.note-h + .bio { margin-top: 0; }
 .credit { display: block; width: max-content; max-width: 100%; margin: 22px auto 0; padding: 10px 6px; font-size: 13px; line-height: 1.3; letter-spacing: .02em; color: var(--pmute); text-decoration: none; }
@@ -301,15 +302,18 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
   @keyframes glint { from { background-position: 130% 0; } to { background-position: var(--sheen) 0; } }
 }
 </style>
+<link rel="stylesheet" href="flair.css">
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<script src="flair.js"></script>
 <script>
 (function () {
   'use strict';
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
-  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc'];
-  var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold' };
+  var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc', 'fx'];
+  var FX = window.EtchwellFlair, PV = /[?&]pv=1(&|$)/.test(location.search);   // pv: the live preview inside the card builder
+  var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold', k: 'cute', h: 'creepy', n: 'neon', a: 'arcade', g: 'galaxy', y: 'y2k' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [
     ['', 'Luxury', [['Onyx and gold', '#0d0d0f', '#c9a24a'], ['Ivory and gold', '#f7f2e8', '#a47a26'], ['Emerald and gold', '#0b3528', '#c9a24a'], ['Burgundy and gold', '#430d1b', '#c9a24a'], ['Midnight and silver', '#0c1730', '#b9c2ce'], ['Blush and rose gold', '#f3e3db', '#b47a66']]],
@@ -317,7 +321,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     ['i', 'Industrial', [['Safety orange', '#1f2326', '#ff6a13'], ['Caution yellow', '#222420', '#f5c400'], ['Steel blue', '#1b222b', '#3fa9f5'], ['Rust', '#2a211c', '#d2552b'], ['Signal green', '#1c2420', '#39d98a']]],
     ['d', 'Dark', [['Violet glow', '#07080a', '#8b5cf6'], ['Cyan glow', '#07080a', '#22d3ee'], ['Lime glow', '#07080a', '#a3e635'], ['Ember glow', '#07080a', '#fb923c'], ['Mono', '#07080a', '#f5f6f8']]],
     ['c', 'Cozy', [['Terracotta', '#fbf5ea', '#c8623a'], ['Moss', '#f6f7ec', '#5e7f3b'], ['Honey', '#fdf7e3', '#c9861a'], ['Berry', '#fcf3f3', '#b0405c'], ['Dusk blue', '#f5f8fb', '#4a6fa5']]],
-    ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]]
+    ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]],
+    ['k', 'Cutesy', [['Strawberry milk', '#ffe4ef', '#ff6fae'], ['Lilac', '#efe6ff', '#9b7bff'], ['Mint', '#dcfbf0', '#2fbf93'], ['Peach', '#ffe9dc', '#ff8a5c'], ['Sky', '#e0f0ff', '#4da3ff']]],
+    ['h', 'Creepy', [['Blood red', '#121014', '#c1121f'], ['Toxic green', '#121014', '#6ee75a'], ['Ghost violet', '#121014', '#a78bfa'], ['Pumpkin', '#121014', '#ff7a1a'], ['Bone', '#121014', '#e8e2d6']]],
+    ['n', 'Neon', [['Hot pink', '#05010d', '#ff2bd6'], ['Cyan', '#05010d', '#21e6ff'], ['Lime', '#05010d', '#b6ff2b'], ['Sunset', '#05010d', '#ff7a2b'], ['Violet', '#05010d', '#a855ff']]],
+    ['a', 'Arcade', [['Classic', '#1c1c4a', '#ffd400'], ['Handheld green', '#306230', '#9bbc0f'], ['Hot red', '#3a0d22', '#ff3d3d'], ['Cyber teal', '#0b3540', '#00e5c8'], ['Grape', '#2d1660', '#c77dff']]],
+    ['g', 'Galaxy', [['Nebula', '#05040f', '#9b6bff'], ['Teal nebula', '#05040f', '#2fd4c4'], ['Rose', '#05040f', '#ff6b9b'], ['Gold dust', '#05040f', '#f5c96b'], ['Ice', '#05040f', '#9fdcff']]],
+    ['y', 'Y2K', [['Bubble pink', '#e6ecff', '#ff5fd2'], ['Lime', '#ebffe0', '#8fe000'], ['Butterfly', '#f0e4ff', '#b45fff'], ['Bubblegum', '#ffe6f0', '#ff6a9f'], ['Chrome', '#e9ecf2', '#7c86a0']]]
   ];
   // Where each kind of social link goes: [button label, address before the username]
   var NETS = {
@@ -461,14 +471,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     FIELDS.forEach(function (k, i) { d[k] = dec(parts[i] || ''); });
     // A social card starts with "~s~" (so its first slot, a business card's name, is empty).
     var social = raw.indexOf('~s~') === 0;
-    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (social) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc', 'fx'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     // A shop card starts with "~r~": a page for a business's customers (review, menu, Wi-Fi, directions).
     var shop = raw.indexOf('~r~') === 0;
-    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (shop) { FIELDS.forEach(function (k) { d[k] = ''; }); ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc', 'fx'].forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     // Tags for fobs, bands and keychains: "~p~" pet tag, "~f~" if-found tag, "~t~" tip band, "~g~" gift tag.
     var KINDS = { p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes'], f: ['name', 'bio', 'owner', 'phone', 'email'], t: ['name', 'bio', 'links'], g: ['name', 'from', 'msg', 'link', 'linklabel'] };
     var kind = (/^~([pftg])~/.exec(raw) || [])[1] || '';
-    if (kind) { FIELDS.forEach(function (k) { d[k] = ''; }); KINDS[kind].concat(['theme', 'demo', 'img', 'nc']).forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
+    if (kind) { FIELDS.forEach(function (k) { d[k] = ''; }); KINDS[kind].concat(['theme', 'demo', 'img', 'nc', 'fx']).forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
     if (kind === 't') social = true;                      // a tip band is a links page with a thank-you line
     var simple = kind === 'p' || kind === 'f' || kind === 'g';
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
@@ -539,6 +549,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     }
     var lines = simple ? [] : shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
+    var style = FX ? FX.decorate(card, d.fx) : null;   // banner, frame, name style, badges and status they picked
     app.appendChild(card);
 
     var rest = el('div', 'rest');
@@ -640,13 +651,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     if (d.demo === '1') { var all = el('a', 'credit', 'See everything Etchwell makes'); all.href = '../shop/'; rest.appendChild(all); }   // the sample card leads on to the full range
     if (d.demo === '1') rest.appendChild(el('div', 'pick-space'));
     app.appendChild(rest);
+    if (FX && style) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV });
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
   }
   // A fun tag ("~u~"). The tag itself goes through /go/CODE, which sends the tap straight on to the link,
   // Rickroll or prank. This page is the surprise message, or says what the tag does when it is opened directly.
   function drawFun(parts, live) {
     var f = {};
-    ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc'].forEach(function (k, i) { f[k] = dec(parts[i + 2] || ''); });
+    ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc', 'fx'].forEach(function (k, i) { f[k] = dec(parts[i + 2] || ''); });
     if (picker) { picker.remove(); picker = null; }
     if (!f.name && !f.msg) { app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(f.mode === 'msg' ? f.theme : '') || ['', '', '0'];
@@ -662,6 +674,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
       card.appendChild(el('h1', 'foil foil-text', short ? f.msg : 'Surprise!'));
       if (f.from) { orn(); card.appendChild(el('div', 'firm', 'From ' + f.from)); }
       if (!short) rest.appendChild(el('p', 'bio msg', f.msg));
+      if (FX && FX.parse(f.fx).fr) {   // a frame needs something to go around: a love letter in place of a photo
+        var cr = el('div', 'crest foil'), ci = el('i'); ci.appendChild(el('b', 'emoji', '\uD83D\uDC8C')); cr.appendChild(ci); card.insertBefore(cr, card.children[1]);
+      }
+      var style = FX ? FX.decorate(card, f.fx) : null;
     } else {
       var FORM = { fob: 'Fob', band: 'Bracelet', sticker: 'Sticker', card: 'Card' }, hub = el('div', 'hub');
       document.title = f.name || 'Fun tag';
@@ -681,6 +697,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
     app.appendChild(card);
     if (f.nc !== '1') { var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card'); credit.href = '../s/'; rest.appendChild(credit); }
     app.appendChild(rest);
+    if (FX && style) FX.start({ card: card, rest: rest, o: style, name: f.from || 'A message for you', first: '', initials: '\u2709', pv: PV });
   }
   // Tilting the phone moves the light across the foil, like turning a real card in your hand.
   function onTilt(e) {

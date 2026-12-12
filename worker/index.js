@@ -3,6 +3,8 @@
 // This code only answers /api/* and /p/* (photos). Everything is stored in one
 // Durable Object with its own SQLite database, so saves are instant and numbers never collide.
 import { DurableObject } from 'cloudflare:workers';
+import '../c/flair.js';   // profile styles: the same lists and rules the card page uses
+const FLAIR = globalThis.EtchwellFlair;
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -26,7 +28,7 @@ const DEFAULT_PRODUCTS = [
   { id: 'pettag', name: 'Pet tag', price: 1500 }, { id: 'tipband', name: 'Tip band', price: 2000 }, { id: 'iffound', name: 'If-found fob', price: 1200 },
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
-  { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 },
+  { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 }, { id: 'plus', name: 'Profile Plus', price: 500 },
 ];
 // What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
 const DEFAULT_FUN = { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: [] };
@@ -42,6 +44,43 @@ function funFields(payload) {
   const dec = v => { try { return decodeURIComponent(String(v || '').replace(/_/g, '%20')); } catch (e) { return String(v || ''); } };
   const parts = String(payload || '').replace(/^~u~/, '').split('~');
   return { name: dec(parts[0]), on: dec(parts[1]), mode: dec(parts[2]), link: dec(parts[3]) };
+}
+// The profile style is the last field of every card's details except emergency cards ("fx", see /c/flair.js).
+function styleOf(type, payload) {
+  if (type === 'm') return '';
+  const parts = String(payload || '').split('~'), at = { b: 15, s: 9, r: 19, p: 12, f: 11, t: 9, g: 11, u: 12 }[type];
+  if (at == null || parts.length <= at) return '';
+  try { return decodeURIComponent(parts[at].replace(/_/g, '%20')); } catch (e) { return ''; }
+}
+const isPlus = (type, payload) => FLAIR.isPlus(styleOf(type, payload));
+// Song search and song clips come from Apple Music's public search, cached for a day so Apple is asked as little as possible.
+async function songApi(request, env, ctx, path) {
+  const base = env.SONG_API || 'https://itunes.apple.com', url = new URL(request.url);
+  let api, one = false;
+  if (path === '/api/songs') {
+    const q = (url.searchParams.get('q') || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (q.length < 2) return json({ songs: [] });
+    api = base + '/search?media=music&entity=song&limit=15&country=US&term=' + encodeURIComponent(q);
+  } else {
+    const id = path.slice('/api/song/'.length);
+    if (!/^\d{1,12}$/.test(id)) return fail(404, 'No such song');
+    api = base + '/lookup?entity=song&country=US&id=' + id; one = true;
+  }
+  const cache = caches.default, key = new Request('https://song-cache.etchwelltap.com/' + encodeURIComponent(api));
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  let r;
+  try { r = await fetch(api, { headers: { accept: 'application/json' } }); } catch (e) { return fail(502, 'Song search isn\'t answering right now. Try again in a minute.'); }
+  if (!r.ok) return fail(502, 'Song search is busy right now. Try again in a minute.');
+  const j = await r.json().catch(() => ({}));
+  const songs = (j.results || []).filter(x => x && x.kind === 'song' && /^https?:\/\//.test(x.previewUrl || '')).map(x => ({
+    id: String(x.trackId), title: String(x.trackName || ''), artist: String(x.artistName || ''), art: String(x.artworkUrl100 || '').replace('100x100bb', '200x200bb'),
+    preview: x.previewUrl, link: /^https:\/\//.test(x.trackViewUrl || '') ? x.trackViewUrl : '', explicit: x.trackExplicitness === 'explicit',
+  }));
+  if (one && !songs[0]) return fail(404, 'That song is no longer available');
+  const res = new Response(JSON.stringify(one ? { song: songs[0] } : { songs }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
+  ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  return res;
 }
 const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
 const METHODS = ['cash', 'cashapp', 'other', ''];
@@ -60,9 +99,10 @@ async function sha256(text) {
 const newKey = () => 'ew_' + randomCode(32); // about 158 bits: can't be guessed
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const path = new URL(request.url).pathname;
+    if (request.method === 'GET' && (path === '/api/songs' || path.startsWith('/api/song/'))) return songApi(request, env, ctx, path);
     if (path.startsWith('/api/') || path.startsWith('/p/') || path.startsWith('/go/')) {
       const store = env.STORE.get(env.STORE.idFromName('main'));
       return store.fetch(request);
@@ -132,13 +172,13 @@ export class Store extends DurableObject {
 
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
-    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1 };
+    return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload) };
   }
 
   cardOut(c) {
     const changes = this.rows('SELECT at, kind, by FROM changes WHERE code = ? ORDER BY id', c.code);
     const name = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
-    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })) };
+    return { code: c.code, num: c.num, type: c.type, name: c.name, payload: c.payload, createdAt: c.created_at, createdBy: name(c.created_by), updatedAt: c.updated_at, updatedBy: name(c.updated_by), off: !!c.off_at, edits: changes.filter(x => x.kind === 'edit').map(x => x.at), history: changes.map(x => ({ at: x.at, kind: x.kind, by: name(x.by) })), plus: isPlus(c.type, c.payload) };
   }
 
   async fetch(request) {

@@ -7,6 +7,7 @@
 <title>Build your card · Etchwell</title>
 <meta name="description" content="Fill in what goes on your tap card, pick your look, and send it to Etchwell to be made.">
 <link rel="icon" href="/c/img/etchwell.svg">
+<link rel="stylesheet" href="/c/flair.css">
 <style>
 @font-face { font-family: "Cormorant Garamond"; src: url(/c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
 @font-face { font-family: "Jost"; src: url(/c/jost.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
@@ -32,7 +33,8 @@ ol.steps li.on::after, ol.steps li.done::after { width: 100%; }
 ol.steps li::before { content: counter(s) " "; font: 600 15px/1 var(--serif); color: var(--mute); }
 ol.steps li.on, ol.steps li.done { color: var(--ink); }
 ol.steps li.on::before, ol.steps li.done::before { color: var(--gold); }
-.grid { display: grid; gap: 34px; }
+.grid { display: grid; gap: 34px; grid-template-columns: minmax(0, 1fr); }
+.grid > * { min-width: 0; }
 @media (min-width: 900px) { .grid.has-pv { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; } .grid.has-pv .preview { position: sticky; top: 20px; } }
 h2 { margin: 0 0 6px; font: 600 28px/1.15 var(--serif); }
 .sub { margin: 0 0 18px; color: var(--mute); }
@@ -109,6 +111,75 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } .burst circle, .burst path { stroke-dashoffset: 0; } }
 @media (max-width: 899px) { .grid.has-pv.pv-first .preview { order: -1; } }
 @media (prefers-reduced-motion: no-preference) { .tile, .fam, .col { transition: border-color .15s, background .15s; } }
+/* the look step: tabs, packs and every style option */
+.tabs { display: flex; gap: 6px; overflow-x: auto; margin: 4px -22px 18px; padding: 2px 22px 8px; scrollbar-width: none; scroll-snap-type: x proximity; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; min-height: 42px; padding: 0 15px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 21px; background: #161517; color: var(--mute); font-size: 15px; cursor: pointer; scroll-snap-align: start; transition: background .2s, color .2s, border-color .2s; }
+.tab[aria-selected="true"] { background: var(--ink); color: #121110; border-color: var(--ink); }
+.tab .dot { display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--gold); vertical-align: 2px; }
+.pane { animation: rise .35s var(--ease) both; }
+.hint { margin: -4px 0 14px; font-size: 15px; color: var(--mute); }
+.tag { display: inline-block; padding: 2px 7px; border-radius: 7px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #17130a; font: 600 11px/1.3 var(--sans); letter-spacing: .04em; font-style: normal; vertical-align: 1px; }
+.grid2 { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pack { position: relative; display: block; padding: 0 0 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 16px; background: #141415; text-align: left; overflow: hidden; cursor: pointer; transition: transform .2s var(--ease), border-color .2s; }
+.pack:active { transform: scale(.97); }
+.pack .pk { position: relative; display: block; height: 64px; overflow: hidden; }
+.pack .pk .bn { height: 100%; border-radius: 0; }
+.pack .pkb { position: absolute; left: 10px; bottom: -14px; display: flex; gap: 4px; z-index: 2; }
+.pack .pkb img { width: 26px; height: 26px; padding: 3px; border-radius: 8px; background: #141415; }
+.pack b { display: block; margin: 20px 12px 0; font: 600 19px/1.2 var(--serif); }
+.pack .tag { position: absolute; right: 8px; top: 8px; z-index: 2; }
+.pack[aria-pressed="true"], .sw[aria-pressed="true"], .fsw[aria-pressed="true"], .bdb[aria-pressed="true"], .opt2[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.swatches { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.sw { position: relative; display: block; min-height: 82px; padding: 0; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; overflow: hidden; cursor: pointer; text-align: left; }
+.sw .bn { height: 52px; border-radius: 0; }
+.sw .swl { position: absolute; left: 9px; right: 9px; bottom: 6px; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw .tag { position: absolute; right: 6px; top: 6px; }
+.sw.none { display: grid; place-items: center; color: var(--mute); font-size: 15px; }
+.own { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding: 14px; border: 1px dashed var(--line); border-radius: 14px; }
+.own input[type=color] { width: 50px; height: 44px; padding: 2px; border: 1px solid #34302a; border-radius: 10px; background: var(--field); cursor: pointer; }
+.own .btn { min-height: 44px; }
+.own span { flex: 1 1 100%; font-size: 15px; color: var(--mute); }
+.fsw { display: grid; justify-items: center; gap: 10px; padding: 26px 8px 12px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; cursor: pointer; font-size: 14px; position: relative; }
+.fsw .tag { margin-left: 2px; }
+.fsw { padding-top: 30px; }
+.mav { display: block; width: 62px; height: 62px; border-radius: 50%; padding: 2px; background: #3a362f; }
+.mav > i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: #1b1b1d; font-style: normal; }
+.mav b { font: 600 21px/1 var(--serif); color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt2 { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 15px; border: 1px solid rgba(255, 255, 255, .1); border-radius: 23px; background: #141415; cursor: pointer; font-size: 15.5px; }
+.opt2 .em { font-size: 20px; line-height: 1; }
+.opt2.big { font-size: 22px; min-height: 54px; padding: 0 18px; }
+.opt2.big.nf-pixel { font-size: 13px; }
+.opt2.big.nf-neon { font-size: 19px; }
+.opt2.big.nf-spooky { font-size: 25px; }
+.opt2 .nm { --fa: var(--fx1); --fb: var(--fx2); }
+.sub2 { margin: 22px 0 10px; font: 600 19px/1.2 var(--serif); color: var(--gold-2); }
+.badgegrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
+.bdb { display: grid; justify-items: center; gap: 5px; padding: 10px 2px 8px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 12px; background: #141415; cursor: pointer; font-size: 11.5px; color: var(--mute); }
+.bdb img { width: 30px; height: 30px; }
+.bdb[aria-pressed="true"] { color: var(--ink); }
+.count { float: right; font-size: 14px; color: var(--mute); }
+.songs { margin-top: 10px; display: grid; gap: 8px; }
+.song { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 14px; background: #141415; }
+.song img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #222; }
+.song b, .song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song small { color: var(--mute); font-size: 14px; }
+.song .acts { display: flex; gap: 6px; }
+.song .btn { min-height: 42px; padding: 0 13px; margin: 0; font-size: 15px; }
+.song.chosen { border-color: var(--gold); }
+.song .ewic { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 8px; background: linear-gradient(135deg, var(--fx1), var(--fx2)); font-size: 22px; color: #fff; }
+.song .am { display: inline-block; margin-top: 2px; font-size: 12.5px; color: #ff8a95; text-decoration: none; }
+.ex { display: inline-block; margin-left: 6px; padding: 0 4px; border-radius: 3px; background: #57524a; color: #fff; font-size: 10.5px; vertical-align: 1px; }
+.plusbar { position: relative; margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(240, 220, 160, .14), rgba(207, 169, 83, .08)); border: 1px solid var(--line); font-size: 15.5px; color: var(--mute); animation: rise .35s var(--ease) both; }
+.plusbar b { color: var(--gold-2); font-weight: 600; }
+.plusbar .btn { min-height: 40px; margin: 10px 0 0; font-size: 15px; }
+@media (max-width: 899px) {
+  .grid.has-pv.pv-first .preview { position: sticky; top: 0; z-index: 5; align-self: start; margin: 0 -22px; padding: 10px 0 14px; background: linear-gradient(var(--bg) 82%, rgba(11, 11, 12, 0)); }
+  .grid.pv-first .phone { width: 170px; height: 290px; aspect-ratio: auto; padding: 5px; border-radius: 24px; overflow: hidden; }
+  .grid.pv-first .phone iframe { width: 375px; height: 657px; transform: scale(.4267); transform-origin: 0 0; border-radius: 40px; }
+  .grid.pv-first .pvnote { display: none; }
+}
 </style>
 </head>
 <body>
@@ -119,15 +190,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 <ol class="steps" id="steps"><li>What</li><li>Details</li><li>Look</li><li>Send</li></ol>
 <div class="grid" id="grid">
 <section id="panel" aria-live="polite"></section>
-<aside class="preview" aria-label="Live preview of your card"><div class="phone"><iframe id="pv" title="Preview of your card" src="/c/#"></iframe></div><p class="pvnote">Live preview. It changes as you type.</p></aside>
+<aside class="preview" aria-label="Live preview of your card"><div class="phone"><iframe id="pv" title="Preview of your card" src="/c/?pv=1#"></iframe></div><p class="pvnote">Live preview. It changes as you type.</p></aside>
 </div>
 </div>
 <div class="bar" id="bar"><div><button class="btn line" id="back" type="button">Back</button><button class="btn gold" id="next" type="button">Next</button></div></div>
+<script src="/c/flair.js"></script>
 <script src="kinds.js"></script>
 <script>
 (function () {
   'use strict';
-  var K = window.EtchwellKinds, KINDS = K.KINDS;
+  var K = window.EtchwellKinds, KINDS = K.KINDS, F = window.EtchwellFlair;
   var panel = document.getElementById('panel'), grid = document.getElementById('grid'), pv = document.getElementById('pv');
   var back = document.getElementById('back'), next = document.getElementById('next');
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -139,7 +211,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var askItem = /[?&]item=([a-z]+)(?:&|$)/.exec(location.search);
   if (askItem) S.item = askItem[1];
   var look = /[?&]look=([a-z]?\d)(?:&|$)/.exec(location.search);
-  if (look) { S.look = look[1]; for (var t in S.data) if (KINDS[t] && KINDS[t].themes) S.data[t].theme = S.look; }
+  if (look) { S.look = look[1]; S.tab = 'theme'; for (var t in S.data) if (KINDS[t] && KINDS[t].themes) S.data[t].theme = S.look; }   // they picked a look on the sample card: show it
   if (S.step > 3 || (S.step > 0 && !KINDS[S.type])) S.step = 0;
   // A product's "Build yours" button opens straight on its form.
   var askType = /[?&]type=([a-z])(?:&|$)/.exec(location.search);
@@ -152,7 +224,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     return d;
   }
   function payload() { return K.encode(S.type, card()); }
-  function showPreview() { if (S.type) pv.src = '/c/#' + payload(); }
+  function showPreview() { if (S.type) pv.src = '/c/?pv=1#' + payload(); }
   // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
   var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
   var stepsOf = function () { return S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; };
@@ -198,6 +270,139 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
         + '<button class="x" type="button" data-drop="' + i + '" aria-label="Remove this link">×</button></div>';
     }).join('');
   }
+  // ---------------------------------------------------------------- the look step: packs, theme and every style option
+  var TABS = [['packs', 'Packs'], ['theme', 'Theme'], ['banner', 'Banner'], ['avatar', 'Frame'], ['name', 'Name'], ['badges', 'Badges'], ['effect', 'Effect'], ['sound', 'Sound']];
+  var pressed = function (b) { return ' aria-pressed="' + !!b + '"'; };
+  var tag = function (plus) { return plus ? ' <i class="tag">Plus</i>' : ''; };
+  function plusPrice() { var p = (PRODUCTS || []).filter(function (x) { return x.id === 'plus'; })[0]; return p ? p.price : 500; }
+  function themeOf(d) { var th = /^([a-z]?)(\d)$/.exec(d.theme || '0') || ['', '', '0'], fi = 0; K.LOOKS.forEach(function (f, i) { if (f[0] === th[1]) fi = i; }); return { fi: fi, ci: Math.min(+th[2], K.LOOKS[fi][2].length - 1) }; }
+  // The two colours the frame and name effects are tinted with: the banner's, or the theme's accent.
+  function tint(o, d) { var c = F.colours(o); if (c) return c; var t = themeOf(d), acc = K.LOOKS[t.fi][2][t.ci][2]; return [/^#[0-9a-f]{6}$/i.test(acc) ? acc : '#cfa953', '#f0dca0']; }
+  function bnEl(id) { if (!id) return ''; var c = F.colours(F.parse('bn:' + id)), b = F.find(F.BANNERS, id); return c ? '<span class="bn' + (b && b[2] ? ' bn-' + id : '') + '" style="--b1:' + c[0] + ';--b2:' + c[1] + '"></span>' : ''; }
+  function initialsOf(d) { var w = String(d.name || '').trim().split(/\s+/).filter(Boolean); return w.length ? (w[0].charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase() : 'AB'; }
+  function setFx(k, v) { var d = card(); d.fx = F.set(d.fx, k, v); d.pack = ''; save(); }
+  function lookStep() {
+    var d = card(), o = F.parse(d.fx), tab = S.tab || 'packs', c = tint(o, d);
+    var used = { theme: !!d.theme && d.theme !== '0', banner: !!o.bn, avatar: !!o.fr, name: !!(o.nf || o.ne), badges: !!(o.bd.length || o.st), effect: !!o.ef, sound: !!o.au };
+    var h = '<h2>Make it yours</h2><p class="sub">Start with a pack, then change anything. Most of it is free. Things marked <i class="tag">Plus</i> add ' + money(plusPrice()) + ' once, for the whole page.</p>';
+    h += '<div class="tabs" role="tablist" aria-label="Style">' + TABS.map(function (t) { return '<button class="tab" type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + (used[t[0]] ? '<span class="dot" title="Picked"></span>' : '') + '</button>'; }).join('') + '</div>';
+    h += '<div class="pane" role="tabpanel" style="--fx1:' + c[0] + ';--fx2:' + c[1] + '">' + paneFor(tab, d, o, c) + '</div>';
+    var plus = F.plusItems(o);
+    if (plus.length) h += '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Take out the Plus options</button></div>';
+    return h;
+  }
+  function paneFor(tab, d, o, c) {
+    var h = '', ini = esc(initialsOf(d));
+    if (tab === 'packs') {
+      h += '<p class="hint">One tap sets the theme, banner, frame, name style, badges and effect together.</p><div class="grid2">';
+      F.PACKS.forEach(function (p) {
+        var st = F.parse(F.packStyle(p));
+        h += '<button class="pack" type="button" data-pack="' + p[0] + '"' + pressed(d.pack === p[0]) + '><span class="pk">' + bnEl(st.bn) + '<span class="pkb">' + st.bd.map(function (id) { return '<img src="/c/bd/' + id + '.svg" alt="">'; }).join('') + '</span></span><b>' + esc(p[1]) + '</b>' + tag(F.isPlus(st)) + '</button>';
+      });
+      h += '</div><button class="btn line small" type="button" data-act="plain" style="margin-top:14px">Clear the style</button>';
+    } else if (tab === 'theme') {
+      var t = themeOf(d);
+      h += '<p class="hint">The page itself: its colours, type and buttons.</p><div class="fams" role="group" aria-label="Theme">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === t.fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
+      h += '<div class="cols" role="group" aria-label="Colour">' + K.LOOKS[t.fi][2].map(function (cl, i) { return '<button class="col" type="button" data-col="' + i + '" data-fi="' + t.fi + '" aria-pressed="' + (i === t.ci) + '" aria-label="' + esc(cl[0]) + '" title="' + esc(cl[0]) + '" style="background:linear-gradient(135deg,' + cl[1] + ' 50%,' + cl[2] + ' 50%)"></button>'; }).join('') + '</div>';
+      h += '<div class="lookname">' + esc(K.LOOKS[t.fi][1] + ', ' + K.LOOKS[t.fi][2][t.ci][0].toLowerCase()) + '</div>';
+    } else if (tab === 'banner') {
+      h += '<div class="swatches"><button class="sw none" type="button" data-fx="bn" data-v=""' + pressed(!o.bn) + '>No banner</button>';
+      F.BANNERS.forEach(function (b) { h += '<button class="sw" type="button" data-fx="bn" data-v="' + b[0] + '"' + pressed(o.bn === b[0]) + ' aria-label="' + esc(b[1] + (b[2] ? ', Plus' : '')) + '">' + bnEl(b[0]) + '<span class="swl">' + esc(b[1]) + '</span>' + tag(b[2]) + '</button>'; });
+      var cc = /^c-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(o.bn) || [0, c[0].slice(1), c[1].slice(1)];
+      h += '</div><div class="own"><span>Or your own two colours, free. They tint your frame and name effects too.</span><input type="color" id="oc1" value="#' + esc(cc[1]) + '" aria-label="First colour"><input type="color" id="oc2" value="#' + esc(cc[2]) + '" aria-label="Second colour"><button class="btn line" type="button" data-act="owncol">Use my colours</button></div>';
+    } else if (tab === 'avatar') {
+      h += '<p class="hint">Goes around your photo, or your initials when there is no photo.</p><div class="swatches card"><button class="fsw" type="button" data-fx="fr" data-v=""' + pressed(!o.fr) + '><span class="mav"><i><b>' + ini + '</b></i></span>None</button>';
+      F.FRAMES.forEach(function (f) { h += '<button class="fsw" type="button" data-fx="fr" data-v="' + f[0] + '"' + pressed(o.fr === f[0]) + '><span class="mav" data-frame="' + f[0] + '"><i><b>' + ini + '</b></i></span>' + esc(f[1]) + tag(f[2]) + '</button>'; });
+      h += '</div>';
+    } else if (tab === 'name') {
+      var nm = esc(Array.from(String(d.name || d.msg || '').trim() || 'Your name').slice(0, 14).join(''));
+      h += '<div class="sub2" style="margin-top:0">Font</div><div class="chips"><button class="opt2 big" type="button" data-fx="nf" data-v=""' + pressed(!o.nf) + '>Theme font</button>';
+      F.NAME_FONTS.forEach(function (f) { h += '<button class="opt2 big nf-' + f[0] + '" type="button" data-fx="nf" data-v="' + f[0] + '"' + pressed(o.nf === f[0]) + ' aria-label="' + esc(f[1]) + '" title="' + esc(f[1]) + '">' + nm + '</button>'; });
+      h += '</div><div class="sub2">Effect</div><div class="chips"><button class="opt2" type="button" data-fx="ne" data-v=""' + pressed(!o.ne) + '>None</button>';
+      F.NAME_FX.forEach(function (f) { h += '<button class="opt2" type="button" data-fx="ne" data-v="' + f[0] + '"' + pressed(o.ne === f[0]) + ' aria-label="' + esc(f[1] + (f[2] ? ', Plus' : '')) + '"><span data-ne="' + f[0] + '">' + esc(f[1]) + '</span>' + tag(f[2]) + '</button>'; });
+      h += '</div>';
+    } else if (tab === 'badges') {
+      h += '<p class="hint">Pick up to ' + F.MAX_BADGES + '. They sit under your name. <span class="count">' + o.bd.length + ' of ' + F.MAX_BADGES + '</span></p><div class="badgegrid">';
+      F.BADGES.forEach(function (b) { h += '<button class="bdb" type="button" data-badge="' + b[0] + '"' + pressed(o.bd.indexOf(b[0]) >= 0) + '><img src="/c/bd/' + b[0] + '.svg" alt="" loading="lazy">' + esc(b[1]) + '</button>'; });
+      h += '</div><label for="f-st">Status <span class="opt">(optional, up to ' + F.MAX_STATUS + ' letters)</span></label><input type="text" id="f-st" maxlength="' + F.MAX_STATUS + '" value="' + esc(o.st) + '" placeholder="Booking for spring" autocomplete="off">';
+    } else if (tab === 'effect') {
+      h += '<p class="hint">Plays when someone opens your card. Tap one to see it in the preview.</p><div class="chips"><button class="opt2" type="button" data-fx="ef" data-v=""' + pressed(!o.ef) + '>None</button>';
+      F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '><span class="em" aria-hidden="true">' + e[3] + '</span>' + esc(e[1]) + tag(e[2]) + '</button>'; });
+      h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play it again</button>' : '');
+    } else if (tab === 'sound') {
+      var a = F.audioInfo(o.au);
+      h += '<p class="hint">Phones only play sound after a tap, so a card with a sound opens on a Tap to open screen. That tap plays the sound and your effect.</p><div class="chips"><button class="opt2" type="button" data-fx="au" data-v=""' + pressed(!o.au) + '>No sound</button></div>';
+      if (F.SOUNDS_READY) ['Jingles', 'Sound effects', 'Songs'].forEach(function (g) {
+        h += '<div class="sub2">' + g + '</div><div class="songs">';
+        F.SOUNDS.filter(function (x) { return x[2] === g; }).forEach(function (x) {
+          var v = 's.' + x[0], on = o.au === v;
+          h += '<div class="song' + (on ? ' chosen' : '') + '"><span class="ewic" aria-hidden="true">♪</span><span><b>' + esc(x[1]) + tag(x[3]) + '</b><small>Made for Etchwell</small></span><span class="acts"><button class="btn line" type="button" data-play="/c/snd/' + x[0] + '.mp3" aria-label="Play ' + esc(x[1]) + '">▶</button><button class="btn ' + (on ? 'gold' : 'line') + '" type="button" data-fx="au" data-v="' + (on ? '' : v) + '">' + (on ? 'Remove' : 'Use') + '</button></span></div>';
+        });
+        h += '</div>';
+      });
+      h += '<div class="sub2">Real songs' + tag(1) + '</div><p class="hint">A 30-second clip from Apple Music, shown with a Listen on Apple Music link.</p>';
+      if (a && a.kind === 'a') h += '<div class="songs" id="songpick">' + songRow(songCache[a.id] || { id: a.id, title: 'Your song', artist: 'Loading…' }, true) + '</div>';
+      h += '<input type="text" id="songq" placeholder="Search a song or artist" autocomplete="off" value="' + esc(songQ) + '" style="margin-top:10px"><div class="songs" id="songres">' + songList() + '</div>';
+      h += '<div class="sub2">Your own song link</div><p class="hint">Free. A YouTube, Spotify, SoundCloud or any other link becomes a Play button at the top of your page, because those apps can\'t start by themselves.</p>';
+      h += '<div class="qty"><input type="url" id="f-songlink" placeholder="Paste the share link" value="' + esc(a && a.kind === 'l' ? a.id : '') + '" autocapitalize="off" spellcheck="false" style="flex:1;width:auto"><button class="btn line small" type="button" data-act="songlink">Use</button></div>';
+    }
+    return h;
+  }
+  // after the look step is on the page: draw the frames and name effects with the same code the card uses
+  function afterLook() {
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-frame]'), function (e) { F.frameEl({ fr: e.getAttribute('data-frame') }, e); });
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-ne]'), function (e) { F.nameEl({ ne: e.getAttribute('data-ne') }, e); });
+    var a = F.audioInfo(F.parse(card().fx).au);
+    if (S.tab === 'sound' && a && a.kind === 'a' && !songCache[a.id] && !songLoading[a.id]) {
+      songLoading[a.id] = 1;
+      F.songInfo(a.id).then(function (s) { if (s) { songCache[a.id] = s; if (S.step === 2 && S.tab === 'sound') { var pick = document.getElementById('songpick'); if (pick) pick.innerHTML = songRow(s, true); } } });
+    }
+  }
+  function previewEffect(id) { setTimeout(function () { try { if (pv.contentWindow.__ewEffect) pv.contentWindow.__ewEffect(id); } catch (e) { } }, 300); }
+  // Song search through etchwelltap.com, which asks Apple Music.
+  var songQ = '', songResults = [], songBusy = false, songErr = '', songCache = {}, songLoading = {}, songSeq = 0, songTimer = null;
+  function songRow(s, chosen) {
+    var pre = /^https?:\/\//.test(s.preview || '') ? s.preview : '';
+    return '<div class="song' + (chosen ? ' chosen' : '') + '">' + (s.art ? '<img src="' + esc(s.art) + '" alt="">' : '<span class="ewic" aria-hidden="true">♪</span>') + '<span><b>' + esc(s.title) + (s.explicit ? '<span class="ex" title="Explicit">E</span>' : '') + '</b><small>' + esc(s.artist) + '</small>' + (chosen && /^https:\/\//.test(s.link || '') ? '<a class="am" href="' + esc(s.link) + '" target="_blank" rel="noopener">Listen on Apple Music</a>' : '') + '</span><span class="acts">'
+      + (pre ? '<button class="btn line" type="button" data-play="' + esc(pre) + '" aria-label="Play a clip of ' + esc(s.title) + '">▶</button>' : '')
+      + (chosen ? '<button class="btn gold" type="button" data-fx="au" data-v="">Remove</button>' : '<button class="btn line" type="button" data-song="' + esc(s.id) + '">Use</button>') + '</span></div>';
+  }
+  function songList() {
+    if (songBusy) return '<p class="hint">Searching…</p>';
+    if (songErr) return '<p class="hint">' + esc(songErr) + '</p>';
+    var cur = F.audioInfo(F.parse(card().fx).au);
+    return songResults.filter(function (s) { return !(cur && cur.kind === 'a' && cur.id === s.id); }).map(function (s) { return songRow(s, false); }).join('') || (songQ.trim().length >= 2 ? '<p class="hint">No songs found. Try the artist\'s name.</p>' : '');
+  }
+  function searchSongs(q) {
+    songQ = q; clearTimeout(songTimer);
+    var box = function () { var r = document.getElementById('songres'); if (r) r.innerHTML = songList(); };
+    if (q.trim().length < 2) { songResults = []; songBusy = false; songErr = ''; return box(); }
+    songTimer = setTimeout(function () {
+      var my = ++songSeq; songBusy = true; songErr = ''; box();
+      fetch('/api/songs?q=' + encodeURIComponent(q.trim())).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) {
+        if (my !== songSeq) return;
+        songBusy = false;
+        if (!res.ok) songErr = res.j.error || 'Song search isn\'t working right now. Try again in a minute.';
+        else { songResults = res.j.songs || []; songResults.forEach(function (s) { songCache[s.id] = s; }); }
+        box();
+      }).catch(function () { if (my !== songSeq) return; songBusy = false; songErr = 'Song search needs signal. Try again in a minute.'; box(); });
+    }, 350);
+  }
+  // one player for trying sounds and song clips
+  var tester = null, testBtn = null;
+  function stopTest() { if (tester) tester.pause(); if (testBtn) testBtn.textContent = '▶'; testBtn = null; }
+  function playTest(btn) {
+    var url = btn.getAttribute('data-play');
+    if (!/^(https?:\/\/|\/c\/snd\/)/.test(url)) return;
+    if (testBtn === btn && tester && !tester.paused) return stopTest();
+    stopTest();
+    tester = tester || new Audio();
+    tester.onended = function () { stopTest(); };
+    tester.src = url; testBtn = btn; btn.textContent = '❚❚';
+    tester.play().catch(function () { stopTest(); });
+  }
+  function refocus(sel) { var e = panel.querySelector(sel); if (e) e.focus({ preventScroll: true }); }
+
   var errMsg = '';
   function render() {
     var steps = stepsOf(), pos = steps.indexOf(S.step);
@@ -225,13 +430,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (K0.img) h += '<label class="check"><input type="checkbox" id="wantsPhoto"' + (d.wantsPhoto ? ' checked' : '') + '><span>I would like a photo or logo on it <span class="opt">(optional). Hunter will ask you for it.</span></span></label>';
       if (S.type === 'm') h += '<div class="note">Anyone who taps an emergency card can read it, so only include what you are comfortable sharing.</div>';
     } else if (S.step === 2) {
-      var dd = card(), th = /^([a-z]?)(\d)$/.exec(dd.theme || '0') || ['', '', '0'], fi = 0;
-      K.LOOKS.forEach(function (f, i) { if (f[0] === th[1]) fi = i; });
-      var ci = Math.min(+th[2], K.LOOKS[fi][2].length - 1);
-      h = '<h2>Pick your look</h2><p class="sub">Six styles, each in several colours. The preview shows your real page.</p>';
-      h += '<div class="fams" role="group" aria-label="Style">' + K.LOOKS.map(function (f, i) { return '<button class="fam" type="button" data-fam="' + i + '" aria-pressed="' + (i === fi) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>';
-      h += '<div class="cols" role="group" aria-label="Colour">' + K.LOOKS[fi][2].map(function (c, i) { return '<button class="col" type="button" data-col="' + i + '" data-fi="' + fi + '" aria-pressed="' + (i === ci) + '" aria-label="' + esc(c[0]) + '" title="' + esc(c[0]) + '" style="background:linear-gradient(135deg,' + c[1] + ' 50%,' + c[2] + ' 50%)"></button>'; }).join('') + '</div>';
-      h += '<div class="lookname">' + esc(K.LOOKS[fi][1] + ', ' + K.LOOKS[fi][2][ci][0].toLowerCase()) + '</div>';
+      h = lookStep();
     } else if (S.step === 3) {
       var c = S.contact;
       var list = items(), cur = itemNow();
@@ -239,6 +438,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
         + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + '</button>'; }).join('') + '</div>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
+        + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can take these out on the Look step.</div>' : '')
         + '<p class="sub" style="margin-top:8px">Hunter confirms the total with you, including deals like three for $25.</p>'
         + '<h2 style="margin-top:28px">Where should Hunter reach you?</h2><p class="sub">He will text you to confirm your card, the price and payment.</p>'
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
@@ -250,6 +450,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     }
     if (errMsg) h += '<div class="err" role="alert">' + esc(errMsg) + '</div>';
     panel.innerHTML = h;
+    if (S.step === 2) afterLook();
     var withPv = S.step >= 1 && S.step <= 3 && !!S.type;
     grid.classList.toggle('has-pv', withPv); grid.classList.toggle('pv-first', S.step === 2);
     if (withPv) showPreview();
@@ -258,7 +459,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     var after = steps[pos + 1];
     next.textContent = S.step === 3 ? 'Send to Hunter' : after === 2 ? 'Next: pick a look' : 'Next: your details';
   }
-  function go(step) { var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
+  function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
   panel.addEventListener('input', function (e) {
     var t = e.target, d;
@@ -268,6 +469,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       if (t.dataset.lv) d.links[+t.dataset.lv][1] = t.value;
       if (t.id === 'wantsPhoto') d.wantsPhoto = t.checked;
       save(); showPreview();
+    } else if (S.step === 2) {
+      if (t.id === 'f-st') { var dd = card(); dd.fx = F.set(dd.fx, 'st', t.value); save(); showPreview(); }
+      if (t.id === 'songq') searchSongs(t.value);
     } else if (S.step === 3) {
       if (t.id === 'f-qty') S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2);
       if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
@@ -287,8 +491,39 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (b.dataset.item) { S.item = b.dataset.item; save(); render(); var ib = panel.querySelector('[data-item="' + S.item + '"]'); if (ib) ib.focus(); return; }
     if (b.dataset.qty) { S.qty = Math.max(1, Math.min(99, (parseInt(S.qty, 10) || 1) + (+b.dataset.qty))); save(); var qi = panel.querySelector('#f-qty'); if (qi) qi.value = S.qty; return; }
     if (b.dataset.pick) { card()[b.dataset.pick] = b.dataset.v; errMsg = ''; save(); render(); var pb = panel.querySelector('[data-pick="' + b.dataset.pick + '"][data-v="' + b.dataset.v + '"]'); if (pb) pb.focus(); return; }
-    if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; save(); render(); return; }
-    if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; save(); render(); return; }
+    if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; card().pack = ''; save(); render(); refocus('[data-fam="' + b.dataset.fam + '"]'); return; }
+    if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; card().pack = ''; save(); render(); refocus('[data-col="' + b.dataset.col + '"]'); return; }
+    if (b.dataset.tab) { S.tab = b.dataset.tab; errMsg = ''; stopTest(); save(); render(); refocus('[data-tab="' + S.tab + '"]'); var tb = panel.querySelector('[data-tab="' + S.tab + '"]'); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
+    if (b.dataset.pack) {
+      var pk = F.PACKS.filter(function (x) { return x[0] === b.dataset.pack; })[0], dk = card(), keep = F.parse(dk.fx);
+      if (!pk) return;
+      if (KINDS[S.type].themes) dk.theme = pk[2];
+      dk.fx = F.set(F.packStyle(pk), 'st', keep.st); dk.pack = pk[0]; save(); render(); refocus('[data-pack="' + pk[0] + '"]');
+      previewEffect(F.parse(dk.fx).ef); return;
+    }
+    if (b.dataset.fx) {
+      setFx(b.dataset.fx, b.dataset.v); errMsg = ''; render(); refocus('[data-fx="' + b.dataset.fx + '"][data-v="' + b.dataset.v + '"]');
+      if (b.dataset.fx === 'ef' && b.dataset.v) previewEffect(b.dataset.v);
+      return;
+    }
+    if (b.dataset.badge) {
+      var ob = F.parse(card().fx), at = ob.bd.indexOf(b.dataset.badge);
+      if (at >= 0) ob.bd.splice(at, 1);
+      else if (ob.bd.length >= F.MAX_BADGES) { errMsg = 'You can pick ' + F.MAX_BADGES + '. Tap one you picked to take it off first.'; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return; }
+      else ob.bd.push(b.dataset.badge);
+      setFx('bd', ob.bd); errMsg = ''; render(); refocus('[data-badge="' + b.dataset.badge + '"]'); return;
+    }
+    if (b.dataset.song) { var sg = songCache[b.dataset.song]; setFx('au', 'a.' + b.dataset.song); stopTest(); render(); if (sg) refocus('#songpick .btn.gold'); return; }
+    if (b.dataset.play) { playTest(b); return; }
+    if (b.dataset.act === 'free') { card().fx = F.free(card().fx); card().pack = ''; save(); render(); return; }
+    if (b.dataset.act === 'plain') { var op = F.parse(card().fx); card().fx = F.pack({ bd: op.bd, st: op.st }); card().pack = ''; save(); render(); return; }
+    if (b.dataset.act === 'fxplay') { previewEffect(F.parse(card().fx).ef); return; }
+    if (b.dataset.act === 'owncol') { var c1 = (panel.querySelector('#oc1') || {}).value || '', c2 = (panel.querySelector('#oc2') || {}).value || ''; if (/^#[0-9a-f]{6}$/i.test(c1) && /^#[0-9a-f]{6}$/i.test(c2)) { setFx('bn', ('c-' + c1.slice(1) + '-' + c2.slice(1)).toLowerCase()); render(); } return; }
+    if (b.dataset.act === 'songlink') {
+      var lv = String((panel.querySelector('#f-songlink') || {}).value || '').trim();
+      if (!F.webLink(lv)) { errMsg = lv ? 'That link doesn\'t look right. Copy it with the app\'s Share button, then paste it here.' : 'Paste your song\'s link first.'; render(); return; }
+      setFx('au', 'l.' + lv.replace(/^https?:\/\//i, '')); errMsg = ''; render(); return;
+    }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
   back.addEventListener('click', function () { var st = stepsOf(); go(st[Math.max(0, st.indexOf(S.step) - 1)]); });

@@ -14,7 +14,13 @@
     ['i', 'Industrial', [['Safety orange', '#1f2326', '#ff6a13'], ['Caution yellow', '#222420', '#f5c400'], ['Steel blue', '#1b222b', '#3fa9f5'], ['Rust', '#2a211c', '#d2552b'], ['Signal green', '#1c2420', '#39d98a']]],
     ['d', 'Dark', [['Violet glow', '#07080a', '#8b5cf6'], ['Cyan glow', '#07080a', '#22d3ee'], ['Lime glow', '#07080a', '#a3e635'], ['Ember glow', '#07080a', '#fb923c'], ['Mono', '#07080a', '#f5f6f8']]],
     ['c', 'Cozy', [['Terracotta', '#fbf5ea', '#c8623a'], ['Moss', '#f6f7ec', '#5e7f3b'], ['Honey', '#fdf7e3', '#c9861a'], ['Berry', '#fcf3f3', '#b0405c'], ['Dusk blue', '#f5f8fb', '#4a6fa5']]],
-    ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]]
+    ['b', 'Bold', [['Cobalt', '#1f3fe0', '#ffffff'], ['Tomato', '#f0462d', '#160604'], ['Sunflower', '#ffc93c', '#171204'], ['Mint', '#7be0b5', '#06231a'], ['Grape', '#6b2fd6', '#ffffff'], ['Hot pink', '#ff4f9a', '#1c0410']]],
+    ['k', 'Cutesy', [['Strawberry milk', '#ffe4ef', '#ff6fae'], ['Lilac', '#efe6ff', '#9b7bff'], ['Mint', '#dcfbf0', '#2fbf93'], ['Peach', '#ffe9dc', '#ff8a5c'], ['Sky', '#e0f0ff', '#4da3ff']]],
+    ['h', 'Creepy', [['Blood red', '#121014', '#c1121f'], ['Toxic green', '#121014', '#6ee75a'], ['Ghost violet', '#121014', '#a78bfa'], ['Pumpkin', '#121014', '#ff7a1a'], ['Bone', '#121014', '#e8e2d6']]],
+    ['n', 'Neon', [['Hot pink', '#05010d', '#ff2bd6'], ['Cyan', '#05010d', '#21e6ff'], ['Lime', '#05010d', '#b6ff2b'], ['Sunset', '#05010d', '#ff7a2b'], ['Violet', '#05010d', '#a855ff']]],
+    ['a', 'Arcade', [['Classic', '#1c1c4a', '#ffd400'], ['Handheld green', '#306230', '#9bbc0f'], ['Hot red', '#3a0d22', '#ff3d3d'], ['Cyber teal', '#0b3540', '#00e5c8'], ['Grape', '#2d1660', '#c77dff']]],
+    ['g', 'Galaxy', [['Nebula', '#05040f', '#9b6bff'], ['Teal nebula', '#05040f', '#2fd4c4'], ['Rose', '#05040f', '#ff6b9b'], ['Gold dust', '#05040f', '#f5c96b'], ['Ice', '#05040f', '#9fdcff']]],
+    ['y', 'Y2K', [['Bubble pink', '#e6ecff', '#ff5fd2'], ['Lime', '#ebffe0', '#8fe000'], ['Butterfly', '#f0e4ff', '#b45fff'], ['Bubblegum', '#ffe6f0', '#ff6a9f'], ['Chrome', '#e9ecf2', '#7c86a0']]]
   ];
   var TIP_NETS = [['ca', 'Cash App'], ['vm', 'Venmo'], ['pp', 'PayPal'], ['w', 'Other tip link']];
   // Fun tags: what it goes on, and what a tap does. Rickroll and random prank links are set by Hunter on the dev side.
@@ -48,17 +54,17 @@
       fields: [['on', 'What it goes on', 'pick', FORMS], ['mode', 'What a tap does', 'pick', MODES], ['name', 'Name it', 'text', 'Like Jake\'s keys or Gym playlist'],
         ['link', 'Your link', 'url', 'Paste the share link: YouTube, Spotify, TikTok, anything', 0, 'link'], ['msg', 'Your message', 'area', 'You\'ve been tapped!', 0, 'msg'], ['from', 'Signed', 'text', 'Your name', 1, 'msg']] }
   };
-  // The order the card page reads the details in, for each kind.
+  // The order the card page reads the details in, for each kind. "fx" is the profile style (see /c/flair.js); emergency cards have none.
   var ORDER = {
-    b: ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc'],
-    s: ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc'],
-    r: ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc'],
+    b: ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc', 'fx'],
+    s: ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc', 'fx'],
+    r: ['name', 'bio', 'review', 'menu', 'web', 'wifi', 'wifipass', 'phone', 'place', 'hours', 'tip', 'ig', 'theme', 'demo', 'img', 'links', 'nc', 'fx'],
     m: ['name', 'born', 'blood', 'conditions', 'allergies', 'meds', 'notes', 'c1n', 'c1r', 'c1p', 'c2n', 'c2r', 'c2p'],
-    p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes', 'theme', 'demo', 'img', 'nc'],
-    f: ['name', 'bio', 'owner', 'phone', 'email', 'theme', 'demo', 'img', 'nc'],
-    t: ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc'],
-    g: ['name', 'from', 'msg', 'link', 'linklabel', 'theme', 'demo', 'img', 'nc'],
-    u: ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc']
+    p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes', 'theme', 'demo', 'img', 'nc', 'fx'],
+    f: ['name', 'bio', 'owner', 'phone', 'email', 'theme', 'demo', 'img', 'nc', 'fx'],
+    t: ['name', 'bio', 'links', 'theme', 'demo', 'img', 'nc', 'fx'],
+    g: ['name', 'from', 'msg', 'link', 'linklabel', 'theme', 'demo', 'img', 'nc', 'fx'],
+    u: ['name', 'on', 'mode', 'link', 'msg', 'from', 'theme', 'demo', 'img', 'nc', 'fx']
   };
   // What can be ordered for each kind of page, first one the usual pick. Names and prices come from /api/products.
   var ITEMS = { b: ['card', 'bizfob', 'sticker', 'stand'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
@@ -136,6 +142,7 @@
     });
     var netName = {}; NETS.concat(TIP_NETS).forEach(function (n) { netName[n[0]] = n[1]; });
     (d.links || []).forEach(function (l) { if (String(l[1] || '').trim()) out.push([netName[l[0]] || 'Link', l[1]]); });
+    if (d.fx && window.EtchwellFlair) window.EtchwellFlair.describe(d.fx).forEach(function (x) { out.push(x); });   // their profile style
     return out;
   }
   window.EtchwellKinds = { KINDS: KINDS, LOOKS: LOOKS, NETS: NETS, LINK_HINT: LINK_HINT, FORMS: FORMS, MODES: MODES, ITEMS: ITEMS, encode: encode, decode: decode, check: check, answers: answers, packLinks: packLinks, webLink: webLink, shown: shown };

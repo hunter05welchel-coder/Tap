@@ -247,6 +247,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 <body>
 <div id="root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="/c/flair.js"></script>
 <script src="/build/kinds.js"></script>
 <script>
 (function () {
@@ -421,7 +422,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   // ---------------------------------------------------------------- rows
   function reqRow(r) {
     return '<button class="row" type="button" data-open="req:' + r.id + '"' + cur('req:' + r.id) + '><span class="av' + (r.status === 'new' ? ' new' : r.status === 'done' ? ' ok' : r.status === 'dismissed' ? ' mute' : '') + '">' + esc(initials(r.name)) + '</span>'
-      + '<span class="rt"><b>' + esc(r.name) + '</b><small>' + esc(r.ref + ' · ' + (r.item ? (r.qty > 1 ? r.qty + ' × ' : '') + r.itemName : kindName(r.type)) + ' · ' + ago(r.createdAt)) + '</small></span>'
+      + '<span class="rt"><b>' + esc(r.name) + '</b><small>' + esc(r.ref + ' · ' + (r.item ? (r.qty > 1 ? r.qty + ' × ' : '') + r.itemName : kindName(r.type)) + (r.plus ? ' + Plus' : '') + ' · ' + ago(r.createdAt)) + '</small></span>'
       + '<span class="rr"><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i></span></button>';
   }
   function orderRow(x) {
@@ -492,7 +493,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     else acts = '<button class="btn line" type="button" data-req="new" data-id="' + r.id + '">Reopen</button>';
     return head('<span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i>' + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + '</span>' : ''))
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
-      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + '</b></div>' : '')
+      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
+      + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
       + '<div class="box"><b>' + esc(r.contact.name) + '</b><div class="acts" style="margin-top:10px">'
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '')

@@ -164,6 +164,7 @@ dl.details dd { margin: 6px 0 0; color: var(--mute); font-size: 16px; }
 footer { margin-top: 50px; padding: 30px 0 60px; border-top: 1px solid var(--hair); }
 footer b { display: block; font: 600 24px/1.2 var(--serif); }
 footer p { margin: 6px 0 0; color: var(--mute); }
+footer .credits { margin-top: 18px; font-size: 13px; opacity: .75; }
 footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-height: 36px; }
 
 /* ---------- the product sheet */
@@ -234,10 +235,11 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <div><dt>Replacements</dt><dd>If it stops working within a year, I replace it free.</dd></div>
 <div><dt>Changing your details</dt><dd>One change is free in the first 30 days. After that each change is $5.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
+<div><dt>Make your page yours</dt><dd>Twelve themes, banners, frames, name styles, badges, a status line and an effect when it opens, all free. Profile Plus adds the animated extras and a real song when it opens, $5 once for the page.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
 </main>
-<footer><div class="wrap"><b>Hunter Welchel</b><p><a href="tel:${PHONE}">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>For questions. To order, use Build your card, so Hunter gets every detail in one place.</p></div></footer>
+<footer><div class="wrap"><b>Hunter Welchel</b><p><a href="tel:${PHONE}">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>For questions. To order, use Build your card, so Hunter gets every detail in one place.</p><p class="credits">Badge art: Twemoji by Twitter and contributors, CC BY 4.0. Opening effects: canvas-confetti. Song clips: Apple Music.</p></div></footer>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab"></div><button class="close" type="button" data-close aria-label="Close">×</button><div id="sh-in"></div></div>
 <script>

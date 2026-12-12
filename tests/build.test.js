@@ -24,7 +24,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.check('#wantsPhoto'); await noOverflow('details');
   await frameSees('Zoe Park'); await frameSees('Florist');
   // step 3: the look picker restyles the live preview
-  await p.click('#next'); assert.match(await panel(), /Pick your look/);
+  await p.click('#next'); assert.match(await panel(), /Make it yours/); await p.click('[data-tab="theme"]');
   await p.click('[data-fam="4"]'); await p.click('[data-col="2"]');
   assert.match(await panel(), /Cozy, honey/);
   await p.waitForFunction(() => document.getElementById('pv').contentDocument.documentElement.getAttribute('data-f') === 'cozy');
@@ -82,7 +82,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   // a surprise message gets a look, and the preview shows the real page
   await p.click('[data-pick="mode"][data-v="msg"]'); await p.click('#next'); assert.match(await panel(), /Write your message/);
   await p.fill('#f-msg', "You've been tapped!"); await p.fill('#f-from', 'Sam'); await frameSees("You've been tapped!"); await frameSees('From Sam');
-  await p.click('#next'); assert.match(await panel(), /Pick your look/); await p.click('[data-fam="5"]'); await p.click('#next');
+  await p.click('#next'); assert.match(await panel(), /Make it yours/); await p.click('[data-tab="theme"]'); await p.click('[data-fam="5"]'); await p.click('#next');
   await p.fill('#f-cname', 'Lee'); await p.fill('#f-cphone', '386 555 0177'); await p.click('#next'); await p.waitForSelector('.ref');
   const funReq = (await reqs()).find(r => r.type === 'u'); assert.ok(funReq && funReq.name === 'Gym playlist');
   assert.deepStrictEqual(await p.evaluate(pl => EtchwellKinds.answers('u', pl), funReq.payload), [['What it goes on', 'Bracelet'], ['What a tap does', 'Surprise message'], ['Name it', 'Gym playlist'], ['Your message', "You've been tapped!"], ['Signed', 'Sam']]);

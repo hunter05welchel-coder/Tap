@@ -119,7 +119,7 @@ const call = async (method, path, { key, body, raw, type, ip } = {}) => {
   assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
 
   // ---- sales, the 80/20 split, payments, settings and the activity log
-  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 14);
+  r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 15);
   const sale = (key, body) => call('POST', '/api/sales', { key, body });
   const eveCode = (await call('GET', '/api/cards', { key: owner })).data.cards.find(c => c.name === 'Eve').code;
   // Dana sells Eve's card for $25 cash: she keeps $20, Hunter is due $5
