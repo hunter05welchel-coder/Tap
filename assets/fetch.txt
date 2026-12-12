@@ -1,0 +1,26 @@
+# Etchwell's own intro sounds, made with Higgsfield (ElevenLabs Music). The Fetch assets workflow downloads each one into assets/raw/;
+# they are then trimmed and levelled into c/snd/, which is what the site serves.
+assets/raw/j-royal.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230448_d64c0aa9-d08a-412f-9b58-4067b5b18fe0.mp3
+assets/raw/j-kawaii.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_2ad9c108-b01e-4bfd-99c5-bbee76176c47.mp3
+assets/raw/j-creepy.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_f7ac8d5a-4ed2-4d2e-96cf-74cc6960c4f4.mp3
+assets/raw/j-synthwave.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_64c865f3-b193-4e2b-a08d-868bda5f9fd4.mp3
+assets/raw/j-chiptune.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_77e0a3a4-a966-44f9-aa0d-2c9fd0f1b6d3.mp3
+assets/raw/j-hiphop.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_8d4cc9f7-52de-459a-b223-6e7eb1da4b8c.mp3
+assets/raw/j-lofi.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230448_996bb51c-dfe8-402a-8d18-a823f7158c70.mp3
+assets/raw/j-acoustic.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_f2950989-33e4-489b-b33b-3d6a758b64b8.mp3
+assets/raw/j-space.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_a834fae8-a502-4881-8177-5c7a1fc08c2f.mp3
+assets/raw/j-edm.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230450_1f439abd-1911-4417-b1aa-e157ccd46a81.mp3
+assets/raw/j-country.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_1b9c6574-3d47-4d6f-85cb-640ac45f5c3b.mp3
+assets/raw/j-jazz.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230417_c39eb313-4e87-4958-a00c-b216ebf32eed.mp3
+assets/raw/s-tada.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230448_3e195342-9988-49ce-9b7b-303a2d997cc5.mp3
+assets/raw/s-drumroll.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230448_3a5d8fcc-2e39-4414-befb-d194573ff4c4.mp3
+assets/raw/s-sparkle.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230422_7d0ca523-e1b7-4845-b031-6f1081c8c7fa.mp3
+assets/raw/s-trumpets.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230449_c3cb08c0-3ded-4eaa-a82a-866efdb5ed46.mp3
+assets/raw/s-levelup.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_e1424d4c-50d8-406b-91bf-adc53f3aaa79.mp3
+assets/raw/s-spooky.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_b0ffd4ed-2c8b-4939-a47b-f9c40a6782e8.mp3
+assets/raw/m-pop.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230422_9b1727f2-d18e-4b02-a083-d93f60382f5e.mp3
+assets/raw/m-lofi.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_f7daf8f2-35db-4aa0-9baf-3fb8d8ba633d.mp3
+assets/raw/m-trap.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_1ea596bd-8548-400b-9398-2ad860ddcecd.mp3
+assets/raw/m-acoustic.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230512_2ca9fde0-f2e7-4901-ae8b-a6d7234eded1.mp3
+assets/raw/m-epic.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230423_ee803a43-4993-412d-9a77-73648838e786.mp3
+assets/raw/m-dreamy.mp3 https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261211_230513_ea07ed0b-05a9-494b-ad16-06e83afa3779.mp3

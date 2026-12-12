@@ -11,3 +11,4 @@ prank/
 .gitignore
 worker/
 tests/
+assets/

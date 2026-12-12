@@ -1,0 +1,28 @@
+# Downloads the files listed in assets/fetch.txt and commits them to assets/raw/.
+name: Fetch assets
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [assets/fetch.txt]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          grep -v '^#' assets/fetch.txt | while read -r path url; do
+            [ -z "$path" ] && continue
+            [ -s "$path" ] && { echo "have $path"; continue; }
+            mkdir -p "$(dirname "$path")"
+            curl -fsSL --retry 3 -o "$path" "$url" && echo "got $path ($(stat -c %s "$path") bytes)"
+          done
+      - name: Commit
+        run: |
+          git config user.name "etchwell-bot"; git config user.email "actions@github.com"
+          git add assets/raw
+          git diff --cached --quiet && { echo "nothing new"; exit 0; }
+          git commit -m "Fetch audio assets" && git push
