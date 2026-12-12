@@ -9,8 +9,9 @@
     emergency: { label: 'Emergency', ids: ['alert', 'hivis', 'discreet'] },
     fun: { label: 'Just for fun', ids: ['holo', 'donttap', 'synth'] }
   };
-  var NAMES = { onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', aurora: 'Aurora', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
+  var NAMES = { founder: 'Founder', onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', aurora: 'Aurora', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
   var ABOUT = {
+    founder: 'Your own: black and gold, with etchwelltap.com and its QR code',
     onyx: 'Black with fine gold lines', ivory: 'Warm ivory, black ink', slate: 'Brushed slate and silver', aurora: 'Bright and social',
     counter: 'Bold, easy to spot on a counter', cafe: 'Warm and friendly', neonsign: 'A neon sign look',
     alert: 'Red and white, seen in a second', hivis: 'High-visibility yellow', discreet: 'Dark, with a red edge',
@@ -26,12 +27,15 @@
     if (item === 'fun') return on === 'card' ? 'fun' : null;
     return CARD_ITEMS[item] ? GROUP_OF_TYPE[type] : null;
   }
-  function pick(type, item, on, wanted) {
+  // The Founder cover is the owner's own card design: only his account is offered it, and it's his default.
+  function idsFor(g, founder) { return founder && g === 'card' ? ['founder'].concat(GROUPS[g].ids) : GROUPS[g].ids; }
+  function pick(type, item, on, wanted, founder) {
     var g = groupFor(type, item, on); if (!g) return null;
+    if (founder && g === 'card' && (wanted === 'founder' || !wanted)) return 'founder';
     return GROUPS[g].ids.indexOf(wanted) >= 0 ? wanted : GROUPS[g].ids.indexOf(DEFAULT[type]) >= 0 ? DEFAULT[type] : GROUPS[g].ids[0];
   }
   function perItem(item) { return CARD_ITEMS[item] || 1; }
-  var api = { GROUPS: GROUPS, NAMES: NAMES, ABOUT: ABOUT, DEFAULT: DEFAULT, groupFor: groupFor, pick: pick, perItem: perItem,
+  var api = { idsFor: idsFor, GROUPS: GROUPS, NAMES: NAMES, ABOUT: ABOUT, DEFAULT: DEFAULT, groupFor: groupFor, pick: pick, perItem: perItem,
     preview: function (id) { return '/c/covers/' + id + '.webp'; }, print: function (id) { return '/c/covers/print/' + id + '.png'; } };
   root.EtchwellCovers = api;
 })(typeof window !== 'undefined' ? window : this);

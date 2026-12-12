@@ -51,7 +51,7 @@ const order = (o) => call('POST', '/api/requests', Object.assign({ name: 'Test',
   assert.match(log, /Ordered 11 covers for \$22/); assert.match(log, /Put the cover on for R-0001/); assert.match(log, /Changed the cover for R-0002 to Aurora/);
   // the sticker shop link: Vinyl Disorder until the owner sets another; only web links
   let st = (await call('GET', '/api/settings', null, owner)).data;
-  assert.strictEqual(st.coverSite, 'https://vinyldisorder.com/');
+  assert.strictEqual(st.coverSite, 'https://vinyldisorder.com/products/custom-credit-card-covers');
   const save = Object.assign({}, st, { products: st.products.map(p => ({ id: p.id, name: p.name, price: p.price })) });
   assert.strictEqual((await call('PUT', '/api/settings', Object.assign({}, save, { coverSite: 'javascript:alert(1)' }), owner)).status, 400);
   assert.strictEqual((await call('PUT', '/api/settings', Object.assign({}, save, { coverSite: 'vinyldisorder.com/pages/card-covers' }), owner)).status, 200);

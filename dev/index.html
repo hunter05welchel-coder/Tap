@@ -521,6 +521,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
       + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers Profile Plus and changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
+      + (r.free ? '<div class="note" style="margin-top:12px"><b>Your own card.</b> Ordered from your account, so there\'s no charge.</div>' : '')
       + coverBox(r)
       + (r.price != null && r.item ? '<div class="small">Quoted ' + money(r.price) + ' each when they ordered' + (r.price < (find(products(), 'id', r.item) || {}).price ? ', a sale price' : '') + '.</div>' : '')
       + (r.forWhom === 'gift' ? '<div class="small" style="color:var(--gold-2)">A gift: it waits in their account until they hand it over with a link.</div>' : '')
@@ -613,7 +614,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var on = c.plans.filter(function (p) { return p.active; });
     return '<button class="row" type="button" data-open="cust:' + c.id + '"' + cur('cust:' + c.id) + '><span class="av">' + esc(initials(c.name)) + '</span>'
       + '<span class="rt"><b>' + esc(c.name) + '</b><small>' + esc(c.email + ' · ' + c.tags.length + (c.tags.length === 1 ? ' tag' : ' tags')) + '</small></span>'
-      + '<span class="rr">' + (on.length ? '<i class="chip ok">' + esc(on.map(function (p) { return p.name; }).join(', ')) + '</i>' : '') + '</span></button>';
+      + '<span class="rr">' + (c.founder ? '<i class="chip ok">You</i>' : '') + (on.length ? '<i class="chip ok">' + esc(on.map(function (p) { return p.name; }).join(', ')) + '</i>' : '') + '</span></button>';
   }
   // ---------------------------------------------------------------- Deals: put things on sale for a while
   var shortDate = function (t) { return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
@@ -674,9 +675,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var todo = by(''), ordered = by('ordered'), arrived = by('arrived'), on = by('on').slice(0, 20);
     var month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     var spent = all.filter(function (r) { return r.coverCost != null && r.coverAt >= month.getTime(); }).reduce(function (n, r) { return n + r.coverCost; }, 0);
-    var site = S.d.settings.coverSite || 'https://vinyldisorder.com/';
+    var site = S.d.settings.coverSite || 'https://vinyldisorder.com/products/custom-credit-card-covers';
     return '<p class="sub lead">Every card order comes with a printed cover. Download the file, order it from the sticker shop, then mark it here. ' + (spent ? 'Spent on covers this month: <b>' + money(spent) + '</b>.' : '') + '</p>'
-      + '<div class="box"><b>On the sticker shop, pick:</b><ol class="clist"><li>Full cover</li><li>No chip</li><li>Matte</li><li>Background: black</li><li>Upload the file, then tap Fill</li></ol><div class="acts"><a class="btn gold" href="' + esc(site) + '" target="_blank" rel="noopener">' + ic('ext') + 'Open the sticker shop</a></div><div class="small">Several covers in one order share the shipping, so it\'s cheaper to order a few at once.</div></div>'
+      + '<div class="box"><b>On the sticker shop, pick:</b><ol class="clist"><li>Full cover</li><li>No chip</li><li>Matte</li><li>Background: black</li><li>Upload the file, then tap Fill</li><li>Pack: one design per pack, so pick the size that matches how many of that cover you need (a Counter Set is a 5-pack)</li></ol><div class="acts"><a class="btn gold" href="' + esc(site) + '" target="_blank" rel="noopener">' + ic('ext') + 'Open the sticker shop</a></div><div class="small">Several covers in one order share the shipping, so it\'s cheaper to order a few at once.</div></div>'
       + '<h3>TO ORDER</h3>' + (todo.length ? '<div class="rows">' + todo.map(function (r) { return coverRow(r, true); }).join('') + '</div>'
         + '<form class="box" data-form="coverbatch" novalidate><label for="cb-total" style="margin-top:0">Ordered the ticked ones? What did the whole order cost?</label><div class="acts" style="margin-top:8px"><input type="text" id="cb-total" name="total" inputmode="decimal" placeholder="8.50" style="max-width:130px" autocomplete="off"><button class="btn gold" type="submit">Mark ordered</button></div><div class="small">Include shipping. It\'s shared across the ticked orders, so each order shows what its cover really cost.</div><div class="err" id="cb-err" role="alert" hidden style="margin-top:10px"></div></form>'
         : '<div class="empty">' + ic('covers') + 'Nothing to order. Covers for new card orders show up here.</div>')
@@ -706,9 +707,11 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var ROLE = { owner: 'Theirs', gift: 'A gift to hand over', shared: 'Shared with them' };
   function custDetail(c) {
     var digits = String(c.phone || '').replace(/[^0-9+]/g, '');
-    return head('<span>Account</span><span>since ' + esc(ago(c.createdAt)) + '</span>' + (c.verified ? '<i class="chip ok">Email checked</i>' : ''))
+    return head('<span>Account</span><span>since ' + esc(ago(c.createdAt)) + '</span>' + (c.verified ? '<i class="chip ok">Email checked</i>' : '') + (c.founder ? '<i class="chip ok">You</i>' : ''))
       + '<h2>' + esc(c.name) + '</h2><div class="line2">' + esc([c.email, c.phone].filter(Boolean).join(' · ')) + '</div>'
       + '<div class="acts">' + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '') + '<a class="btn line" href="mailto:' + esc(c.email) + '">' + ic('mail') + 'Email</a></div>'
+      + (owner() ? (c.founder ? '<div class="box"><b>This is your own account.</b><div class="small">Cards you order from it are free, and your business card can have your Founder cover.</div><div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="0">It\'s not mine</button></div></div>'
+        : '<div class="acts"><button class="btn line" type="button" data-meacct="' + c.id + '" data-on="1">This is my account</button></div>') : '')
       + '<h3>TAGS</h3>' + (c.tags.length ? '<div class="box xbox">' + c.tags.map(function (t) { return '<div class="xrow"><button class="inl" type="button" data-open="card:' + esc(t.code) + '" style="text-align:left;text-decoration:none"><b>' + esc(t.name) + '</b><span>' + esc(t.num + ' · ' + ROLE[t.role]) + '</span></button><button class="btn line" type="button" data-unown="' + c.id + '" data-code="' + esc(t.code) + '" data-back="cust:' + c.id + '">Take out</button></div>'; }).join('') + '</div>' : '<div class="small">No tags in this account yet.</div>')
       + '<form class="box" data-form="ownhere" data-cust="' + c.id + '" novalidate><label for="oh-card" style="margin-top:0">Put a tag in this account</label><input type="text" id="oh-card" name="card" list="oh-cards" placeholder="Number or name, like 5-0012 or Biscuit" autocomplete="off"><datalist id="oh-cards">' + S.d.cards.map(function (k) { return '<option value="' + esc(k.num + ' · ' + k.name) + '">'; }).join('') + '</datalist>'
       + '<div class="acts" style="margin-top:8px"><select name="role" aria-label="How it is theirs">' + [['owner', 'Theirs'], ['shared', 'Shared with them'], ['gift', 'A gift for them to hand over']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select><button class="btn gold" type="submit">Put it in</button></div><div class="err" id="oh-err" role="alert" hidden style="margin-top:10px"></div></form>'
@@ -1082,6 +1085,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     }
     if (d.pct) { var fm = b.closest('form'), pr = +fm.dataset.price; fm.elements.sale.value = dollars(Math.round(pr * (100 - +d.pct) / 100)); dealPreview(fm); return; }
     if (d.endsale) { b.disabled = true; return act(api('PUT', '/api/deals/' + d.endsale, { sale: null }), 'Back to full price'); }
+    if (d.meacct) { b.disabled = true; return act(api('POST', '/api/customers/' + d.meacct + '/me', { on: d.on === '1' }), d.on === '1' ? 'Set as your own account' : 'No longer your own account'); }
     if (d.unorder) { b.disabled = true; return act(api('POST', '/api/customers/' + d.cust + '/orders', { remove: +d.unorder }), 'Order taken out of their account'); }
     if (d.unown) return act(api('POST', '/api/cards/' + d.code + '/owner', { remove: +d.unown }), 'Taken out of their account');
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');

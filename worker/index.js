@@ -40,15 +40,16 @@ function livePrice(p, now) { return onSale(p, now) ? p.sale : p.price; }
 const dollars = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 // Printed covers for card-shaped products (c/covers.js has the same ids, names and defaults).
 const COVER_GROUPS = { card: ['onyx', 'ivory', 'slate', 'aurora'], shop: ['counter', 'cafe', 'neonsign'], emergency: ['alert', 'hivis', 'discreet'], fun: ['holo', 'donttap', 'synth'] };
-const COVER_NAMES = { onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', aurora: 'Aurora', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
+const COVER_NAMES = { founder: 'Founder', onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', aurora: 'Aurora', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
 const COVER_DEFAULT = { b: 'onyx', s: 'aurora', r: 'counter', m: 'alert', u: 'holo' }, COVER_TYPE = { b: 'card', s: 'card', r: 'shop', m: 'emergency', u: 'fun' }, CARDS_PER = { card: 1, counterset: 5, lifeline: 1 };
 const COVER_STATUS = ['', 'ordered', 'arrived', 'on'];
-function coverFor(type, item, on, wanted) {
+function coverFor(type, item, on, wanted, founder) {
   const g = !(type in COVER_TYPE) ? null : item === 'fun' ? (on === 'card' ? 'fun' : null) : CARDS_PER[item] ? COVER_TYPE[type] : null;
   if (!g) return null;
+  if (founder && g === 'card' && (wanted === 'founder' || !wanted)) return 'founder';   // the owner's own design, offered to nobody else
   return COVER_GROUPS[g].includes(wanted) ? wanted : COVER_GROUPS[g].includes(COVER_DEFAULT[type]) ? COVER_DEFAULT[type] : COVER_GROUPS[g][0];
 }
-const DEFAULT_COVER_SITE = 'https://vinyldisorder.com/';
+const DEFAULT_COVER_SITE = 'https://vinyldisorder.com/products/custom-credit-card-covers';
 // What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
 const DEFAULT_FUN = { rick: 'https://youtube.com/shorts/_6HzLIJPH2A', random: [] };
 // A link a fun tag may send someone to: web addresses only, nothing that could run code.
@@ -149,7 +150,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, by INTEGER, kind TEXT NOT NULL, text TEXT NOT NULL, ref TEXT);
       CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT NOT NULL);
     `);
-    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
   }
 
@@ -194,7 +195,7 @@ export class Store extends DurableObject {
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
-      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price,
+      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free,
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null };
   }
 
@@ -252,10 +253,12 @@ export class Store extends DurableObject {
         // Whose order: their account if they're signed in, an account whose checked email matches, or a one-time claim
         // kept in this browser so it joins the account they make next.
         const who = await this.orderOwner(request, body), match = who.customer ? null : this.matchVerified(email);
-        const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? prod.now : null;
-        const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20));   // every card comes with a printed cover
-        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover);
+        const founder = !!who.customer && who.customer === this.ownerAccount();   // the owner, signed in to his own account: his cards are free
+        const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
+        const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);   // every card comes with a printed cover
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        if (cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
         this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : ''), 'R' + id);
         return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, who.customer || match ? {} : { claim: who.claim }), 201);
       }
@@ -374,7 +377,7 @@ export class Store extends DurableObject {
         if (!COVER_STATUS.includes(status)) return fail(400, 'Unknown cover status');
         if (cost != null && !(Number.isInteger(cost) && cost >= 0 && cost <= 10000000)) return fail(400, 'Enter what the cover cost, like 3');
         const wanted = body && body.cover ? String(body.cover) : r.cover;
-        const swap = coverFor(r.type, r.item, r.type === 'u' ? funFields(r.payload).on : '', wanted);
+        const swap = coverFor(r.type, r.item, r.type === 'u' ? funFields(r.payload).on : '', wanted, !!r.free && wanted === 'founder');
         if (wanted !== r.cover && swap !== wanted) return fail(400, 'That cover isn\'t one of this card\'s covers');
         this.sql.exec('UPDATE requests SET cover = ?, cover_status = ?, cover_cost = ?, cover_at = ? WHERE id = ?', swap, status, cost != null ? cost : status ? r.cover_cost : null, status ? Date.now() : null, r.id);
         const ref = 'R-' + String(r.id).padStart(4, '0');

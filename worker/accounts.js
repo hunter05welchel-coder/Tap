@@ -105,7 +105,9 @@ export const accountMixin = {
     return row;
   },
   spend(row) { this.sql.exec('UPDATE tokens SET used_at = ? WHERE hash = ?', Date.now(), row.hash); },
-  customerOut(c) { return { id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at }; },
+  customerOut(c) { return Object.assign({ id: c.id, name: c.name, email: c.email, phone: c.phone, emailAlerts: !!c.email_alerts, verified: !!c.verified_at }, c.id === this.ownerAccount() ? { founder: true } : {}); },
+  // The owner's own customer account (set on the dev side): orders from it are free and can have the Founder cover.
+  ownerAccount() { const r = this.row("SELECT v FROM settings WHERE k = 'ownerAccount'"); return r ? JSON.parse(r.v) : 0; },
   activePlan(customerId, kind) { return this.row('SELECT * FROM plans WHERE customer = ? AND kind = ? AND starts <= ? AND ends > ? ORDER BY ends DESC', customerId, kind, Date.now(), Date.now()); },
   // A tag joins an account. Being given or sold a tag outranks having it shared with you.
   linkCard(code, customerId, role) {
@@ -413,7 +415,17 @@ export const accountMixin = {
       orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n,
       orderList: this.rows('SELECT id, item, qty, status, created_at, name, card_code FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 100', c.id).map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), item: r.item, itemName: r.item ? this.productName(r.item) : '', qty: r.qty, status: r.status, name: r.name, cardCode: r.card_code || '', createdAt: r.created_at })) });
     if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });
-    let m = /^\/api\/customers\/(\d+)\/(reset|plans|plans\/(\d+)\/end)$/.exec(path);
+    let m = /^\/api\/customers\/(\d+)\/me$/.exec(path);
+    if (m && method === 'POST') {
+      if (!owner) return F(403, 'Only the owner can do this');
+      const c = this.row('SELECT * FROM customers WHERE id = ?', +m[1]);
+      if (!c) return F(404, 'No such customer');
+      const b = await readJson() || {}, on = b.on !== false;
+      this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'ownerAccount', JSON.stringify(on ? c.id : 0));
+      this.log(me.id, 'account', on ? 'Set ' + c.name + '’s account (' + c.email + ') as the owner’s own: its orders are free' : c.name + '’s account is no longer the owner’s own');
+      return J({ customer: out(c) });
+    }
+    m = /^\/api\/customers\/(\d+)\/(reset|plans|plans\/(\d+)\/end)$/.exec(path);
     if (m && method === 'POST') {
       const c = this.row('SELECT * FROM customers WHERE id = ?', +m[1]);
       if (!c) return F(404, 'No such customer');

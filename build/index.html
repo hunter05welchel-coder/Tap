@@ -278,8 +278,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
     if (!j || !j.me) return;
     ME = j.me; var c = S.contact || (S.contact = { name: '', phone: '', email: '' });
     if (!String(c.name || '').trim()) c.name = ME.name; if (!String(c.phone || '').trim()) c.phone = ME.phone || ''; if (!String(c.email || '').trim()) c.email = ME.email;
-    if (S.step === 3) render();
+    if (ME.founder) founderFill();
+    if (S.step >= 1 && S.step <= 3) render();
   }).catch(function () { });
+  // The owner, signed in to his own account: his business card starts filled in as Etchwell's founder.
+  function founderFill() {
+    if (!ME || !ME.founder || S.type !== 'b') return;
+    var d = card(), put = function (k, v) { if (!String(d[k] || '').trim() && v) d[k] = v; };
+    put('name', ME.name); put('title', 'Founder'); put('company', 'Etchwell'); put('phone', ME.phone); put('email', ME.email); put('web', 'etchwelltap.com');
+    save();
+  }
   function card() {
     var d = S.data[S.type] || (S.data[S.type] = { links: [] });
     if (!Array.isArray(d.links)) d.links = [];
@@ -313,14 +321,15 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   var money = function (c) { return '$' + (c / 100).toFixed(2).replace(/\.00$/, ''); };
   // Every card comes with a printed cover in a style made for its type; they pick one or keep the default.
   var CV = window.EtchwellCovers;
-  function coverNow() { var it = itemNow(); return CV && it ? CV.pick(S.type, it.id, (card() || {}).on, S.cover) : null; }
+  var FOUNDER = function () { return !!(ME && ME.founder); };
+  function coverNow() { var it = itemNow(); return CV && it ? CV.pick(S.type, it.id, (card() || {}).on, S.cover, FOUNDER()) : null; }
   function coverPicker() {
     var it = itemNow(), on = (card() || {}).on, g = CV && it ? CV.groupFor(S.type, it.id, on) : null;
     if (!g) return '';
     var now = coverNow(), n = CV.perItem(it.id) * Math.max(1, +S.qty || 1);
     return '<h2 style="margin-top:28px">Your card\'s cover</h2><p class="sub">Every card comes with a printed cover' + (n > 1 ? ' (' + n + ' here)' : '') + '. Pick the one you like, or keep ours. Your page stays the same whichever you pick.</p>'
-      + '<div class="covers" role="group" aria-label="Cover">' + CV.GROUPS[g].ids.map(function (id) {
-        return '<button class="cov" type="button" data-cover="' + id + '" aria-pressed="' + (id === now) + '"><img src="' + CV.preview(id) + '" alt="" width="240" height="151" loading="lazy"><b>' + esc(CV.NAMES[id]) + (id === CV.DEFAULT[S.type] ? ' <i class="tag">Ours</i>' : '') + '</b><span>' + esc(CV.ABOUT[id]) + '</span></button>';
+      + '<div class="covers" role="group" aria-label="Cover">' + CV.idsFor(g, FOUNDER()).map(function (id) {
+        return '<button class="cov" type="button" data-cover="' + id + '" aria-pressed="' + (id === now) + '"><img src="' + CV.preview(id) + '" alt="" width="240" height="151" loading="lazy"><b>' + esc(CV.NAMES[id]) + (id === 'founder' ? ' <i class="tag">Yours</i>' : id === CV.DEFAULT[S.type] && !FOUNDER() ? ' <i class="tag">Ours</i>' : '') + '</b><span>' + esc(CV.ABOUT[id]) + '</span></button>';
       }).join('') + '</div>';
   }
   // Which ready-made fun picks Hunter has set up (Rickroll, random prank). Until we know, only the ones that always work are offered.
@@ -554,10 +563,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
       var c = S.contact;
       var list = items(), cur = itemNow();
       h = '<h2>Your order</h2>'
-        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + money(x.price) + (x.was != null ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + '</button>'; }).join('') + '</div>'
+        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + (FOUNDER() ? 'free' : money(x.price)) + (x.was != null && !FOUNDER() ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + '</button>'; }).join('') + '</div>'
+          : cur && FOUNDER() ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · <b>free</b>, it\'s your own</p>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each' + (cur.was != null ? ' <s style="opacity:.6">' + money(cur.was) + '</s> <i class="tag">Sale' + (cur.note ? ': ' + esc(cur.note) : '') + '</i>' : '') + '</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
-        + (F.isPlus(card().fx) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
+        + (FOUNDER() ? '<div class="note"><b>This one\'s yours, so it\'s free.</b> It goes in your account like any order, Profile Plus included.</div>' : '')
+        + (F.isPlus(card().fx) && !FOUNDER() ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
         + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
@@ -612,7 +623,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
   });
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; go(1); return; }
+    if (b.dataset.type) { if (S.type !== b.dataset.type) S.type = b.dataset.type; founderFill(); go(1); return; }
     if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
     if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
     if (b.dataset.item) { S.item = b.dataset.item; save(); render(); var ib = panel.querySelector('[data-item="' + S.item + '"]'); if (ib) ib.focus(); return; }
