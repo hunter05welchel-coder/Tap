@@ -36,3 +36,15 @@ assets/raw/img/deco-bunny.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKv
 assets/raw/img/bn-aurora.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020433_dc32cd5c-c36e-4034-8004-8424a12f9f98.png
 assets/raw/img/bn-stars.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020435_d828362c-0f6e-4379-a35b-3941c758281a.png
 assets/raw/img/bn-fog.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020433_4172b66d-3126-4fd2-9aa3-e2843bd5b3fa.png
+assets/raw/img/bn-hearts.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020624_d7d65a84-c18b-4d74-aace-f8777c7269fc.png
+assets/raw/img/bn-synth.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020624_d4fbed26-3607-4503-9917-1a3ec6bdcfc8.png
+assets/raw/img/bn-holo.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020627_ae9f458d-a274-4da8-99a8-1d5caf0dc4e9.png
+assets/raw/img/bn-lava.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020624_4871e1c2-5b79-41a4-baa5-d38a929a860e.png
+assets/raw/img/bn-rain.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020625_047d45ab-8d08-4f0c-bccf-f8c46ae6082c.png
+assets/raw/img/bn-pixels.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020624_4c96da14-c5a7-4333-b2ae-4efc13f309e2.png
+assets/raw/img/bn-embers.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020850_b9bd919f-3181-4585-8621-f37a90616c12.png
+assets/raw/img/bn-sakura.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020849_4f148dd3-6bc7-4ea7-b7c7-bca1ebfed46c.png
+assets/raw/img/bn-ocean.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020849_4c3a8434-d2e0-4a03-bf69-76493bbf4cca.png
+assets/raw/img/bn-city.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020849_d3477caf-6b78-4b56-a948-edc0329329d5.png
+assets/raw/img/bn-marble.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020851_5bdac699-4cdd-4a1e-843f-86fa194c17a8.png
+assets/raw/img/bn-clouds.png https://d8j0ntlcm91z4.cloudfront.net/user_3JZaOQKvDPIfUqknDkYWxDInqxZ/hf_20261212_020851_b734edd1-82d6-40e4-a743-30588e26365d.png
