@@ -79,6 +79,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .note { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; animation: rise .4s var(--ease) both; font-size: 15.5px; color: var(--mute); }
 .note b { color: var(--ink); font-weight: 500; }
 .fams { display: flex; flex-wrap: wrap; gap: 8px; }
+.codebox { margin-top: 14px; }
+.codebox input { text-transform: uppercase; }
 .note.paused { margin-top: 0; border-color: rgba(240, 138, 122, .45); }
 .notifyrow { display: flex; gap: 8px; margin-top: 10px; }
 .notifyrow input { flex: 1; min-width: 0; margin: 0; }
@@ -462,6 +464,21 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var money = function (c) { return '$' + (c / 100).toFixed(2).replace(/\.00$/, ''); };
   var CASHTAG = 'sadrider07', payLink = function (cents) { return 'https://cash.app/$' + CASHTAG + '/' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)); };   // amount filled in; the order number goes in the note
 
+  // A discount or gift code, or a friend's link (kept on this phone by the menu script). Checked with the server, which
+  // checks it again when the order is sent.
+  function codeBox() {
+    if (FOUNDER()) return '';
+    if (!S.code) { try { var rf = localStorage.getItem('ew.ref'); if (rf && !S.codeTried) { S.code = rf; S.codeTried = true; setTimeout(checkCode, 0); } } catch (e) { } }
+    return '<div class="codebox">' + (S.codeInfo ? '<p class="sub" style="margin:0"><b>' + esc(S.code) + '</b> · ' + esc(S.codeInfo.label) + (S.codeInfo.off ? ', ' + money(S.codeInfo.off) + ' off this order' : '') + ' <button class="tx" type="button" data-act="codeoff">Remove</button></p>'
+      : '<label for="f-code">Discount or gift code <span class="opt">(optional)</span></label><div class="notifyrow"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="' + esc(S.code || '') + '"><button class="btn line small" type="button" data-act="codeon">Apply</button></div>')
+      + (S.codeErr ? '<p class="err" style="margin-top:8px">' + esc(S.codeErr) + '</p>' : '') + '</div>';
+  }
+  function checkCode() {
+    var it = itemNow(), q = 'item=' + encodeURIComponent(it ? it.id : '') + '&qty=' + (parseInt(S.qty, 10) || 1) + '&plus=' + (F.isPlus(card().fx) ? 1 : 0) + '&credit=' + (USEFREE() ? 1 : 0) + '&email=' + encodeURIComponent((S.contact || {}).email || '');
+    if (!S.code) { S.codeInfo = null; S.codeErr = ''; return render(); }
+    return fetch('/api/codes/' + encodeURIComponent(S.code) + '?' + q, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That code didn\'t check out. Try again.'); return j; }); })
+      .then(function (j) { S.code = j.code; S.codeInfo = { label: j.label, off: j.off }; S.codeErr = ''; save(); render(); }, function (e) { S.codeInfo = null; S.codeErr = e.message; save(); render(); });
+  }
   // Ordering paused on the dev side: they can still build and save, just not send until it opens again.
   var SITE = {};
   (window.EtchwellSite || Promise.resolve({})).then(function (s) { SITE = s || {}; if (S.step === 3) render(); });
@@ -751,6 +768,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + (FREECARD() ? '<div class="note freecard"><label class="check"><input type="checkbox" id="f-usefree"' + (USEFREE() ? ' checked' : '') + '><span><b>Use my free card</b>' + (S.qty > 1 ? 'One of these is free; we\'ll charge for the rest.' : 'This ' + esc(itemNow().name) + ' is free.') + (FREEPLUS() ? ' Your free card includes Profile Plus, so your Plus styles are free too.' : '') + (ME.freeCards > 1 ? ' You have ' + ME.freeCards + ', and this uses one.' : '') + '</span></label></div>' : '')
         + (FOUNDER() ? '<div class="note"><b>This one\'s yours, so it\'s free.</b> It goes in your account like any order, Profile Plus included.</div>' : '')
         + (F.isPlus(card().fx) && !FOUNDER() && !(USEFREE() && FREEPLUS()) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
+        + codeBox()
         + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
@@ -762,7 +780,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, by cash or Cash App.</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.due ? '<div class="paybox"><a class="btn gold" href="' + payLink(S.due) + '" target="_blank" rel="noopener">Pay ' + money(S.due) + ' with Cash App</a><p class="sub">Put ' + esc(S.ref) + ' in the note. Or pay in cash when we meet.</p></div>' : '') + '<p class="sub">' + (S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.codeOff ? '<div class="note" style="text-align:left"><b>Your code took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.due ? '<div class="paybox"><a class="btn gold" href="' + payLink(S.due) + '" target="_blank" rel="noopener">Pay ' + money(S.due) + ' with Cash App</a><p class="sub">Put ' + esc(S.ref) + ' in the note. Or pay in cash when we meet.</p></div>' : '') + '<p class="sub">' + (S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
           : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }
@@ -842,6 +860,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (b.dataset.ring != null) { setFx('sr', b.dataset.ring); errMsg = ''; render(); refocus(b.dataset.ring ? '[data-ring="' + b.dataset.ring + '"]' : '#f-sr'); return; }
     if (b.dataset.song) { var sg = songCache[b.dataset.song]; setFx('au', 'a.' + b.dataset.song); stopTest(); render(); if (sg) refocus('#songpick .btn.gold'); return; }
     if (b.dataset.play) { playTest(b); return; }
+    if (b.dataset.act === 'codeon') { S.code = ((document.getElementById('f-code') || {}).value || '').trim().toUpperCase(); if (!S.code) { S.codeErr = 'Type the code first.'; return render(); } b.disabled = true; return checkCode(); }
+    if (b.dataset.act === 'codeoff') { if (S.code === (function () { try { return localStorage.getItem('ew.ref'); } catch (e) { return ''; } })()) try { localStorage.removeItem('ew.ref'); } catch (e) { } S.code = ''; S.codeInfo = null; S.codeErr = ''; save(); return render(); }
     if (b.dataset.act === 'notify') {
       var ne = (document.getElementById('f-notify') || {}).value || '';
       b.disabled = true;
@@ -879,14 +899,16 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (!String(c.name).trim()) { errMsg = 'Add your name so we know who to ask for.'; return render(); }
     if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so we can reach you.'; return render(); }
     if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
-    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', website: (document.getElementById('f-website') || {}).value || '' };
+    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', code: S.codeInfo ? S.code : '', website: (document.getElementById('f-website') || {}).value || '' };
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         sending = false; next.disabled = false;
+        if (!res.ok && res.j.badCode) { S.codeInfo = null; S.codeErr = res.j.error; errMsg = 'That code can\'t go on this order: ' + res.j.error + ' Remove it, or try another.'; return render(); }
         if (!res.ok) { if (res.j.paused) SITE.ordering = false; errMsg = res.j.paused ? '' : res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render(); }
         if (res.j.claim) { try { var cl = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(cl)) cl = []; cl.push(res.j.claim); localStorage.setItem('ew.claims', JSON.stringify(cl.slice(-20))); } catch (e) { } }
-        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0 }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); save(); go(4);
+        if (res.j.codeOff) try { if (localStorage.getItem('ew.ref') === S.code) localStorage.removeItem('ew.ref'); } catch (e) { }
+        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, codeOff: res.j.codeOff || 0 }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); save(); go(4);
       })
       .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
   }

@@ -64,6 +64,12 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
 .snote .tx { font-style: normal; }
 .tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.reflink { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
+.reflink code { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); overflow-wrap: anywhere; font-size: 14px; }
+.rewards { margin-top: 14px; }
+.reward { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
+.reward b { color: var(--gold-2, #f0dca0); }
+.reward span { color: var(--mute, #aba28f); font-size: 14.5px; }
 .lostnote { margin: 6px 0 8px; padding-left: 10px; border-left: 2px solid rgba(240, 138, 122, .6); font-style: italic; }
 .lostbox { margin: 12px 0 4px; padding: 14px 16px; border: 1px solid rgba(240, 138, 122, .5); border-radius: 14px; background: rgba(240, 138, 122, .08); }
 .paynow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
@@ -307,6 +313,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
       + (plans.some(function (p) { return p.active; }) ? '' : '<div class="plan"><div><b>Etchwell Plus</b><small>Unlimited changes to all your tags.</small></div></div><div class="plan"><div><b>Shop plan</b><small>For counter stands and stickers: change your menu, Wi-Fi or specials any time, and worn stickers replaced.</small></div></div><div class="plan"><div><b>Tag care</b><small>Replacements after the first year, and a new one if you lose it.</small></div></div>')
       + '<p class="hint">Want a plan, or more time on one? Text us at <a href="sms:' + SMS + '">' + PHONE + '</a> and pay in cash or by Cash App.</p><div class="acts"><a class="btn line sm" href="/plans/">See plans and prices</a></div></div>';
+    // invite a friend: they get money off their first order, and so do you once it's paid
+    var cd = d.codes;
+    if (cd && cd.referral) {
+      var off = money(cd.referral.off), link = location.origin + '/?ref=' + cd.referral.code, rw = (cd.rewards || []).filter(function (x) { return !x.used; });
+      h += '<h2 id="codes">Invite a friend</h2><div class="box"><p class="hint" style="margin-top:0">Send a friend your link. They get ' + off + ' off their first order, and once it\'s paid you get ' + off + ' off your next one.</p>'
+        + '<div class="reflink"><code>' + esc(link.replace(/^https?:\/\//, '')) + '</code><button class="btn gold sm" type="button" data-refshare="' + esc(link) + '">Share my link</button></div>'
+        + (cd.referral.friends ? '<p class="hint">' + cd.referral.friends + (cd.referral.friends === 1 ? ' friend has' : ' friends have') + ' ordered with it so far.</p>' : '')
+        + (rw.length ? '<div class="rewards">' + rw.map(function (x) { return '<div class="reward"><b>' + money(x.off) + ' off</b><span>Code <code>' + esc(x.code) + '</code> · ' + esc(x.note) + '</span></div>'; }).join('') + '<p class="hint">Type the code in Build your card when you order, and it comes off.</p></div>' : '') + '</div>';
+    }
     // details
     h += '<h2>Your details</h2><form class="box" id="f-me"><label for="m-name" style="margin-top:0">Name</label><input type="text" id="m-name" value="' + esc(me.name) + '" autocomplete="name" required><label for="m-phone">Phone</label><input type="tel" id="m-phone" value="' + esc(me.phone) + '" autocomplete="tel"><p class="hint">To change your email, call or text us.</p><div class="acts"><button class="btn line sm" type="submit">Save</button></div></form>'
       + '<form class="box" id="f-pass"><label for="p-cur" style="margin-top:0">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required><label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn line sm" type="submit">Change password</button></div></form>'
@@ -400,6 +415,11 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'linkask') { S.linkAsk = true; S.err = ''; return signedOut(); }
     if (a === 'back') { S.forgot = false; S.linkAsk = false; S.linkSent = false; S.err = ''; return signedOut(); }
     if (a === 'retry') return load();
+    if (d.refshare) {
+      var sl = d.refshare, msg = 'Get money off your first Etchwell tap card with my link: ' + sl;
+      if (navigator.share) return navigator.share({ title: 'Etchwell', text: msg, url: sl }).catch(function () { });
+      return (navigator.clipboard ? navigator.clipboard.writeText(sl) : Promise.reject()).then(function () { toast('Link copied. Paste it to a friend.'); }, function () { prompt('Copy your link:', sl); });
+    }
     if (a === 'setupyes') { b.disabled = true; return setupTag(); }
     if (a === 'setupnotme') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = ''; S.err = ''; S.tab = 'signup'; signedOut(); });   // the tag waits: their own account comes next
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });

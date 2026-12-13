@@ -301,7 +301,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var STATUS = { todo: 'To make', made: 'Made', done: 'Delivered' };
   var RSTATUS = { new: 'New', doing: 'In progress', done: 'Done', dismissed: 'Dismissed' };
   var P = {
-    faq: '<path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M10 9.3a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14.3v.2"/>', inbox: '<path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/>',
+    codes: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.6"/>', faq: '<path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M10 9.3a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14.3v.2"/>', inbox: '<path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/>',
     today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', requests: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     cards: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>', money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18"/>',
     stock: '<path d="M3.5 8.5L12 4l8.5 4.5L12 13z"/><path d="M3.5 8.5v7L12 20l8.5-4.5v-7"/><path d="M12 13v7"/>',
@@ -404,9 +404,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500 };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -427,7 +427,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Stickers'], ['inbox', 'Inbox'], ['faq', 'Q&A'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Stickers'], ['inbox', 'Inbox'], ['faq', 'Q&A'], ['codes', 'Codes', 1], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><button class="railsearch" type="button" data-act="search">' + ic('search') + '<span>Search everything</span><kbd>/</kbd></button><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -566,6 +566,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return head('<span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i>' + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + '</span>' : ''))
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
+      + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
       + (r.toApply ? '<div class="box"><b>' + (r.item === 'plus' ? 'Profile Plus for their page' : 'A change they made themselves') + '</b><div class="small">' + (r.item === 'plus' ? 'The styles they picked are attached. ' : 'What they want is attached, ready to go. ') + 'Once they\'ve paid ' + money(r.price || 0) + ', put it on their tag.</div><div class="acts"><button class="btn gold" type="button" data-apply="' + r.id + '">Put it on their tag</button></div></div>' : '')
@@ -885,6 +886,32 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (x.email ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
       + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-msgdone="' + x.id + '" data-on="' + (x.doneAt ? '' : '1') + '">' + (x.doneAt ? 'Move back to To answer' : 'Mark as answered') + '</button></div>';
   }
+  // ---------------------------------------------------------------- Codes: discount, gift and referral codes
+  function codeWhat(x) { return x.kind === 'gift' ? 'Gift code · ' + money(x.balance) + ' left of ' + money(x.offCents) : x.kind === 'referral' ? (x.account ? x.account.name + '\'s friend link' : 'Friend link') + ' · ' + money(x.offCents) + ' off a first order' : x.kind === 'reward' ? (x.account ? x.account.name + '\'s reward' : 'Reward') + ' · ' + money(x.offCents) + ' off' : x.offPct ? x.offPct + '% off' : money(x.offCents) + ' off'; }
+  function codesView() {
+    var list = S.d.codes || [], groups = [['YOUR CODES', 'promo'], ['GIFT CODES', 'gift'], ['FRIEND LINKS USED', 'referral'], ['REWARDS EARNED', 'reward']];
+    var row = function (x) { return '<button class="row" type="button" data-open="code:' + esc(x.code) + '"' + cur('code:' + x.code) + '><span class="rt"><b>' + esc(x.code) + (x.active ? '' : ' · off') + '</b><small>' + esc(codeWhat(x) + ' · used ' + x.uses + (x.usesMax ? ' of ' + x.usesMax : '') + (x.endsAt ? ' · ends ' + day(x.endsAt) : '')) + '</small></span></button>'; };
+    return '<p class="sub lead">Codes people type in Build your card. Every account also has a friend link: the friend gets ' + money(S.d.referralOff) + ' off their first order, and once it\'s paid the account gets a ' + money(S.d.referralOff) + ' code.</p>'
+      + '<div class="acts"><button class="btn gold" type="button" data-open="code:new">' + ic('plus') + 'Make a code</button><button class="btn line" type="button" data-refoff>Friend link: ' + money(S.d.referralOff) + ' each</button></div>'
+      + groups.map(function (g) { var l = list.filter(function (x) { return x.kind === g[1]; }); return l.length ? '<h3>' + g[0] + '</h3><div class="rows">' + l.map(row).join('') + '</div>' : ''; }).join('')
+      + (list.length ? '' : '<div class="empty">' + ic('tag') + 'No codes yet. Make one for a deal, or a gift code to sell.</div>');
+  }
+  function codeNew() {
+    var kind = S.codeKind || 'promo';
+    return head('<span>New code</span>') + '<h2>Make a code</h2><div class="fams" role="group" aria-label="Kind of code" style="margin-bottom:10px"><button class="fam" type="button" data-codekind="promo" aria-pressed="' + (kind === 'promo') + '">Discount</button><button class="fam" type="button" data-codekind="gift" aria-pressed="' + (kind === 'gift') + '">Gift code</button></div>'
+      + '<form data-form="code" data-kind="' + kind + '" novalidate><p class="small" style="margin-top:0">' + (kind === 'gift' ? 'Sell it in person. It\'s worth an amount; whatever an order doesn\'t use stays on it for next time.' : 'Money or a percent off an order. One use per person unless you say otherwise.') + '</p>'
+      + '<label for="cd-code">Code</label><div class="acts" style="margin-top:6px"><input type="text" id="cd-code" name="code" maxlength="24" autocapitalize="characters" spellcheck="false" style="flex:1;text-transform:uppercase" placeholder="' + (kind === 'gift' ? 'GIFT-25' : 'SUMMER') + '"><button class="btn line" type="button" data-codegen>Make one up</button></div>'
+      + (kind === 'gift' ? '<label for="cd-amt">Worth ($)</label><input type="text" id="cd-amt" name="amt" inputmode="decimal" placeholder="25">'
+        : '<label for="cd-amt">How much off</label><input type="text" id="cd-amt" name="amt" placeholder="5 for $5 off, or 10% for a percent"><label for="cd-max">How many times it can be used <span style="opacity:.7">(optional)</span></label><input type="text" id="cd-max" name="max" inputmode="numeric" placeholder="No limit"><label class="check"><input type="checkbox" name="once" checked><span>Once per person</span></label>')
+      + '<label for="cd-end">Ends <span style="opacity:.7">(optional)</span></label><input type="date" id="cd-end" name="end"><label for="cd-note">Note <span style="opacity:.7">(only you see it)</span></label><input type="text" id="cd-note" name="note" maxlength="200" placeholder="' + (kind === 'gift' ? 'Sold to Ann for $25 cash' : 'Spring deal') + '">'
+      + '<div class="err" id="cd-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Make it</button></div></form>';
+  }
+  function codeDetail(x) {
+    return head('<span>' + esc(x.kind === 'gift' ? 'Gift code' : x.kind === 'referral' ? 'Friend link' : x.kind === 'reward' ? 'Reward' : 'Code') + '</span><i class="chip ' + (x.active ? 'ok' : 'mute') + '">' + (x.active ? 'On' : 'Off') + '</i>') + '<h2>' + esc(x.code) + '</h2><div class="line2">' + esc(codeWhat(x)) + '</div>'
+      + '<div class="box">Used ' + x.uses + (x.usesMax ? ' of ' + x.usesMax : '') + ' times' + (x.once ? ', once per person' : '') + (x.endsAt ? '. Ends ' + day(x.endsAt) : '') + '.' + (x.note ? '<div class="small">' + esc(x.note) + '</div>' : '') + (x.account ? '<div class="small"><button class="inl" type="button" data-open="cust:' + x.account.id + '">' + esc(x.account.name) + '\'s account</button></div>' : '') + '</div>'
+      + (x.used.length ? '<h3>USED ON</h3><div class="rows">' + x.used.map(function (u) { return '<button class="row" type="button" data-open="req:' + u.requestId + '"><span class="rt"><b>' + esc(u.ref + (u.name ? ' · ' + u.name : '')) + '</b><small>' + esc(money(u.off) + ' off · ' + day(u.at) + (u.rewarded ? ' · reward sent' : '')) + '</small></span></button>'; }).join('') + '</div>' : '')
+      + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-codeon="' + esc(x.code) + '" data-on="' + (x.active ? '' : '1') + '">' + (x.active ? 'Switch it off' : 'Switch it on') + '</button>' + (x.uses ? '' : '<button class="btn line bad" type="button" data-codedel="' + esc(x.code) + '">Delete</button>') + '</div>';
+  }
   // ---------------------------------------------------------------- Q&A: the Questions page
   function faqView() {
     var list = S.d.faqs || [], topics = [], by = {};
@@ -1058,7 +1085,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
   }
 
-  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, stock: stockView, customers: customersView, deals: dealsView, covers: coversView, inbox: inboxView, faq: faqView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, stock: stockView, customers: customersView, deals: dealsView, covers: coversView, inbox: inboxView, faq: faqView, codes: codesView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
   var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList, customers: customersList };
 
   // ---------------------------------------------------------------- the detail panel / sheet
@@ -1074,6 +1101,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (k === 'search') return head('<span>Search</span>') + '<h2>Search everything</h2><input type="search" id="gs-q" placeholder="Name, number, phone or email" autocomplete="off" value="' + esc(S.gq || '') + '" aria-label="Search everything"><div id="gs-res">' + searchResults(S.gq || '') + '</div>';
     if (k === 'neworder') return head('') + orderForm(null);
     if (k === 'msg' && (x = find(S.d.messages, 'id', id))) return msgDetail(x);
+    if (k === 'code' && id === 'new') return codeNew();
+    if (k === 'code' && (x = find(S.d.codes, 'code', id))) return codeDetail(x);
     if (k === 'faq' && id === 'new') return faqDetail(null);
     if (k === 'faq' && (x = find(S.d.faqs, 'id', id))) return faqDetail(x);
     if (k === 'addperson') return addPersonDetail();
@@ -1203,6 +1232,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/messages/' + form.dataset.id + '/reply', { text: rt }).then(function () { return act(Promise.resolve(), 'Reply sent'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('rp-err', er.message); });
     }
+    if (kind === 'code') {
+      var ck = form.dataset.kind, ca = form.elements.amt.value.trim(), cb = { kind: ck, code: form.elements.code.value.trim().toUpperCase(), note: form.elements.note.value, endsAt: form.elements.end.value ? new Date(form.elements.end.value + 'T23:59:59').getTime() : null };
+      if (!/^[A-Z0-9-]{3,24}$/.test(cb.code)) return formErr('cd-err', 'A code is 3 to 24 letters or numbers, like SUMMER or GIFT-25.');
+      if (/%$/.test(ca) && ck === 'promo') cb.offPct = parseInt(ca, 10); else cb.offCents = Math.round(parseFloat(ca.replace(/^\$/, '')) * 100);
+      if (!(cb.offPct > 0 || cb.offCents > 0)) return formErr('cd-err', ck === 'gift' ? 'Enter what it\'s worth, like 25.' : 'Enter how much off, like 5 or 10%.');
+      if (ck === 'promo') { cb.usesMax = form.elements.max.value.trim() ? parseInt(form.elements.max.value, 10) : null; cb.once = form.elements.once.checked; }
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/codes', cb).then(function (j) { S.pendingOpen = 'code:' + j.code.code; return act(Promise.resolve(), 'Code ' + j.code.code + ' made'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('cd-err', er.message); });
+    }
     if (kind === 'faq') {
       var fb = { topic: form.elements.topic.value, q: form.elements.q.value, a: form.elements.a.value, product: form.elements.product.value, hidden: form.elements.hidden.checked };
       if (!fb.q.trim()) return formErr('fq-err', 'Write the question.'); if (!fb.a.trim()) return formErr('fq-err', 'Write the answer.');
@@ -1328,6 +1366,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
     if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
+    if (d.codekind) { S.codeKind = d.codekind; return renderDetail(); }
+    if (d.codegen !== undefined) { var cg = $('cd-code'), ab = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', rnd = ''; for (var ci = 0; ci < 5; ci++) rnd += ab.charAt(Math.floor(Math.random() * ab.length)); cg.value = ((S.codeKind || 'promo') === 'gift' ? 'GIFT-' : 'SAVE-') + rnd; return; }
+    if (d.codeon) { b.disabled = true; return act(api('PUT', '/api/codes/' + d.codeon, { active: !!d.on }), d.on ? 'Code switched on' : 'Code switched off'); }
+    if (d.codedel) { b.disabled = true; return act(api('DELETE', '/api/codes/' + d.codedel), 'Code deleted').then(function () { closeDetail(); }); }
+    if (d.refoff !== undefined) {
+      var ro = prompt('How much off for a friend, and for whoever shared the link? (dollars)', String(S.d.referralOff / 100));
+      if (ro === null) return; var rc = Math.round(parseFloat(ro) * 100);
+      return act(api('PUT', '/api/codes-referral', { offCents: rc }), 'Friend links: ' + money(rc) + ' each');
+    }
     if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
     if (d.faqdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/faqs/' + d.faqdel), 'Question deleted').then(function () { closeDetail(); }); }
     if (d.faqmove) {

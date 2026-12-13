@@ -530,7 +530,9 @@ export const accountMixin = {
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
-    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans };
+    const codes = { referral: { code: this.referralCode(me.id), off: this.referralOff(), friends: (this.row("SELECT COUNT(*) AS n FROM code_uses u JOIN codes c ON c.code = u.code WHERE c.kind = 'referral' AND c.customer = ? AND u.rewarded_at IS NOT NULL", me.id) || {}).n },
+      rewards: this.rows("SELECT * FROM codes WHERE kind = 'reward' AND customer = ? ORDER BY created_at DESC", me.id).map(x => ({ code: x.code, off: x.off_cents, used: x.uses >= (x.uses_max || 1), note: x.note, at: x.created_at })) };
+    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)

@@ -34,7 +34,7 @@ const call = (method, path, body, key) => fetch(BASE + path, { method, headers: 
   await p.click('[data-act=continue]'); await until(/Good (morning|afternoon|evening), Hunter/);
   assert.deepStrictEqual((await p.locator('#tabbar button').allInnerTexts()).map(t => t.trim()), ['Today', 'Requests', 'Orders', 'Money', 'More'], 'phone tab bar');
   await p.click('#tabbar [data-act=more]'); await sheetOpen();
-  assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(t => t.split('\n')[0].trim()), ['Cards', 'Stock', 'Accounts', 'Deals', 'Stickers', 'Inbox', 'Q&A', 'Team', 'Activity', 'Settings', 'Refresh', 'Copy my key', 'Sign out']);
+  assert.deepStrictEqual((await p.locator('#detail .menu button').allInnerTexts()).map(t => t.split('\n')[0].trim()), ['Cards', 'Stock', 'Accounts', 'Deals', 'Stickers', 'Inbox', 'Q&A', 'Codes', 'Team', 'Activity', 'Settings', 'Refresh', 'Copy my key', 'Sign out']);
   await close();
   assert.ok((await call('POST', '/api/setup', { name: 'Mallory' })).error.length > 0, 'setup closes for good');
 

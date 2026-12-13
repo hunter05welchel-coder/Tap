@@ -117,6 +117,9 @@
   }
   window.EtchwellNav = { back: goBack, open: open, close: close };
 
+  // A friend's link (?ref=CODE): kept on this phone, so their discount is waiting in Build your card.
+  var ref = /[?&]ref=([A-Za-z0-9-]{3,24})/.exec(location.search);
+  if (ref) try { localStorage.setItem('ew.ref', ref[1].toUpperCase()); } catch (e) { }
   // What the site is saying today: the announcement, whether ordering is open, and how many are here (shown at 5 or
   // more). Other scripts on the page (Build your card) share the same answer through window.EtchwellSite.
   var site = window.EtchwellSite = fetch('/api/site', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });

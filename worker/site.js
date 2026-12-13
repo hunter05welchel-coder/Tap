@@ -30,6 +30,8 @@ export function siteMixin(h) {
         CREATE TABLE IF NOT EXISTS notify (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, created_at INTEGER NOT NULL, sent_at INTEGER);
         CREATE INDEX IF NOT EXISTS notify_kind ON notify (kind, sent_at);
         CREATE TABLE IF NOT EXISTS faqs (id INTEGER PRIMARY KEY AUTOINCREMENT, topic TEXT NOT NULL, q TEXT NOT NULL, a TEXT NOT NULL, product TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, kind TEXT NOT NULL, off_cents INTEGER NOT NULL DEFAULT 0, off_pct INTEGER NOT NULL DEFAULT 0, balance INTEGER, uses_max INTEGER, uses INTEGER NOT NULL DEFAULT 0, once INTEGER NOT NULL DEFAULT 1, ends_at INTEGER, customer INTEGER, note TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, created_by INTEGER);
+        CREATE TABLE IF NOT EXISTS code_uses (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, request_id INTEGER NOT NULL, customer INTEGER, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', off INTEGER NOT NULL, at INTEGER NOT NULL, rewarded_at INTEGER);
         CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, customer INTEGER, created_at INTEGER NOT NULL, read_at INTEGER, done_at INTEGER, replied_at INTEGER, reply TEXT NOT NULL DEFAULT '');
       `);
       // the Q&A starts with what the site already says; edit it all on the dev side
@@ -38,6 +40,76 @@ export function siteMixin(h) {
         FAQ_START.forEach((x, i) => this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', x[0], x[1], x[2], x[3] || '', i, now, now));
         this.putSetting('faqSeeded', true);
       }
+    },
+    // ---- discount codes: your own (promo), gift codes with a balance, each account's referral code, and the $5
+    // rewards referrals earn. A code is held by an order when it's sent, and given back if the order is dismissed.
+    referralOff() { return this.setting('referralOff', 500); },
+    referralCode(customerId) {
+      const have = this.row("SELECT code FROM codes WHERE kind = 'referral' AND customer = ?", customerId);
+      if (have) return have.code;
+      const c = this.row('SELECT name FROM customers WHERE id = ?', customerId) || { name: 'friend' };
+      const stem = (c.name.split(/\s+/)[0] || 'FRIEND').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8) || 'FRIEND';
+      let code; do { code = stem + h.randomCode(4); } while (this.row('SELECT code FROM codes WHERE code = ?', code));
+      this.sql.exec("INSERT INTO codes (code, kind, off_cents, customer, created_at, once) VALUES (?, 'referral', 0, ?, ?, 1)", code, customerId, Date.now());
+      return code;
+    },
+    codeLabel(x, off) { return x.kind === 'gift' ? 'Gift code: $' + (off / 100).toFixed(off % 100 ? 2 : 0) + ' off' : x.off_pct ? x.off_pct + '% off' : '$' + ((x.kind === 'referral' ? this.referralOff() : x.off_cents) / 100).toFixed(0) + ' off'; },
+    // Can this code go on this order? { ok, off, label } or { why }
+    checkCode(raw, o) {
+      const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+      const x = /^[A-Z0-9-]{3,24}$/.test(code) ? this.row('SELECT * FROM codes WHERE code = ?', code) : null;
+      if (!x || !x.active) return { why: 'We don\'t have a code called ' + (code || 'that') + '. Check the spelling.' };
+      if (x.ends_at && x.ends_at < Date.now()) return { why: 'That code has ended.' };
+      if (x.uses_max != null && x.uses >= x.uses_max) return { why: 'That code has been used up.' };
+      if (x.kind === 'gift' && !(x.balance > 0)) return { why: 'That gift code has been spent.' };
+      if (o.founder) return { why: 'Your own orders are free already.' };
+      if (o.credit) return { why: 'Your free card covers this one, so the code isn\'t needed. Keep it for another order.' };
+      const em = String(o.email || '').toLowerCase(), digits = String(o.phone || '').replace(/[^0-9]/g, '');
+      const usedBy = (sql, ...a) => this.row('SELECT 1 AS x FROM code_uses u WHERE u.code = ? AND (' + sql + ')', x.code, ...a);
+      if (x.kind === 'reward' && (!o.customer || o.customer !== x.customer)) return { why: 'That code belongs to someone\'s account. Log in to the account it\'s in to use it.' };
+      if (x.kind === 'referral') {
+        if (o.customer && o.customer === x.customer) return { why: 'That\'s your own link. Share it: your friend gets ' + this.codeLabel(x) + ', and you get the same once they\'ve paid.' };
+        const before = o.customer && this.row("SELECT 1 AS x FROM requests WHERE customer = ? AND status <> 'dismissed'", o.customer)
+          || em && this.row("SELECT 1 AS x FROM requests WHERE lower(contact_email) = ? AND status <> 'dismissed'", em)
+          || digits.length >= 7 && this.rows("SELECT contact_phone FROM requests WHERE status <> 'dismissed' AND contact_phone <> ''").some(r => r.contact_phone.replace(/[^0-9]/g, '').endsWith(digits.slice(-10)));
+        if (before) return { why: 'A friend\'s link is for a first order, and you\'ve ordered before.' };
+      }
+      if (x.once && (o.customer && usedBy('u.customer = ?', o.customer) || em && usedBy('lower(u.email) = ?', em))) return { why: 'You\'ve used that code already.' };
+      const total = Math.max(0, o.total || 0);
+      const off = x.kind === 'gift' ? Math.min(x.balance, total) : x.off_pct ? Math.round(total * x.off_pct / 100) : Math.min(x.kind === 'referral' ? this.referralOff() : x.off_cents, total);
+      return { ok: true, code: x.code, kind: x.kind, off, label: this.codeLabel(x, x.kind === 'gift' ? x.balance : off) };
+    },
+    useCode(chk, requestId, o) {
+      this.sql.exec('INSERT INTO code_uses (code, request_id, customer, email, phone, off, at) VALUES (?, ?, ?, ?, ?, ?, ?)', chk.code, requestId, o.customer || null, String(o.email || '').toLowerCase(), String(o.phone || ''), chk.off, Date.now());
+      this.sql.exec('UPDATE codes SET uses = uses + 1, balance = CASE WHEN kind = \'gift\' THEN balance - ? ELSE balance END WHERE code = ?', chk.off, chk.code);
+      this.sql.exec('UPDATE requests SET code = ?, code_off = ? WHERE id = ?', chk.code, chk.off, requestId);
+    },
+    releaseCode(r) {   // the order was dismissed: the code (and a gift code's money) goes back
+      if (!r || !r.code) return;
+      const u = this.row('SELECT * FROM code_uses WHERE request_id = ? AND code = ?', r.id, r.code);
+      if (u) { this.sql.exec('DELETE FROM code_uses WHERE id = ?', u.id); this.sql.exec('UPDATE codes SET uses = MAX(0, uses - 1), balance = CASE WHEN kind = \'gift\' THEN balance + ? ELSE balance END WHERE code = ?', u.off, r.code); }
+      this.sql.exec('UPDATE requests SET code = NULL, code_off = NULL WHERE id = ?', r.id);
+    },
+    // A friend's first order is paid: the person who shared the link gets their reward code, once.
+    rewardReferral(requestId) {
+      const r = requestId && this.row('SELECT * FROM requests WHERE id = ?', requestId);
+      const x = r && r.code && this.row("SELECT * FROM codes WHERE code = ? AND kind = 'referral'", r.code);
+      const u = x && this.row('SELECT * FROM code_uses WHERE request_id = ? AND code = ? AND rewarded_at IS NULL', r.id, x.code);
+      if (!u || !x.customer) return null;
+      let code; do { code = 'THANKS' + h.randomCode(5); } while (this.row('SELECT code FROM codes WHERE code = ?', code));
+      const off = this.referralOff(), now = Date.now();
+      this.sql.exec("INSERT INTO codes (code, kind, off_cents, uses_max, once, customer, note, created_at) VALUES (?, 'reward', ?, 1, 1, ?, ?, ?)", code, off, x.customer, 'For referring ' + (r.contact_name || 'a friend'), now);
+      this.sql.exec('UPDATE code_uses SET rewarded_at = ? WHERE id = ?', now, u.id);
+      const who = this.row('SELECT * FROM customers WHERE id = ?', x.customer);
+      if (who) this.later(this.tell(who, 'You earned $' + (off / 100).toFixed(0) + ' off', (r.contact_name || 'Your friend') + '\'s order is paid, so your next card is $' + (off / 100).toFixed(0) + ' off. Your code ' + code + ' is in your account.', '/account/#codes'));
+      this.log(null, 'account', (who ? who.name : 'Someone') + ' earned a $' + (off / 100).toFixed(0) + ' code for referring ' + (r.contact_name || 'a friend'), 'R' + r.id);
+      return code;
+    },
+    codeOut(x) {
+      const uses = this.rows('SELECT u.request_id, u.off, u.at, u.rewarded_at, r.contact_name FROM code_uses u LEFT JOIN requests r ON r.id = u.request_id WHERE u.code = ? ORDER BY u.id DESC LIMIT 50', x.code);
+      const c = x.customer ? this.row('SELECT id, name FROM customers WHERE id = ?', x.customer) : null;
+      return { code: x.code, kind: x.kind, offCents: x.kind === 'referral' ? this.referralOff() : x.off_cents, offPct: x.off_pct, balance: x.balance, usesMax: x.uses_max, uses: x.uses, once: !!x.once, endsAt: x.ends_at, note: x.note, active: !!x.active, createdAt: x.created_at,
+        account: c ? { id: c.id, name: c.name } : null, used: uses.map(u => ({ ref: 'R-' + String(u.request_id).padStart(4, '0'), requestId: u.request_id, off: u.off, at: u.at, name: u.contact_name || '', rewarded: !!u.rewarded_at })) };
     },
     faqOut(x) { return { id: x.id, topic: x.topic, q: x.q, a: x.a, product: x.product, hidden: !!x.hidden, sort: x.sort }; },
     messageOut(x) {
@@ -79,6 +151,15 @@ export function siteMixin(h) {
         const live = this.live || (this.live = new Map());
         if (live.size < 5000 || live.has(id)) live.set(id, { page, at: Date.now() });
         return J({ ok: true });
+      }
+      // a code typed in Build your card: is it good, and how much off?
+      let cm = /^\/api\/codes\/([A-Za-z0-9-]{1,24})$/.exec(path);
+      if (method === 'GET' && cm) {
+        const who = await this.customer(request), item = str(url.searchParams.get('item'), 30), qty = Math.max(1, Math.min(99, Number(url.searchParams.get('qty')) || 1));
+        const prod = this.settings().products.find(p => p.id === item), plusProd = this.settings().products.find(p => p.id === 'plus');
+        const total = prod ? prod.now * qty + (url.searchParams.get('plus') === '1' ? (plusProd ? plusProd.now : 500) : 0) : 0;
+        const chk = this.checkCode(cm[1], { customer: who ? who.id : null, email: url.searchParams.get('email') || (who ? who.email : ''), total, founder: !!who && who.id === this.ownerAccount(), credit: url.searchParams.get('credit') === '1' });
+        return chk.ok ? J({ code: chk.code, kind: chk.kind, off: chk.off, label: chk.label }) : F(400, chk.why);
       }
       if (method === 'GET' && path === '/api/faq') return J({ faqs: this.rows('SELECT * FROM faqs WHERE hidden = 0 ORDER BY sort, id').map(x => this.faqOut(x)) });
       // the contact form: lands in the dev side's inbox, with an alert
@@ -144,6 +225,40 @@ export function siteMixin(h) {
           return J({ faq: this.faqOut(this.row('SELECT * FROM faqs WHERE id = ?', x.id)) });
         }
         return F(405, 'That can\'t be done to a question');
+      }
+      // ---- discount codes
+      if (method === 'GET' && path === '/api/codes') return J({ codes: this.rows("SELECT * FROM codes WHERE kind <> 'referral' OR uses > 0 ORDER BY created_at DESC LIMIT 500").map(x => this.codeOut(x)), referralOff: this.referralOff() });
+      m = /^\/api\/codes(?:\/([A-Z0-9-]{3,24}))?$/.exec(path);
+      if (m && method !== 'GET') {
+        if (!owner) return F(403, 'Only the owner can make or change codes');
+        const b = await readJson() || {};
+        if (method === 'POST' && !m[1]) {
+          const kind = b.kind === 'gift' ? 'gift' : 'promo', code = str(b.code, 24).toUpperCase().replace(/\s+/g, '');
+          if (!/^[A-Z0-9-]{3,24}$/.test(code)) return F(400, 'A code is 3 to 24 letters or numbers, like SUMMER or GIFT-25.');
+          if (this.row('SELECT code FROM codes WHERE code = ?', code)) return F(400, 'There\'s a code called ' + code + ' already.');
+          const cents = Math.round(Number(b.offCents) || 0), pct = Math.round(Number(b.offPct) || 0);
+          if (kind === 'gift' && !(cents >= 100 && cents <= 100000)) return F(400, 'Enter what the gift code is worth, like 25.');
+          if (kind === 'promo' && !(pct >= 1 && pct <= 100) && !(cents >= 50 && cents <= 100000)) return F(400, 'Enter how much off: dollars, like 5, or a percent, like 10%.');
+          const usesMax = b.usesMax ? Math.round(Number(b.usesMax)) : null, ends = b.endsAt ? Number(b.endsAt) : null;
+          if (usesMax !== null && !(usesMax >= 1 && usesMax <= 100000)) return F(400, 'How many times it can be used: a number, or leave it empty for no limit.');
+          this.sql.exec('INSERT INTO codes (code, kind, off_cents, off_pct, balance, uses_max, once, ends_at, note, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            code, kind, kind === 'gift' ? cents : pct ? 0 : cents, kind === 'gift' ? 0 : pct, kind === 'gift' ? cents : null, kind === 'gift' ? null : usesMax, kind === 'gift' ? 0 : b.once === false ? 0 : 1, ends, str(b.note, 200), Date.now(), me.id);
+          this.log(me.id, 'settings', 'Made the ' + (kind === 'gift' ? 'gift code ' + code + ' worth $' + (cents / 100).toFixed(2) : 'code ' + code), code);
+          return J({ code: this.codeOut(this.row('SELECT * FROM codes WHERE code = ?', code)) }, 201);
+        }
+        const x = m[1] && this.row('SELECT * FROM codes WHERE code = ?', m[1]);
+        if (!x) return F(404, 'There\'s no code called that');
+        if (method === 'PUT') { this.sql.exec('UPDATE codes SET active = ? WHERE code = ?', b.active ? 1 : 0, x.code); return J({ code: this.codeOut(this.row('SELECT * FROM codes WHERE code = ?', x.code)) }); }
+        if (method === 'DELETE') {
+          if (x.uses) return F(400, 'It\'s been used on an order, so switch it off instead.');
+          this.sql.exec('DELETE FROM codes WHERE code = ?', x.code); this.log(me.id, 'settings', 'Deleted the code ' + x.code); return J({ ok: true });
+        }
+      }
+      if (method === 'PUT' && path === '/api/codes-referral') {
+        if (!owner) return F(403, 'Only the owner can change this');
+        const b = await readJson() || {}, off = Math.round(Number(b.offCents));
+        if (!(off >= 100 && off <= 5000)) return F(400, 'Enter an amount from $1 to $50.');
+        this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
       if (method === 'GET' && path === '/api/messages') return J({ messages: this.rows('SELECT * FROM messages ORDER BY id DESC LIMIT 300').map(x => this.messageOut(x)) });
