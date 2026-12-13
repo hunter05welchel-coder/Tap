@@ -61,7 +61,7 @@ async function call(method, path, body, key, ip, cookie) {
   for (let i = 0; i < 3 && !(await p.$('#f-cname')); i++) await p.click('#next');
   await p.waitForSelector('.covers');
   assert.match(await p.innerText('#panel'), /The Card · free/); assert.match(await p.innerText('#panel'), /This one's yours, so it's free/);
-  assert.deepStrictEqual(await p.$$eval('.cov b', b => b.map(x => x.textContent)), ['Founder Yours', 'Onyx', 'Ivory', 'Slate', 'Aurora']);
+  assert.deepStrictEqual(await p.$$eval('.cov b', b => b.map(x => x.textContent)), ['Founder Yours', 'Onyx', 'Ivory', 'Slate', 'Sunset']);
   assert.strictEqual(await p.getAttribute('[data-cover="founder"]', 'aria-pressed'), 'true');
   await p.click('#next'); await p.waitForSelector('.done .ref');
   q = (await call('GET', '/api/requests', null, owner)).data.requests[0];
