@@ -84,6 +84,12 @@ i { font-style: normal; }
 
 /* ---------- today tiles */
 .tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.glance { margin-top: 12px; }
+.glrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gl b { font-size: 20px; color: var(--ink); }
+.glmore { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--mute); }
+.glmore b { color: var(--ink); }
 .tile { position: relative; overflow: hidden; padding: 15px 15px 14px; border-radius: 18px; border: 1px solid var(--hair); background: linear-gradient(160deg, #19181a, #121214); text-align: left; transition: transform .2s var(--ease), border-color .25s; }
 .tile:hover { border-color: var(--line); }
 .tile:active { transform: scale(.97); }
@@ -420,8 +426,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   window.addEventListener('hashchange', applyHash);
   function load() {
     var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 }), api('GET', '/api/reviews/all').catch(function () { return { reviews: [] }; }), owner() ? api('GET', '/api/stripe/status').catch(function () { return { connected: false }; }) : Promise.resolve(null), api('GET', '/api/paid-claims').catch(function () { return { claims: [] }; })];
+    calls.push(api('GET', '/api/glance').catch(function () { return { glance: null }; }));
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [], stripe: r[14], claims: r[15].claims || [] };
+      var gl = r[r.length - 1];
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [], stripe: r[14], claims: r[15].claims || [], glance: gl.glance };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -528,6 +536,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- Today
+  // Money at a glance: sold today, this week and this month; still owed; best sellers; cards given away
+  function glanceBox(g) {
+    if (!g) return '';
+    var cell = function (label, x) { return '<div class="gl"><span class="small">' + label + '</span><b>' + money(x.money) + '</b><span class="small">' + x.items + (x.items === 1 ? ' item' : ' items') + '</span></div>'; };
+    return '<div class="box glance"><div class="glrow">' + cell('Today', g.today) + cell('This week', g.week) + cell('This month', g.month) + '</div>'
+      + '<div class="glmore"><span>' + (g.owed > 0 ? '<b>' + money(g.owed) + '</b> still owed' + (g.owedCount ? ' on ' + g.owedCount + (g.owedCount === 1 ? ' order' : ' orders') : '') : 'Nothing owed') + '</span>'
+      + (g.best && g.best.length ? '<span>Best sellers this month: ' + g.best.map(function (b) { return esc(b.name) + ' ' + b.n; }).join(', ') + '</span>' : '')
+      + '<span>Given away free: ' + g.free.month + ' this month' + (g.free.all !== g.free.month ? ', ' + g.free.all + ' in all' : '') + '</span></div></div>';
+  }
   function todayView() {
     var reqOpen = S.d.requests.filter(function (r) { return r.status === 'new' || r.status === 'doing'; });
     var todo = S.d.sales.filter(function (x) { return x.status === 'todo'; }), unpaid = S.d.sales.filter(function (x) { return !x.paid; });
@@ -541,6 +558,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + tile(unpaid.length ? ' alert' : '', 'money', unpaid.reduce(function (n, x) { return n + x.price; }, 0), true, 'Not paid yet', 'orders:unpaid')
       + (owner() ? tile('', 'team', m.totals.owed, true, 'Owed by your team', 'money:') : tile(m.me.owes > 0 ? ' alert' : '', 'team', Math.max(0, m.me.owes), true, 'You owe ' + on, 'money:'))
       + '</div>';
+    html += glanceBox(S.d.glance);
     var wait = reqOpen.map(function (r) { return reqRow(r); }), seen = {};
     todo.concat(unpaid).forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; wait.push(orderRow(x)); } });
     // ordering paused: said first, with one tap to open it again

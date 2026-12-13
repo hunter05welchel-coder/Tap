@@ -83,6 +83,14 @@ const html = `<!doctype html>
 <meta name="theme-color" content="#0b0b0c">
 <title>Etchwell: tap cards, tags and stands</title>
 <meta name="description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap on any phone opens your own page.">
+<link rel="canonical" href="https://etchwelltap.com/shop/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Etchwell">
+<meta property="og:title" content="Etchwell: tap cards, tags and stands">
+<meta property="og:description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap on any phone opens your own page.">
+<meta property="og:url" content="https://etchwelltap.com/shop/">
+<meta property="og:image" content="https://etchwelltap.com/c/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../c/img/etchwell.svg">
 <style>
 @font-face { font-family: "Cormorant Garamond"; src: url(../c/cormorant.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }

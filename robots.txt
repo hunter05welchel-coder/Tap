@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /dev/
+Disallow: /account/
+Disallow: /pay/
+Disallow: /api/
+Disallow: /c/
+Disallow: /prank/
+
+Sitemap: https://etchwelltap.com/sitemap.xml

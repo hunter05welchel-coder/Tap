@@ -143,6 +143,29 @@ export function siteMixin(h) {
     giftOnTag(code) { return this.row("SELECT * FROM codes WHERE kind = 'gift' AND tag = ?", code); },
     giftsFor(customerId) { return this.rows("SELECT c.*, t.num FROM codes c LEFT JOIN cards t ON t.code = c.tag WHERE c.kind = 'gift' AND c.customer = ? AND c.tag IS NOT NULL AND c.active = 1 ORDER BY c.created_at", customerId).map(x => ({ code: x.code, amount: x.off_cents, left: x.balance, tag: x.tag, num: x.num || '' })); },
     newGiftCode() { let c; do { c = 'GIFT-' + h.randomCode(6).toUpperCase().replace(/[^A-Z0-9]/g, '7'); } while (this.row('SELECT 1 AS x FROM codes WHERE code = ?', c)); return c; },
+    // midnight in Daytona (New York time) for today, Monday this week and the 1st of this month
+    nyStarts(now) {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(now)).map(x => [x.type, x.value]));
+      const today = now - ((+parts.hour * 60 + +parts.minute) * 60 + +parts.second) * 1000 - (now % 1000);
+      const dow = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(parts.weekday);
+      const back = d => { let t = today - d * 86400000; const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)); if (h === 23) t += 3600000; else if (h === 1) t -= 3600000; return t; };   // daylight saving
+      return { today, week: back(dow), month: back(+parts.day - 1) };
+    },
+    glance(sellerId, now) {
+      const st = this.nyStarts(now), mine = sellerId ? ' AND seller = ' + Number(sellerId) : '';
+      const paid = this.rows('SELECT price, qty, product, paid_at FROM sales WHERE paid = 1 AND paid_at >= ?' + mine, Math.min(st.week, st.month));
+      const sum = from => { const xs = paid.filter(x => x.paid_at >= from); return { money: xs.reduce((a, x) => a + x.price, 0), items: xs.reduce((a, x) => a + (x.qty || 1), 0) }; };
+      // still owed: sales logged as not paid yet, and website orders with a total that haven't been paid
+      const unpaidSales = this.rows('SELECT id, price, request_id FROM sales WHERE paid = 0' + mine);
+      const owedOrders = sellerId ? [] : this.rows("SELECT * FROM requests WHERE status <> 'dismissed' ORDER BY id DESC LIMIT 400").filter(r => !this.orderPaid(r) && !unpaidSales.some(x => x.request_id === r.id)).map(r => this.orderDue(r) || 0);
+      const owed = unpaidSales.reduce((a, x) => a + x.price, 0) + owedOrders.reduce((a, x) => a + x, 0), owedCount = unpaidSales.length + owedOrders.filter(x => x > 0).length;
+      const best = {}; for (const x of paid) if (x.paid_at >= st.month && !['change', 'plus'].includes(x.product)) best[x.product] = (best[x.product] || 0) + (x.qty || 1);
+      const free = this.rows('SELECT COUNT(*) AS n, COALESCE(SUM(qty), 0) AS q FROM sales WHERE price = 0 AND created_at >= ?' + mine, st.month)[0] || { q: 0 };
+      const freeAll = this.rows('SELECT COALESCE(SUM(qty), 0) AS q FROM sales WHERE price = 0' + mine)[0] || { q: 0 };
+      return { today: sum(st.today), week: sum(st.week), month: sum(st.month), owed, owedCount,
+        best: Object.entries(best).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ name: this.productName(id), n })),
+        free: { month: free.q, all: freeAll.q } };
+    },
     codeOut(x) {
       const uses = this.rows('SELECT u.request_id, u.off, u.at, u.rewarded_at, r.contact_name FROM code_uses u LEFT JOIN requests r ON r.id = u.request_id WHERE u.code = ? ORDER BY u.id DESC LIMIT 50', x.code);
       const c = x.customer ? this.row('SELECT id, name FROM customers WHERE id = ?', x.customer) : null;
@@ -748,6 +771,9 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- money at a glance: what sold today, this week and this month, what customers still owe, best sellers and
+      // cards given away. The owner sees everyone's sales; someone on the team sees their own.
+      if (method === 'GET' && path === '/api/glance') return J({ glance: this.glance(owner ? null : me.id, Date.now()) });
       // ---- everything waiting on you, in one list (Tagsmith's Today; the dev side builds the same from its own data)
       if (method === 'GET' && path === '/api/today') {
         const ship = this.rows("SELECT * FROM requests WHERE ship_to IS NOT NULL AND status = 'done' AND shipped_at IS NULL ORDER BY id").map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), name: r.name, who: r.contact_name, to: JSON.parse(r.ship_to), cents: r.ship_cents || 0 }));
