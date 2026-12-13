@@ -43,6 +43,7 @@ export function siteMixin(h) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS message_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, message INTEGER NOT NULL, who TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS message_notes_msg ON message_notes (message, id)');
       for (const col of ['request_id INTEGER', 'last_at INTEGER']) try { this.sql.exec('ALTER TABLE messages ADD COLUMN ' + col); } catch (e) { /* already there */ }
+      try { this.sql.exec('ALTER TABLE codes ADD COLUMN tag TEXT'); } catch (e) { /* already there: a gift card's tag */ }
       // team orders: one buyer, a link for each person to fill in their own card, then one order and one payment
       this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer INTEGER NOT NULL, type TEXT NOT NULL, item TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL, sent_at INTEGER, cancelled_at INTEGER)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS team_slots (token TEXT PRIMARY KEY, team INTEGER NOT NULL, sort INTEGER NOT NULL, label TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL DEFAULT \'\', cover TEXT NOT NULL DEFAULT \'\', filled_at INTEGER, updated_at INTEGER, request_id INTEGER)');
@@ -83,7 +84,7 @@ export function siteMixin(h) {
       this.sql.exec("INSERT INTO codes (code, kind, off_cents, customer, created_at, once) VALUES (?, 'referral', 0, ?, ?, 1)", code, customerId, Date.now());
       return code;
     },
-    codeLabel(x, off) { return x.kind === 'gift' ? 'Gift code: $' + (off / 100).toFixed(off % 100 ? 2 : 0) + ' off' : x.off_pct ? x.off_pct + '% off' : '$' + ((x.kind === 'referral' ? this.referralOff() : x.off_cents) / 100).toFixed(0) + ' off'; },
+    codeLabel(x, off) { return x.kind === 'gift' && x.tag ? 'Gift card: $' + (off / 100).toFixed(off % 100 ? 2 : 0) + ' left' : x.kind === 'gift' ? 'Gift code: $' + (off / 100).toFixed(off % 100 ? 2 : 0) + ' off' : x.off_pct ? x.off_pct + '% off' : '$' + ((x.kind === 'referral' ? this.referralOff() : x.off_cents) / 100).toFixed(0) + ' off'; },
     // Can this code go on this order? { ok, off, label } or { why }
     checkCode(raw, o) {
       const code = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -91,7 +92,9 @@ export function siteMixin(h) {
       if (!x || !x.active) return { why: 'We don\'t have a code called ' + (code || 'that') + '. Check the spelling.' };
       if (x.ends_at && x.ends_at < Date.now()) return { why: 'That code has ended.' };
       if (x.uses_max != null && x.uses >= x.uses_max) return { why: 'That code has been used up.' };
-      if (x.kind === 'gift' && !(x.balance > 0)) return { why: 'That gift code has been spent.' };
+      if (x.kind === 'gift' && !(x.balance > 0)) return { why: x.tag ? 'That gift card has been spent.' : 'That gift code has been spent.' };
+      if (x.kind === 'gift' && x.tag && !x.customer) return { why: 'Tap the gift card first to put it in your account.' };
+      if (x.kind === 'gift' && x.tag && o.customer !== x.customer) return { why: 'That gift card is in someone\'s account. Log in to the account it\'s in to use it.' };
       if (o.founder) return { why: 'Your own orders are free already.' };
       if (o.credit) return { why: 'Your free card covers this one, so the code isn\'t needed. Keep it for another order.' };
       const em = String(o.email || '').toLowerCase(), digits = String(o.phone || '').replace(/[^0-9]/g, '');
@@ -135,11 +138,16 @@ export function siteMixin(h) {
       this.log(null, 'account', (who ? who.name : 'Someone') + ' earned a $' + (off / 100).toFixed(0) + ' code for referring ' + (r.contact_name || 'a friend'), 'R' + r.id);
       return code;
     },
+    // ---- gift cards: a tag holding money to spend in the shop. Its first tap puts the money in that person's account,
+    // and the tag becomes their own card whenever they're ready. Sold in person, so nothing on it is about paying.
+    giftOnTag(code) { return this.row("SELECT * FROM codes WHERE kind = 'gift' AND tag = ?", code); },
+    giftsFor(customerId) { return this.rows("SELECT c.*, t.num FROM codes c LEFT JOIN cards t ON t.code = c.tag WHERE c.kind = 'gift' AND c.customer = ? AND c.tag IS NOT NULL AND c.active = 1 ORDER BY c.created_at", customerId).map(x => ({ code: x.code, amount: x.off_cents, left: x.balance, tag: x.tag, num: x.num || '' })); },
+    newGiftCode() { let c; do { c = 'GIFT-' + h.randomCode(6).toUpperCase().replace(/[^A-Z0-9]/g, '7'); } while (this.row('SELECT 1 AS x FROM codes WHERE code = ?', c)); return c; },
     codeOut(x) {
       const uses = this.rows('SELECT u.request_id, u.off, u.at, u.rewarded_at, r.contact_name FROM code_uses u LEFT JOIN requests r ON r.id = u.request_id WHERE u.code = ? ORDER BY u.id DESC LIMIT 50', x.code);
       const c = x.customer ? this.row('SELECT id, name FROM customers WHERE id = ?', x.customer) : null;
       return { code: x.code, kind: x.kind, offCents: x.kind === 'referral' ? this.referralOff() : x.off_cents, offPct: x.off_pct, balance: x.balance, usesMax: x.uses_max, uses: x.uses, once: !!x.once, endsAt: x.ends_at, note: x.note, active: !!x.active, createdAt: x.created_at,
-        account: c ? { id: c.id, name: c.name } : null, used: uses.map(u => ({ ref: 'R-' + String(u.request_id).padStart(4, '0'), requestId: u.request_id, off: u.off, at: u.at, name: u.contact_name || '', rewarded: !!u.rewarded_at })) };
+        account: c ? { id: c.id, name: c.name } : null, tag: x.tag ? (t => t ? { code: t.code, num: t.num } : null)(this.row('SELECT code, num FROM cards WHERE code = ?', x.tag)) : null, used: uses.map(u => ({ ref: 'R-' + String(u.request_id).padStart(4, '0'), requestId: u.request_id, off: u.off, at: u.at, name: u.contact_name || '', rewarded: !!u.rewarded_at })) };
     },
     // ---- paying online with Stripe Checkout: Stripe's own page takes the card (or Apple Pay, Google Pay, Cash App Pay);
     // we never see card details. Paid orders are recorded as paid sales, with the receipt; a paid change goes on the tag.
@@ -236,7 +244,7 @@ export function siteMixin(h) {
       const slots = this.rows('SELECT * FROM team_slots WHERE team = ? ORDER BY sort', t.id), reqs = this.rows('SELECT * FROM requests WHERE team = ?', t.id);
       const paid = reqs.length > 0 && reqs.every(r => r.status === 'dismissed' || this.orderPaid(r)), prod = this.settings().products.find(p => p.id === t.item);
       const o = { id: t.id, ref: this.teamRef(t.id), type: t.type, item: t.item, itemName: this.teamItemName(t), price: prod ? prod.now : null, out: !!(prod && prod.out), name: t.name, status: t.status, createdAt: t.created_at, sentAt: t.sent_at,
-        filled: slots.filter(x => x.filled_at).length, size: slots.length, due: t.status === 'sent' ? this.teamDue(t) : null, paid: t.status === 'sent' && paid, claimed: !!t.paid_claim_at };
+        filled: slots.filter(x => x.filled_at).length, size: slots.length, bulkEach: h.bulkOffFor(t.item, t.status === 'sent' ? reqs.filter(r => r.status !== 'dismissed').length : slots.filter(x => x.filled_at).length), due: t.status === 'sent' ? this.teamDue(t) : null, paid: t.status === 'sent' && paid, claimed: !!t.paid_claim_at };
       if (forBuyer) o.slots = slots.map(x => ({ token: x.token, label: x.label, name: x.name, filled: !!x.filled_at, updatedAt: x.updated_at, ref: x.request_id ? 'R-' + String(x.request_id).padStart(4, '0') : '' }));
       return o;
     },
@@ -492,7 +500,10 @@ export function siteMixin(h) {
         const prod = this.settings().products.find(p => p.id === item), plusProd = this.settings().products.find(p => p.id === 'plus');
         const total = prod ? prod.now * qty + (url.searchParams.get('plus') === '1' ? (plusProd ? plusProd.now : 500) : 0) : 0;
         const chk = this.checkCode(cm[1], { customer: who ? who.id : null, email: url.searchParams.get('email') || (who ? who.email : ''), total, founder: !!who && who.id === this.ownerAccount(), credit: url.searchParams.get('credit') === '1' });
-        return chk.ok ? J({ code: chk.code, kind: chk.kind, off: chk.off, label: chk.label }) : F(400, chk.why);
+        const bulk = prod && !(who && who.id === this.ownerAccount()) ? Math.min(h.bulkOffFor(item, qty), prod.now) * qty : 0;   // the team deal on this order, if any
+        if (chk.ok && chk.kind !== 'gift' && bulk && chk.off <= bulk) return J({ code: chk.code, kind: chk.kind, off: 0, label: chk.label, skipped: true, bulk });
+        if (chk.ok && chk.kind === 'gift' && bulk) { const g = this.checkCode(cm[1], { customer: who ? who.id : null, email: url.searchParams.get('email') || (who ? who.email : ''), total: total - bulk, credit: url.searchParams.get('credit') === '1' }); return J({ code: g.code, kind: g.kind, off: g.off, label: g.label }); }
+        return chk.ok ? J(Object.assign({ code: chk.code, kind: chk.kind, off: chk.off, label: chk.label }, bulk ? { beatsBulk: bulk } : {})) : F(400, chk.why);
       }
       if (method === 'GET' && path === '/api/faq') return J({ faqs: this.rows('SELECT * FROM faqs WHERE hidden = 0 ORDER BY sort, id').map(x => this.faqOut(x)) });
       // the contact form: lands in the dev side's inbox, with an alert
@@ -565,13 +576,14 @@ export function siteMixin(h) {
           if (!prod) return F(400, 'That product isn\'t on offer any more. Contact us and we\'ll sort it out.');
           if (prod.out) return J({ error: prod.name + ' is sold out right now. Everyone\'s cards are saved; send it when it\'s back.', soldOut: true }, 409);
           if (!slots.length) return F(400, 'Nobody has filled in their card yet. Share the links first.');
-          const c = this.row('SELECT * FROM customers WHERE id = ?', who.id), now = Date.now(), ref = this.teamRef(t.id), ids = [];
+          const c = this.row('SELECT * FROM customers WHERE id = ?', who.id), now = Date.now(), ref = this.teamRef(t.id), ids = [], bulk = Math.min(h.bulkOffFor(t.item, slots.length), prod.now || 0);
           slots.forEach((x, i) => {
             const on = t.type === 'u' ? ((/^~u~[^~]*~([^~]*)/.exec(x.payload) || [])[1] || '') : '';
             this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free, team) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, \'new\', ?, 1, ?, \'gift\', NULL, ?, ?, 0, ?)',
               t.type, x.name, x.payload, c.name, c.phone || '', c.email || '', 'Team order ' + ref + ' (' + t.name + '), card ' + (i + 1) + ' of ' + slots.length + (x.label && x.label !== x.name ? ', for ' + x.label : '') + (note ? '\n' + note : ''), now + i, 'team-' + t.id, t.item, who.id, prod.now, h.coverFor(t.type, t.item, on, x.cover, false), t.id);
             const rid = (this.row('SELECT last_insert_rowid() AS id') || {}).id; ids.push(rid);
             this.sql.exec('UPDATE team_slots SET request_id = ? WHERE token = ?', rid, x.token);
+            if (bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', bulk, rid);   // the team deal on each card
           });
           this.sql.exec("UPDATE teams SET status = 'sent', sent_at = ?, note = ? WHERE id = ?", now, note, t.id);
           this.sql.exec('DELETE FROM team_slots WHERE team = ? AND filled_at IS NULL', t.id);   // people who never filled theirs in aren't on the order

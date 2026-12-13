@@ -68,6 +68,9 @@ function nextMorning(now) {
   return t + 2 * 60000;   // a couple of minutes past, so it never runs twice in one hour
 }
 // Things a free card can't be: changes, Profile Plus and plans
+// Team deal: money off each Card on bigger orders (a team order, or one order of several Cards)
+const BULK = [[10, 500], [5, 300]];
+function bulkOffFor(item, count) { if (item !== 'card') return 0; const t = BULK.find(x => count >= x[0]); return t ? t[1] : 0; }
 const NOT_FREE = new Set(['change', 'plus', 'plusyear', 'plusmonth', 'shopyear', 'shopmonth', 'careyear', 'caremonth']);
 const DEFAULT_COVER_SITE = 'https://vinyldisorder.com/products/custom-credit-card-covers';
 // What the ready-made fun picks open. The owner changes these on the dev side; every tag follows on its next tap.
@@ -131,7 +134,7 @@ async function songApi(request, env, ctx, path) {
   return res;
 }
 const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
-const METHODS = ['cash', 'cashapp', 'other', 'online', ''];
+const METHODS = ['cash', 'cashapp', 'other', 'online', 'gift', ''];
 const SALE_STATUS = ['todo', 'made', 'done'];
 
 function randomCode(n) {
@@ -182,6 +185,7 @@ export class Store extends DurableObject {
     `);
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN receipt_at INTEGER'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN client_id TEXT'); } catch (e) { /* already there: Tagsmith's own id for a sale, so a retry on bad signal can't record it twice */ }
+    try { this.sql.exec('ALTER TABLE requests ADD COLUMN bulk_off INTEGER'); } catch (e) { /* already there: the team deal, per card */ }
     for (const col of ['code TEXT', 'code_off INTEGER']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: a discount code on the order */ }
     try { this.sql.exec('ALTER TABLE requests ADD COLUMN team INTEGER'); } catch (e) { /* already there: one card of a team order */ }
     this.sql.exec("UPDATE activity SET text = REPLACE(text, 'Aurora', 'Sunset') WHERE kind = 'cover' AND text LIKE '%Aurora%'");
@@ -205,7 +209,7 @@ export class Store extends DurableObject {
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
   log(by, kind, text, ref) { this.sql.exec('INSERT INTO activity (at, by, kind, text, ref) VALUES (?, ?, ?, ?, ?)', Date.now(), by || null, kind, String(text).slice(0, 300), ref || null); }
-  productName(id) { return (this.settings().products.find(x => x.id === id) || { name: id }).name; }
+  productName(id) { return id === 'giftcard' ? 'Gift card' : (this.settings().products.find(x => x.id === id) || { name: id }).name; }
   personName(id) { return id ? (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '' : ''; }
   settings() {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
@@ -243,9 +247,10 @@ export class Store extends DurableObject {
 
   // What an order costs them, when it's one item and we can say exactly (more than one may get a deal we confirm by text).
   orderDue(r) {
-    if (!r || r.free || r.price == null || (r.qty || 1) !== 1 || r.status === 'dismissed') return null;
+    const qty = r ? r.qty || 1 : 1;
+    if (!r || r.free || r.price == null || r.status === 'dismissed' || (qty !== 1 && r.item !== 'card')) return null;   // several of anything but the Card: we confirm the total (deals like three for $25)
     const plusProd = this.settings().products.find(p => p.id === 'plus'), plus = !['change', 'plus'].includes(r.item) && isPlus(r.type, r.payload) && !r.credit_plus ? (plusProd ? plusProd.now : 500) : 0;
-    const due = r.price - (r.credit_off || 0) + plus - (r.code_off || 0) + (r.ship_cents || 0);
+    const due = (r.price - (r.bulk_off || 0)) * qty - (r.credit_off || 0) + plus - (r.code_off || 0) + (r.ship_cents || 0);
     return due > 0 ? due : null;
   }
   async alarm() {
@@ -299,7 +304,7 @@ export class Store extends DurableObject {
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
-      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0, code: r.code || '', codeOff: r.code_off || 0, freePlus: !!r.credit_plus, toApply: ['change', 'plus'].includes(r.item) && !!r.card_code && r.price != null && r.status !== 'done' && !!this.row('SELECT code FROM cards WHERE code = ?', r.card_code),
+      account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0, code: r.code || '', codeOff: r.code_off || 0, bulkOff: r.bulk_off || 0, freePlus: !!r.credit_plus, toApply: ['change', 'plus'].includes(r.item) && !!r.card_code && r.price != null && r.status !== 'done' && !!this.row('SELECT code FROM cards WHERE code = ?', r.card_code),
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null,
       ship: r.ship_to ? (a => ({ to: a, cents: r.ship_cents || 0, shippedAt: r.shipped_at || null, carrier: r.carrier || '', tracking: r.tracking || '', trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null,
       paidClaim: r.paid_claim_at ? { at: r.paid_claim_at, method: r.paid_claim_method || 'cashapp' } : null,
@@ -343,7 +348,8 @@ export class Store extends DurableObject {
         if (c.off_at) return json({ off: true }, 410);
         if (c.state) {   // a stock tag: asleep until it's sold, then its first tap sets it up
           const viewer = c.state === 'claimed' ? await this.customer(request) : null;
-          return json({ blank: c.state, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', mine: !!viewer && viewer.id === c.claimed_by });
+          const g = this.giftOnTag(c.code);   // a gift card: what's on it, said to whoever holds it
+          return json(Object.assign({ blank: c.state, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', mine: !!viewer && viewer.id === c.claimed_by }, g ? { gift: { amount: g.off_cents, left: g.balance } } : {}));
         }
         // counted for the owner, and a lost alert for pet and if-found tags; Tagsmith opening a card (with your key) isn't a tap
         const tap = (await this.whoIs(request)) ? { found: false } : await this.tapped(request, m[1], c);
@@ -422,25 +428,34 @@ export class Store extends DurableObject {
         }
         const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY with_plus ' + (styled ? 'DESC' : 'ASC') + ', id', who.customer) : null;
         // a discount code: checked before the order is saved, so a code that won't work is said plainly instead
-        let chk = null;
+        let chk = null, codeSkipped = false;
+        let bulk = founder || !quoted ? 0 : Math.min(bulkOffFor(item, qty), quoted);   // the team deal: off each Card at 5 or more
         if (str(body.code, 30) && item) {
-          const plusProd = this.settings().products.find(x => x.id === 'plus');
-          chk = this.checkCode(body.code, { customer: who.customer || null, email, phone, founder, credit: !!credit, total: (quoted || 0) * qty + (styled ? (plusProd ? plusProd.now : 500) : 0) });
+          const plusProd = this.settings().products.find(x => x.id === 'plus'), o = { customer: who.customer || null, email, phone, founder, credit: !!credit };
+          const total = (quoted || 0) * qty + (styled ? (plusProd ? plusProd.now : 500) : 0);
+          chk = this.checkCode(body.code, Object.assign({ total }, o));
           if (!chk.ok) return json({ error: chk.why, badCode: true }, 400);
+          // a gift code is money, so it goes on top of the team deal; any other code: whichever saves them more, never both
+          if (chk.kind === 'gift' && bulk) chk = this.checkCode(body.code, Object.assign({ total: total - bulk * qty }, o));
+          else if (bulk && chk.off <= bulk * qty) { chk = null; codeSkipped = true; }
+          else if (bulk) bulk = 0;
         }
         this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         if (shipTo) this.sql.exec('UPDATE requests SET ship_to = ?, ship_cents = ? WHERE id = ?', shipTo, shipCents, id);
         if (chk) this.useCode(chk, id, { customer: who.customer, email, phone });
+        if (bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', bulk, id);
+        const paidByGift = !!(chk && chk.kind === 'gift' && !founder && quoted && (qty === 1 || item === 'card') && !this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id)));
+        if (paidByGift) this.paidSale(this.row('SELECT * FROM requests WHERE id = ?', id), 0, 'gift-' + id, 'Paid with a gift card (' + chk.code + ')', 'gift');
         if (credit) {
           this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', now, id, credit.id);
           this.sql.exec('UPDATE requests SET credit = ?, credit_off = ?, credit_plus = ? WHERE id = ?', credit.id, quoted, credit.with_plus && styled ? 1 : 0, id);
         }
         if (cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
-        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : '') + (credit ? ', one free with a free card' + (credit.with_plus && styled ? ', Profile Plus included' : '') : ''), 'R' + id);
+        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : '') + (credit ? ', one free with a free card' + (credit.with_plus && styled ? ', Profile Plus included' : '') : '') + (bulk ? ', team deal $' + (bulk / 100).toFixed(0) + ' off each' : ''), 'R' + id);
         const due = this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id));
         if (!founder) this.notifyOwner('New order ' + 'R-' + String(id).padStart(4, '0'), cname + ': ' + (item ? (qty > 1 ? qty + ' × ' : '') + this.productName(item) : name) + (credit ? ', with a free card' : ''), '/dev/#open=req:' + id);
-        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, due ? { due } : {}, chk ? { codeOff: chk.off } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
+        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, due ? { due } : {}, chk ? { codeOff: chk.off } : {}, bulk ? { bulkOff: bulk } : {}, codeSkipped ? { codeSkipped: true } : {}, paidByGift ? { paidByGift: true } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
@@ -881,5 +896,5 @@ export class Store extends DurableObject {
   }
 }
 Object.assign(Store.prototype, accountMixin);
-Object.assign(Store.prototype, siteMixin({ safeUrl, randomCode, isPlus, coverFor, TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
+Object.assign(Store.prototype, siteMixin({ safeUrl, randomCode, isPlus, coverFor, bulkOffFor, TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
 Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));

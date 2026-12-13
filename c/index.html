@@ -76,6 +76,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .setup h1 { margin: 22px 0 0; font: 400 34px/1.15 var(--serif); color: #f3ebda; }
 .setup p { margin: 14px 0 0; font: 400 16.5px/1.55 var(--sans); color: var(--mute); }
 .setup a.go { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 28px; padding: 0 30px; border-radius: 999px; background: linear-gradient(135deg, #f0dca0, #cfa953 55%, #a57f2b); color: #17130a; font: 600 16px/1 var(--sans); text-decoration: none; }
+.setup a.go + a.go { margin-left: 10px; }
+.setup a.go.line { background: none; border: 1px solid rgba(207, 169, 83, .55); color: #e7cf8b; }
 .setup small { display: block; margin-top: 16px; font: 400 14px/1.5 var(--sans); color: var(--mute); }
 .empty small { display: block; max-width: 30em; margin: 12px auto 0; font: 400 16px/1.5 var(--sans); font-style: normal; }
 .empty .acts { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; font-style: normal; }
@@ -796,6 +798,7 @@ body.demo-top #app { margin-top: 46px; }
     var what = j.item === 'card' ? CARD_OF[j.type] || 'card' : NAMES[j.item] || (j.itemName ? j.itemName.replace(/^The /, '') : 'Etchwell tag');
     if (j.blank === 'stock') return notice('This tag is still asleep', 'It wakes up once it has been sold. If you just bought it, ask whoever sold it to you to finish the sale, then tap it again.');
     if (j.blank === 'claimed' && !j.mine) return notice('This tag is being set up', 'Its new owner is adding their details. Tap it again a little later.');
+    if (j.gift) return giftCard(j, code);
     app.textContent = '';
     var box = el('div', 'setup');
     box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#cfa953" stroke-opacity=".6"/><path d="M17 14h14M17 24h11M17 34h14M17 14v20" stroke="#e7cf8b" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
@@ -803,6 +806,26 @@ body.demo-top #app { margin-top: 46px; }
     box.appendChild(el('p', null, j.blank === 'sold' ? 'Set it up in a few minutes: make your Etchwell account, add your details and pick a look. Once you start, it\'s yours and nobody else can claim it.' : 'It\'s in your account. Add your details and pick a look, and it goes live.'));
     var go = el('a', 'go', j.blank === 'sold' ? 'Set it up' : 'Carry on'); go.href = j.blank === 'sold' ? '/account/#setup=' + code : '/build/?own=' + code; box.appendChild(go);
     if (j.blank === 'sold') box.appendChild(el('small', null, 'Already have an account? You can log in on the next screen.'));
+    app.appendChild(box);
+  }
+  // A gift card: money to spend in the shop, and a Card that becomes theirs whenever they're ready. It was handed to
+  // them, so it's already paid for: nothing here is about paying.
+  function giftCard(j, code) {
+    var amt = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
+    app.textContent = '';
+    var box = el('div', 'setup');
+    box.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="12" fill="none" stroke="#cfa953" stroke-opacity=".6"/><path d="M10 20h28v18H10zM8 14h32v6H8zM24 14v24M24 14c-3-6-11-6-9-1 1 2 6 1 9 1zm0 0c3-6 11-6 9-1-1 2-6 1-9 1z" stroke="#e7cf8b" stroke-width="2.2" fill="none" stroke-linejoin="round"/></svg>';
+    if (j.blank === 'sold') {
+      box.appendChild(el('h1', null, 'You have an Etchwell gift card'));
+      box.appendChild(el('p', null, 'It has ' + amt(j.gift.left) + ' to spend on anything in our shop. Put it in your Etchwell account to use it. This tag is yours too: whenever you\'re ready, set it up as your own card.'));
+      var go = el('a', 'go', 'Put it in my account'); go.href = '/account/#setup=' + code; box.appendChild(go);
+      box.appendChild(el('small', null, 'Already have an account? You can log in on the next screen.'));
+    } else {
+      box.appendChild(el('h1', null, 'Your gift card'));
+      box.appendChild(el('p', null, j.gift.left > 0 ? amt(j.gift.left) + ' left to spend. It comes off your next order by itself. Set this tag up as your own card whenever you\'re ready.' : 'You\'ve spent it all. Set this tag up as your own card and it\'s ready to tap.'));
+      if (j.gift.left > 0) { var sp = el('a', 'go', 'Spend it'); sp.href = '/shop/'; box.appendChild(sp); }
+      var su = el('a', j.gift.left > 0 ? 'go line' : 'go', 'Set it up as my card'); su.href = '/build/?own=' + code; box.appendChild(su);
+    }
     app.appendChild(box);
   }
   function loadCard(code) {

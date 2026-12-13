@@ -310,6 +310,20 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   if (askCover) S.cover = askCover[1];
   if (/[?&]on=card(?:&|$)/.test(location.search) && S.type === 'u') (S.data.u || (S.data.u = { links: [] })).on = 'card';
   }
+  // Order again, from a past order in their account: the same card, look and sticker, ready to change and send.
+  var AGAIN = OWN || TEAM ? '' : (/[?&]again=(R-\d+)(?:&|$)/.exec(location.search) || [])[1] || '';
+  if (AGAIN) {
+    fetch('/api/account/orders/' + AGAIN + '/again', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) { }   // a reload keeps what they've changed since
+      if (!j || !j.again || !KINDS[j.again.type]) return;
+      var a = j.again;
+      S = { step: 1, type: a.type, item: a.item || undefined, data: {}, contact: S.contact || { name: '', phone: '', email: '' }, note: '', look: '', qty: a.qty || 1, cover: a.cover || '', forWhom: a.forWhom, again: a.ref };
+      S.data[a.type] = K.decode(a.type, a.payload);
+      save(); againNote(); render();
+    }).catch(function () { });
+  }
+  function againNote() { if (!OWN && !TEAM && S.again && S.step >= 1 && S.step <= 3) document.querySelector('.lede').textContent = 'The same as your order ' + S.again + '. Change anything you like, then send it.'; }
+  againNote();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
   document.addEventListener('etchwell-dev', function () { if (S.ref) render(); });   // the owner's Open in dev button
   // Logged in on etchwelltap.com? Then the order goes in their account, and their details fill themselves in.
@@ -329,11 +343,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     fetch('/api/account/cards/' + OWN, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); }).then(function (res) {
       if (!res.ok) { ownErr = res.status === 401 ? 'login' : res.j.error || 'This tag couldn\'t open.'; return render(); }
       OC = res.j.card;
-      if (S.type !== OC.type || !S.data[OC.type] || S.base !== OC.payload) { S = { step: 1, type: OC.type, item: OC.item, data: {}, contact: S.contact, note: '', look: '', qty: 1, base: OC.payload }; S.data[OC.type] = OC.payload ? K.decode(OC.type, OC.payload) : {}; }
+      if ((S.type !== OC.type && !(OC.kinds && OC.kinds.indexOf(S.type) >= 0)) || !S.data[S.type] || S.base !== OC.payload) { S = { step: 1, type: OC.type, item: OC.item, data: {}, contact: S.contact, note: '', look: '', qty: 1, base: OC.payload }; S.data[OC.type] = OC.payload ? K.decode(OC.type, OC.payload) : {}; }
       if (!(S.step >= 1 && S.step <= 3)) S.step = 1;
       document.querySelector('h1').textContent = OC.payload ? 'Change your page' : 'Set up your ' + ((KINDS[OC.type] || {}).label || 'tag').toLowerCase();
       document.querySelector('.lede').textContent = OC.payload ? 'Make your changes and save. They show on your tag straight away.' : 'Add your details and pick a look. What you see on the right is exactly what people see when they tap it.';
-      ownFill(); save(); render();
+      ownFill(); save(); render(); if (backToSpot.later) backToSpot();
     }).catch(function () { ownErr = 'Check your signal and try again.'; render(); });
   }
   if (TEAM) {
@@ -347,7 +361,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (!(S.step >= 1 && S.step <= 3)) S.step = 1;
       document.querySelector('h1').textContent = TT.team + ': your ' + TT.itemName.toLowerCase();
       document.querySelector('.lede').textContent = TT.buyer + ' is ordering these for ' + TT.team + '. Fill in yours and save it. ' + TT.buyer + ' sends the order and pays, so there\'s nothing for you to pay.';
-      save(); render();
+      save(); render(); if (backToSpot.later) backToSpot();
     }).catch(function () { teamErr = 'Check your signal and try again.'; render(); });
   }
   // A new stock tag starts with what their account already knows.
@@ -553,16 +567,31 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // checks it again when the order is sent.
   function codeBox() {
     if (FOUNDER()) return '';
+    var gift = ME && ME.gifts && ME.gifts[0];   // their gift card comes off by itself, unless they took it off
+    if (!S.code && gift && !S.giftOff && !TEAM && !OWN) { S.code = gift.code; S.codeTried = true; setTimeout(checkCode, 0); }
     if (!S.code) { try { var rf = localStorage.getItem('ew.ref'); if (rf && !S.codeTried) { S.code = rf; S.codeTried = true; setTimeout(checkCode, 0); } } catch (e) { } }
-    return '<div class="codebox">' + (S.codeInfo ? '<p class="sub" style="margin:0"><b>' + esc(S.code) + '</b> · ' + esc(S.codeInfo.label) + (S.codeInfo.off ? ', ' + money(S.codeInfo.off) + ' off this order' : '') + ' <button class="tx" type="button" data-act="codeoff">Remove</button></p>'
+    var mineGift = ME && ME.gifts && ME.gifts.some(function (g) { return g.code === S.code; });
+    return '<div class="codebox">' + (S.codeInfo ? '<p class="sub" style="margin:0"><b>' + (mineGift ? 'Your gift card' : esc(S.code)) + '</b> · ' + (S.codeInfo.skipped ? 'Your team deal saves you more, so this code isn\'t used. Keep it for another order.' : esc(S.codeInfo.label) + (S.codeInfo.off ? ', ' + money(S.codeInfo.off) + ' off this order' : '')) + ' <button class="tx" type="button" data-act="codeoff">Remove</button></p>'
       : '<label for="f-code">Discount or gift code <span class="opt">(optional)</span></label><div class="notifyrow"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="' + esc(S.code || '') + '"><button class="btn line small" type="button" data-act="codeon">Apply</button></div>')
       + (S.codeErr ? '<p class="err" style="margin-top:8px">' + esc(S.codeErr) + '</p>' : '') + '</div>';
   }
+  // The team deal on the Card: money off each one at 5 or more. Other things: we confirm the total.
+  var BULK = [[10, 500], [5, 300]];
+  function bulkEach(id, n) { if (id !== 'card') return 0; for (var i = 0; i < BULK.length; i++) if (n >= BULK[i][0]) return BULK[i][1]; return 0; }
+  function dealNote() {
+    var it = itemNow(), n = parseInt(S.qty, 10) || 1;
+    if (!it || it.id !== 'card') return '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>';
+    if (FOUNDER()) return '';
+    var each = Math.min(bulkEach('card', n), it.price);
+    if (each) return '<div class="note deal"><b>Team deal: ' + money(each) + ' off each card.</b> ' + n + ' cards come to ' + money((it.price - each) * n) + (n < BULK[0][0] ? '. At ' + BULK[0][0] + ' or more it\'s ' + money(BULK[0][1]) + ' off each.' : '.') + ' With a code too, you get whichever saves you more.</div>';
+    return n > 1 ? '<p class="sub" style="margin-top:8px">Order ' + BULK[1][0] + ' or more and each card is ' + money(BULK[1][1]) + ' off, or ' + money(BULK[0][1]) + ' off at ' + BULK[0][0] + '.</p>' : '';
+  }
+  function qtyChanged() { var d = panel.querySelector('#dealslot'); if (d) d.innerHTML = dealNote(); if (S.code && S.codeInfo) { clearTimeout(qtyChanged.t); qtyChanged.t = setTimeout(checkCode, 400); } }
   function checkCode() {
     var it = itemNow(), q = 'item=' + encodeURIComponent(it ? it.id : '') + '&qty=' + (parseInt(S.qty, 10) || 1) + '&plus=' + (F.isPlus(card().fx) ? 1 : 0) + '&credit=' + (USEFREE() ? 1 : 0) + '&email=' + encodeURIComponent((S.contact || {}).email || '');
     if (!S.code) { S.codeInfo = null; S.codeErr = ''; return render(); }
     return fetch('/api/codes/' + encodeURIComponent(S.code) + '?' + q, { credentials: 'same-origin' }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That code didn\'t check out. Try again.'); return j; }); })
-      .then(function (j) { S.code = j.code; S.codeInfo = { label: j.label, off: j.off }; S.codeErr = ''; save(); render(); }, function (e) { S.codeInfo = null; S.codeErr = e.message; save(); render(); });
+      .then(function (j) { S.code = j.code; S.codeInfo = { label: j.label, off: j.off, skipped: !!j.skipped }; S.codeErr = ''; save(); render(); }, function (e) { S.codeInfo = null; S.codeErr = e.message; save(); render(); });
   }
   // Ordering paused on the dev side: they can still build and save, just not send until it opens again.
   var SITE = {};
@@ -833,6 +862,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     } else if (S.step === 1) {
       var d = card();
       h = '<h2>' + esc(K0.label) + '</h2><p class="sub">Fill in what you want on it. Anything marked optional can be left empty.</p>' + stickerRow();
+      if (OWN && OC && OC.kinds && OC.kinds.length > 1) h = '<p class="sub" style="margin-top:0">Your card can be either kind. Pick one.</p><div class="fams" role="group" aria-label="Kind of card">' + OC.kinds.map(function (k) { return '<button class="fam" type="button" data-ownkind="' + k + '" aria-pressed="' + (S.type === k) + '">' + esc(KINDS[k].label) + '</button>'; }).join('') + '</div>' + h;
       if (OWN && OC && OC.state === 'claimed' && (OC.pages || []).length) h = '<div class="note samepage" style="margin-top:0"><b>Already have a ' + esc(K0.label.toLowerCase()) + ' page?</b> This tag can open it too, so both show the same page and a change to one shows on both.<div class="acts" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' + OC.pages.map(function (pg) { return '<button class="btn line small" type="button" data-samepage="' + pg.code + '">Open ' + esc(pg.name) + '</button>'; }).join('') + '</div><p class="sub" style="margin:10px 0 0">Or give it its own page below.</p></div>' + h;
       h += K0.fields.filter(function (f) { return K.shown(f, d); }).map(function (f) { return field(f, d[f[0]] || ''); }).join('');
       if (S.type === 'u' && d.mode === 'link') h += '<div class="note"><b>Linking your own video or song?</b> If it is ever taken down or made private, your tag will still go to that link, but there will be nothing there to play. Your tag goes through etchwelltap.com, so we can point it at a new link. The first change in 30 days is free, after that it\'s $5.</div>';
@@ -867,7 +897,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + (FOUNDER() ? '<div class="note"><b>This one\'s yours, so it\'s free.</b> It goes in your account like any order, Profile Plus included.</div>' : '')
         + (F.isPlus(card().fx) && !FOUNDER() && !(USEFREE() && FREEPLUS()) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
         + codeBox()
-        + '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>'
+        + '<div id="dealslot">' + dealNote() + '</div>'
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
         + (S.forWhom === 'gift' ? '<p class="sub" style="margin-top:8px">It goes in your account first. When you\'re ready, send them a link from your account and it moves to theirs, with its alerts.</p>' : '')
@@ -879,7 +909,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.codeOff ? '<div class="note" style="text-align:left"><b>Your code took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Team deal:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it on your phone with you.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
           : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }
@@ -909,7 +939,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (t.id === 'f-st' || t.id === 'f-sr') { var dd = card(); dd.fx = F.set(dd.fx, t.id.slice(2), t.value); dd.pack = ''; save(); showPreview(); if (t.id === 'f-sr') ringTyped(); }
       if (t.id === 'songq') searchSongs(t.value);
     } else if (S.step === 3) {
-      if (t.id === 'f-qty') S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2);
+      if (t.id === 'f-qty') { S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2); qtyChanged(); }
       if (/^f-s(line1|line2|city|state|zip)$/.test(t.id)) { (S.ship = S.ship || {})[t.id.slice(3)] = t.value; save(); }
       if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
       save();
@@ -940,7 +970,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (b.id === 'addlink') { var d = card(), L = KINDS[S.type].links; if (d.links.length >= 10) { errMsg = 'A card holds up to 10 links.'; render(); return; } d.links.push([L.nets[0][0], '']); save(); render(); var ins = panel.querySelectorAll('[data-lv]'); ins[ins.length - 1].focus(); return; }
     if (b.dataset.drop) { card().links.splice(+b.dataset.drop, 1); save(); render(); return; }
     if (b.dataset.item) { S.item = b.dataset.item; save(); render(); var ib = panel.querySelector('[data-item="' + S.item + '"]'); if (ib) ib.focus(); return; }
-    if (b.dataset.qty) { S.qty = Math.max(1, Math.min(99, (parseInt(S.qty, 10) || 1) + (+b.dataset.qty))); save(); var qi = panel.querySelector('#f-qty'); if (qi) qi.value = S.qty; return; }
+    if (b.dataset.qty) { S.qty = Math.max(1, Math.min(99, (parseInt(S.qty, 10) || 1) + (+b.dataset.qty))); save(); var qi = panel.querySelector('#f-qty'); if (qi) qi.value = S.qty; qtyChanged(); return; }
     if (b.dataset.pick) { card()[b.dataset.pick] = b.dataset.v; errMsg = ''; save(); render(); var pb = panel.querySelector('[data-pick="' + b.dataset.pick + '"][data-v="' + b.dataset.v + '"]'); if (pb) pb.focus(); return; }
     if (b.dataset.fam) { card().theme = K.LOOKS[+b.dataset.fam][0] + '0'; card().pack = ''; save(); render(); refocus('[data-fam="' + b.dataset.fam + '"]'); return; }
     if (b.dataset.col) { card().theme = K.LOOKS[+b.dataset.fi][0] + b.dataset.col; card().pack = ''; save(); render(); refocus('[data-col="' + b.dataset.col + '"]'); return; }
@@ -963,7 +993,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (b.dataset.act === 'paycard') return payCard(b.dataset.ref, b);
     if (b.dataset.act === 'ipaid') return iPaid(b.dataset.ref, b);
     if (b.dataset.act === 'codeon') { S.code = ((document.getElementById('f-code') || {}).value || '').trim().toUpperCase(); if (!S.code) { S.codeErr = 'Type the code first.'; return render(); } b.disabled = true; return checkCode(); }
-    if (b.dataset.act === 'codeoff') { if (S.code === (function () { try { return localStorage.getItem('ew.ref'); } catch (e) { return ''; } })()) try { localStorage.removeItem('ew.ref'); } catch (e) { } S.code = ''; S.codeInfo = null; S.codeErr = ''; save(); return render(); }
+    if (b.dataset.act === 'codeoff') { if (ME && ME.gifts && ME.gifts.some(function (g) { return g.code === S.code; })) S.giftOff = true; if (S.code === (function () { try { return localStorage.getItem('ew.ref'); } catch (e) { return ''; } })()) try { localStorage.removeItem('ew.ref'); } catch (e) { } S.code = ''; S.codeInfo = null; S.codeErr = ''; save(); return render(); }
     if (b.dataset.act === 'notifyback') {
       var be = (document.getElementById('f-back') || {}).value || '', bid = (itemNow() || {}).id;
       b.disabled = true;
@@ -990,6 +1020,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     }
     if (b.dataset.cover) { S.cover = b.dataset.cover; save(); render(); refocus('[data-cover="' + S.cover + '"]'); return; }
     if (b.dataset.getit) { S.getIt = b.dataset.getit === 'ship' ? 'ship' : 'hand'; save(); render(); refocus('[data-getit="' + S.getIt + '"]'); return; }
+    if (b.dataset.ownkind && OC && OC.kinds && OC.kinds.indexOf(b.dataset.ownkind) >= 0) {   // a new Card: business or social
+      var nk = b.dataset.ownkind, was = card();
+      if (nk !== S.type) { if (!S.data[nk]) S.data[nk] = { name: was.name || '', theme: was.theme, fx: was.fx, img: was.img, links: [] }; S.type = nk; S.filled = false; ownFill(); save(); render(); refocus('[data-ownkind="' + nk + '"]'); document.querySelector('h1').textContent = 'Set up your ' + KINDS[nk].label.toLowerCase(); }
+      return;
+    }
     if (b.dataset.for) { S.forWhom = b.dataset.for === 'gift' ? 'gift' : 'me'; save(); render(); refocus('[data-for="' + S.forWhom + '"]'); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
@@ -1028,11 +1063,23 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         }
         if (res.j.claim) { try { var cl = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(cl)) cl = []; cl.push(res.j.claim); localStorage.setItem('ew.claims', JSON.stringify(cl.slice(-20))); } catch (e) { } }
         if (res.j.codeOff) try { if (localStorage.getItem('ew.ref') === S.code) localStorage.removeItem('ew.ref'); } catch (e) { }
-        var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, codeOff: res.j.codeOff || 0 }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); save(); go(4);
+        var gUsed = !!(ME && ME.gifts && ME.gifts.some(function (g) { return g.code === S.code; }));
+        var contact = S.contact; S = { step: 4, giftUsed: gUsed, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, codeOff: res.j.codeOff || 0, paidByGift: !!res.j.paidByGift, bulkOff: res.j.bulkOff || 0, codeSkipped: !!res.j.codeSkipped }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); if (res.j.codeOff && ME && ME.gifts) ME.gifts = []; save(); go(4);
       })
       .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
   }
+  // Leaving to check something in another app: everything is already saved as they type, and where they were on the
+  // page is kept too, so if the phone reloads the page when they come back, it opens where they left off.
+  var SPOT = 'ew.spot.' + KEY;
+  function keepSpot() { try { sessionStorage.setItem(SPOT, JSON.stringify({ step: S.step, y: window.scrollY })); } catch (e) { } }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') keepSpot(); });
+  window.addEventListener('pagehide', keepSpot);
+  function backToSpot() {
+    var sp = null; try { sp = JSON.parse(sessionStorage.getItem(SPOT)); sessionStorage.removeItem(SPOT); } catch (e) { }
+    if (sp && sp.step === S.step && sp.y > 0) requestAnimationFrame(function () { window.scrollTo(0, sp.y); });
+  }
   render();
+  if (!OWN && !TEAM && !AGAIN) backToSpot(); else backToSpot.later = true;
 })();
 </script>
 </body>

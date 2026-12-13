@@ -4,7 +4,7 @@ const PHONE = '3866314592';
 const groups = [
   { id: 'cards', title: 'Cards', intro: 'A black card for your wallet. One tap on any phone opens your own page.', items: [
     { name: 'The Card', id: 'card', build: '', price: '$25', unit: 'one card', what: 'Your business or social card. Contact details, every social, and a Save contact button, on a page in the look you choose.',
-      uses: ['Hand it over in place of a paper card that gets thrown away', 'One tap saves you to their contacts', 'All your socials in one place for whoever you meet'] },
+      uses: ['Hand it over in place of a paper card that gets thrown away', 'One tap saves you to their contacts', 'All your socials in one place for whoever you meet', 'Team deal: $3 off each card at 5 or more, $5 off each at 10'] },
     { name: 'The Counter Set', id: 'counterset', build: 'r', price: '$75', unit: 'five cards', what: 'Five cards for a shop, salon or cafe, each opening the same page for your customers.',
       uses: ['Customers tap to leave a Google review while they are still happy', 'Menu, price list, Wi-Fi and directions without printing anything', 'One at the till, one on each table'] },
     { name: 'The Lifeline', id: 'lifeline', build: 'm', price: '$15', unit: 'one card', what: 'An emergency card. Allergies, conditions, medication and the people to call, readable in seconds by anyone who taps it.',

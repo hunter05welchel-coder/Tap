@@ -312,7 +312,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var time = function (t) { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
   var ago = function (t) { var s = (Date.now() - t) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s / 60) + ' min ago'; if (s < 86400) return Math.floor(s / 3600) + ' hr ago'; return day(t); };
   var initials = function (n) { var w = String(n || '?').trim().split(/\s+/); return ((w[0] || '?').charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase(); };
-  var METHOD = { cash: 'cash', cashapp: 'Cash App', other: 'another way', online: 'card online (Stripe)' };
+  var METHOD = { cash: 'cash', cashapp: 'Cash App', other: 'another way', online: 'card online (Stripe)', gift: 'a gift card' };
   var STATUS = { todo: 'To make', made: 'Made', done: 'Delivered' };
   var RSTATUS = { new: 'New', doing: 'In progress', done: 'Done', dismissed: 'Dismissed' };
   var P = {
@@ -589,6 +589,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
+      + (r.bulkOff ? '<div class="small">Team deal: ' + money(r.bulkOff) + ' off each card' + ((r.qty || 1) > 1 ? ', ' + money(r.bulkOff * r.qty) + ' in all' : '') + '</div>' : '')
       + claimBanner(r)
       + shipBox(r)
       + (function () { var ms = (S.d.messages || []).filter(function (m) { return m.requestId === r.id; }); return ms.length ? '<h3>QUESTIONS ABOUT THIS ORDER</h3>' + ms.map(function (m) { return threadHtml(m) + '<div class="acts" style="margin:-4px 0 12px"><button class="btn line" type="button" data-open="msg:' + m.id + '">' + (m.doneAt ? 'Open' : 'Answer') + '</button></div>'; }).join('') : ''; })()
@@ -847,6 +848,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (x.claimedBy ? '<div class="xrow"><div><b>' + (x.state === 'claimed' ? 'Being set up by' : 'Set up by') + '</b><span>' + esc(x.claimedBy.name + ' · ' + x.claimedBy.email) + '</span></div><button class="btn line" type="button" data-open="cust:' + x.claimedBy.id + '">Account</button></div>' : '')
       + '</div>';
     if (x.state === 'stock') h += '<form class="box" data-form="sellstock" data-code="' + esc(x.code) + '" novalidate><b>Sell it</b><div class="small">Once it\'s marked sold, the buyer\'s first tap asks them to make an account and set it up. Tagsmith does this too when you scan it.</div>'
+      + (x.item === 'card' ? '<label for="ss-gift">Sell it as</label><select id="ss-gift" name="gift" data-base="' + price + '"><option value="0">A card</option><option value="2500">A $25 gift card</option><option value="5000">A $50 gift card</option><option value="10000">A $100 gift card</option></select><div class="small" id="ss-giftnote"></div>' : '')
       + '<div class="grid2"><div><label for="ss-price">Price <small>($)</small></label><input type="text" id="ss-price" name="price" inputmode="decimal" value="' + dollars(price) + '"></div><div><label for="ss-who">Who to <small>(optional)</small></label><input type="text" id="ss-who" name="customer" placeholder="Walk-in" autocomplete="off"></div></div>'
       + '<div class="acts"><button class="btn gold" type="submit" name="method" value="cash">Paid cash</button><button class="btn gold" type="submit" name="method" value="cashapp">Paid Cash App</button><button class="btn line" type="submit" name="method" value="">Not paid yet</button></div><div class="err" id="ss-err" role="alert" hidden style="margin-top:10px"></div></form>';
     if (x.state === 'sold' && mineToUndo) h += '<div class="acts"><button class="btn line" type="button" data-unsell="' + esc(x.code) + '">Undo the sale</button></div><div class="small">Puts it back in stock and takes the sale out of Orders.</div>';
@@ -1331,7 +1333,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       var sp = cents(form.elements.price.value), how = e.submitter ? e.submitter.value : '';
       if (sp === null) return formErr('ss-err', 'Type the price, like 25.');
       Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (x) { x.disabled = true; });
-      return api('POST', '/api/stock/' + form.dataset.code + '/sell', { price: sp, method: how, customer: form.elements.customer.value.trim() }).then(function () { return act(Promise.resolve(), 'Sold. Their first tap sets it up.'); }).catch(function (er) { if (er.status === 401) return fail(er); Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (x) { x.disabled = false; }); formErr('ss-err', er.message); });
+      var gift = form.elements.gift ? +form.elements.gift.value : 0;
+      return api('POST', '/api/stock/' + form.dataset.code + '/sell', Object.assign({ price: sp, method: how, customer: form.elements.customer.value.trim() }, gift ? { gift: gift } : {})).then(function () { return act(Promise.resolve(), gift ? 'Sold as a gift card. Their first tap puts it in their account.' : 'Sold. Their first tap sets it up.'); }).catch(function (er) { if (er.status === 401) return fail(er); Array.prototype.forEach.call(form.querySelectorAll('[type=submit]'), function (x) { x.disabled = false; }); formErr('ss-err', er.message); });
     }
     if (kind === 'givecredit') {
       form.querySelector('[type=submit]').disabled = true;
@@ -1438,6 +1441,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       if (t.name === 'share' && /^\d{1,3}$/.test(t.value.trim()) && +t.value <= 100) { var sh = +t.value; $('s-split').textContent = 'They keep ' + (100 - sh) + '%. A $25 card: they keep ' + money(Math.round(2500 * (100 - sh) / 100)) + ', you get ' + money(Math.round(2500 * sh / 100)) + '.'; }
       if (t.name === 'psell') t.closest('.prod').classList.toggle('off', !t.checked);
     }
+  });
+  // a Card sold as a gift card: the price is the money to spend plus the Card
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'ss-gift') return;
+    var g = +e.target.value, base = +e.target.dataset.base, p = document.getElementById('ss-price'), n = document.getElementById('ss-giftnote');
+    if (p) p.value = dollars(base + g);
+    if (n) n.textContent = g ? 'They get ' + money(g) + ' to spend in the shop, and the tag becomes their card after: ' + money(g) + ' plus the card, ' + money(base) + '.' : '';
   });
   document.addEventListener('change', function (e) { if (e.target.name === 'product' || e.target.name === 'psell') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 

@@ -71,7 +71,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .convo .tn small { display: block; margin-top: 3px; color: var(--mute); font-size: 12.5px; }
 .replyform { display: flex; gap: 8px; align-items: flex-end; }
 .replyform textarea { flex: 1; min-height: 44px; margin: 0; }
-.askbtn { margin-top: 8px; }
+.orderacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .askbox { margin-top: 10px; }
 .team .slots { display: grid; gap: 2px; margin-bottom: 8px; }
 .team .slot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--line); }
@@ -214,7 +214,14 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     else h += '<form id="f-signup"><label for="s-name">Your name</label><input type="text" id="s-name" autocomplete="name" required><label for="s-email">Email</label><input type="email" id="s-email" autocomplete="email" required><label for="s-phone">Phone <span style="opacity:.7">(optional)</span></label><input type="tel" id="s-phone" autocomplete="tel"><label for="s-pass">Password</label><input type="password" id="s-pass" autocomplete="new-password" minlength="8" required><p class="hint">At least 8 characters.</p><div class="acts"><button class="btn gold" type="submit">Create account</button></div><p class="hint">We keep your name, email and phone to run your orders and alerts, and nothing else.</p>';
     h += (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + '</form>';
     app.innerHTML = h;
+    var kept = formKept(); FORM_FIELDS.forEach(function (id) { var el = document.getElementById(id); if (el && kept[id] && !el.value) el.value = kept[id]; });
   }
+  // What they've typed to log in or make an account (never the password) stays if they switch apps and the phone
+  // reloads the page, so they come back to it filled in. Cleared once they're in.
+  var FORM_FIELDS = ['s-name', 's-email', 's-phone', 'l-email'];
+  function formKept() { try { return JSON.parse(localStorage.getItem('ew.form')) || {}; } catch (e) { return {}; } }
+  function formKeep(k, v) { var f = formKept(); f[k] = v; try { localStorage.setItem('ew.form', JSON.stringify(f)); } catch (e) { } }
+  function formClear() { try { localStorage.removeItem('ew.form'); } catch (e) { } }
   // A stock tag's first tap: it joins this account, then they set it up in the builder.
   // Already logged in on this phone: say whose account the new tag goes in before it does, so a tag tapped on someone
   // else's phone (or ours, testing it) doesn't land in the wrong account.
@@ -223,10 +230,17 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + '<div class="box gold"><b>You\'re logged in as ' + esc(me.name) + '</b><p class="hint">' + esc(me.email) + '</p></div>'
       + '<div class="acts"><button class="btn gold" type="button" data-act="setupyes">Yes, put it in my account</button><button class="btn line" type="button" data-act="setupnotme">This isn\'t my account</button></div>'
       + '<p class="hint" style="margin-top:14px">Setting it up for someone else? Give it to them to tap with their own phone.</p>';
+    fetch('/api/card/' + H.value, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {   // a gift card says so
+      if (!j || !j.gift || !app.querySelector('[data-act="setupyes"]')) return;
+      app.querySelector('h1').textContent = 'Your gift card'; app.querySelector('.lede').textContent = 'It goes in your Etchwell account, with ' + money(j.gift.left) + ' to spend. Once it\'s in, nobody else can claim it.';
+    }).catch(function () { });
   }
   function setupTag() {
     var code = H.value; H = { kind: '' }; setHash('');
-    return api('POST', '/api/account/setup/' + code, {}).then(function () { location.href = '/build/?own=' + code; }, function (e) { S.msg = ''; S.err = e.message; load(); });
+    return api('POST', '/api/account/setup/' + code, {}).then(function (j) {
+      if (j && j.gift) { S.msg = 'Your gift card is in your account, with ' + money(j.gift.left) + ' to spend. It comes off your next order by itself.'; return load(); }
+      location.href = '/build/?own=' + code;
+    }, function (e) { S.msg = ''; S.err = e.message; load(); });
   }
   // A card they tapped Save on before logging in: saved now, and shown in Saved cards.
   function saveTag() {
@@ -234,7 +248,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     return api('POST', '/api/account/saved', { code: code }).then(function () { S.msg = 'Saved. It\'s under Saved cards.'; return load(); }, function (e) { S.err = e.message; return load(); });
   }
   function signedIn(j) {
-    clearClaims(); S.err = '';
+    clearClaims(); formClear(); S.err = '';
     if (H.kind === 'setup') return setupTag();
     if (H.kind === 'save') return saveTag();
     var next = function () { if (BACK) { location.href = BACK; return; } load(); };
@@ -253,7 +267,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
         var lt = H.value; H = { kind: '' }; setHash('');
         if (!d.me) return api('POST', '/api/account/login-link/use', { token: lt, claims: claims() }).then(function (j) { if (j.then) H = { kind: j.then.kind, value: j.then.code }; return signedIn(j); }, function (e) { S.err = e.message; S.tab = 'login'; signedOut(); });
       }
-      if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; return signedOut(); }
+      if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; if (formKept().tab) S.tab = formKept().tab; return signedOut(); }
       if (H.kind === 'setup') return setupAsk(d.me);
       if (H.kind === 'save') return saveTag();
       S.data = d; home(); pushCheck();
@@ -325,7 +339,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
     return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn
       + (S.askRef === o.ref ? '<form class="askbox" id="f-ask" data-ref="' + esc(o.ref) + '" novalidate><label for="ask-text">Your question about ' + esc(o.ref) + '</label><textarea id="ask-text" rows="3" maxlength="2000"></textarea><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-act="askclose">Cancel</button></div></form>'
-        : o.status !== 'dismissed' ? '<button class="btn quiet sm askbtn" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + '</div>';
+        : (o.again || o.status !== 'dismissed' ? '<div class="orderacts">' + (o.again ? '<a class="btn line sm" href="/build/?again=' + esc(o.ref) + '">Order again</a>' : '') + (o.status !== 'dismissed' ? '<button class="btn quiet sm" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + '</div>' : '')) + '</div>';
   }
   function home() {
     var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
@@ -338,6 +352,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var withPlus = free.filter(function (x) { return x.plus; }).length;
     if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' + (withPlus ? ' with Profile Plus' : '') : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + (withPlus ? (free.length > 1 ? ' ' + (withPlus === free.length ? 'They all include' : withPlus === 1 ? 'One of them includes' : withPlus + ' of them include') : ' It includes') + ' Profile Plus, so the Plus styles on that tag are free too.' : '') + '</p>'
       + free.filter(function (x) { return x.note; }).map(function (x) { return '<p class="note">' + esc(x.note) + '</p>'; }).join('') + '<div class="acts"><a class="btn gold sm" href="/build/">Use it</a></div></div>';
+    // gift cards: money to spend, already paid for
+    (d.gifts || []).filter(function (g) { return g.left > 0; }).forEach(function (g) {
+      h += '<div class="box gold gift" id="gift"><b>Gift card: ' + money(g.left) + ' to spend</b><p class="hint">It comes off your next order by itself' + (g.left < g.amount ? ' (it started at ' + money(g.amount) + ')' : '') + '. Its tag' + (g.num ? ', ' + esc(g.num) + ',' : '') + ' is yours too: set it up as your own card whenever you\'re ready.</p><div class="acts"><a class="btn gold sm" href="/shop/">Spend it</a></div></div>';
+    });
     // lost alerts
     h += '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
       + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';
@@ -396,8 +414,8 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
         + (t.slots.length > 1 ? '<button class="btn quiet sm" type="button" data-teamdel="' + esc(x.token) + '" data-team-id="' + t.id + '" aria-label="Take ' + esc(who) + ' off">' + (S.teamDel === x.token ? 'Tap again' : 'Remove') + '</button>' : '') + '</span></div>';
     }).join('') + '</div>'
       + (t.slots.length < 50 ? '<button class="btn quiet sm" type="button" data-teamadd="' + t.id + '">Add a person</button>' : '');
-    var sum = t.price != null ? t.filled * t.price : null;
-    h += '<div class="teamsend"><p class="hint">' + (t.filled ? 'Send it when everyone who\'s getting one has filled theirs in. Anyone who hasn\'t yet is left off.' + (sum ? ' ' + t.filled + ' × ' + money(t.price) + ' = ' + money(sum) + '; we confirm the total with you, including any deal.' : '') : 'Send each person their link. You\'ll see here when they\'ve filled theirs in.') + '</p>'
+    var each = Math.min(t.bulkEach || 0, t.price || 0), sum = t.price != null ? t.filled * (t.price - each) : null;
+    h += '<div class="teamsend"><p class="hint">' + (t.filled ? 'Send it when everyone who\'s getting one has filled theirs in. Anyone who hasn\'t yet is left off.' + (sum ? ' ' + t.filled + ' × ' + money(t.price - each) + ' = ' + money(sum) + (each ? ', with the team deal of ' + money(each) + ' off each card.' : '.') : '') + (t.item === 'card' && !each ? ' Team deal: ' + money(300) + ' off each card at 5 or more, ' + money(500) + ' off at 10.' : '') : 'Send each person their link. You\'ll see here when they\'ve filled theirs in.') + '</p>'
       + (t.out ? '<p class="err">' + esc(t.itemName) + ' is sold out right now. Everyone\'s cards stay saved here.</p>' : '')
       + (SITE.ordering === false ? '<p class="err">We\'ve paused new orders for a little while. Everyone\'s cards stay saved here.</p>' : '')
       + '<div class="acts"><button class="btn gold" type="button" data-teamsend="' + t.id + '"' + (t.filled && !t.out && SITE.ordering !== false ? '' : ' disabled') + '>Send the order' + (t.filled ? ' (' + t.filled + (t.filled === 1 ? ' card' : ' cards') + ')' : '') + '</button>'
@@ -486,6 +504,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   function val(id) { var el = document.getElementById(id); return el ? el.value : ''; }
   function busy(form, on) { var b = form.querySelector('[type=submit]'); if (b) b.disabled = on; }
   document.addEventListener('input', function (e) {
+    if (FORM_FIELDS.indexOf(e.target.id) >= 0) formKeep(e.target.id, e.target.value);
     if (e.target.id === 's-q') { S.sq = e.target.value; var l = document.getElementById('savedlist'); if (l && S.data) l.innerHTML = savedList(S.data.saved || []); }
   });
   document.addEventListener('submit', function (e) {
@@ -542,7 +561,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled || b.type === 'submit') return;
     var d = b.dataset, a = d.act;
-    if (d.tab) { S.tab = d.tab; S.err = ''; return signedOut(); }
+    if (d.tab) { S.tab = d.tab; S.err = ''; formKeep('tab', d.tab); return signedOut(); }
     if (d.skind !== undefined) { S.skind = d.skind; return home(); }
     if (d.lostask) { S.open[d.lostask] = 'lost'; home(); var lo = document.getElementById('lo-' + d.lostask); if (lo) lo.focus(); return; }
     if (d.lostcancel) { S.open[d.lostcancel] = ''; return home(); }

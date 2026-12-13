@@ -74,6 +74,8 @@ export const accountMixin = {
     } catch (e) { return false; }
   },
   // Counts tries for a key; true when the limit for the window is reached. Old tries are cleared as we go.
+  // an order they can open again in Build your card: a tag of their own, not a change, Profile Plus, a gift card or one card of a team order
+  canReorder(r) { return !!(r && r.payload && r.type && !r.team && !['change', 'plus', 'giftcard'].includes(r.item || '')); },
   limited(k, max, ms, add = true) {
     const now = Date.now();
     this.sql.exec('DELETE FROM attempts WHERE at < ?', now - DAY);
@@ -154,7 +156,7 @@ export const accountMixin = {
     const to = who ? who.email : r && EMAIL.test(r.contact_email || '') ? r.contact_email : '';
     if (!to) return false;
     const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
-    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App', online: 'by card online' }[x.method] || '';
+    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App', online: 'by card online', gift: 'with a gift card' }[x.method] || '';
     const site = this.env.SITE || 'https://etchwelltap.com';
     const text = (who ? 'Hi ' + who.name.split(/\s+/)[0] + ',\n\n' : '') + 'Thanks for your order from Etchwell. Here is your receipt.\n\n'
       + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + (x.price ? money(x.price) : 'Free') + '\n'
@@ -182,6 +184,7 @@ export const accountMixin = {
     const old = this.row('SELECT role FROM owners WHERE code = ? AND customer = ?', code, customerId);
     if (!old) this.sql.exec('INSERT INTO owners (code, customer, role, since) VALUES (?, ?, ?, ?)', code, customerId, role, Date.now());
     else if (old.role === 'shared' && role !== 'shared') this.sql.exec('UPDATE owners SET role = ? WHERE code = ? AND customer = ?', role, code, customerId);
+    if (role === 'owner') this.sql.exec("UPDATE codes SET customer = ? WHERE kind = 'gift' AND tag = ? AND customer IS NULL", customerId, code);   // a gift card's money goes with it
   },
   // An order now belongs to this customer: its card joins their account too if it has been made.
   takeRequest(r, customerId) {
@@ -364,7 +367,7 @@ export const accountMixin = {
       return J({ ok: true }, 200, { 'set-cookie': COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
     }
     if (method === 'GET' && path === '/api/account') return J(this.accountOut(me), 200, this.stayCookie(request));
-    if (method === 'GET' && path === '/api/account/me') return J({ me: this.customerOut(me), plus: !!this.activePlan(me.id, 'plus') }, 200, this.stayCookie(request));
+    if (method === 'GET' && path === '/api/account/me') return J({ me: Object.assign(this.customerOut(me), { gifts: this.giftsFor(me.id).filter(g => g.left > 0) }), plus: !!this.activePlan(me.id, 'plus') }, 200, this.stayCookie(request));
     if (method === 'PUT' && path === '/api/account/me') {
       const b = await readJson() || {}, name = b.name !== undefined ? str(b.name, 80) : me.name, phone = b.phone !== undefined ? str(b.phone, 40) : me.phone;
       if (!name) return F(400, 'Add your name.');
@@ -421,6 +424,13 @@ export const accountMixin = {
     if (method === 'POST' && path === '/api/account/orders/claim') {
       const b = await readJson() || {};
       return J({ adopted: await this.adoptOrders(me, b.claims) });
+    }
+    // order it again: what they ordered last time, to open in Build your card and change before sending
+    let ag = /^\/api\/account\/orders\/R-(\d+)\/again$/.exec(path);
+    if (ag && method === 'GET') {
+      const r = this.row('SELECT * FROM requests WHERE id = ? AND customer = ?', parseInt(ag[1], 10), me.id);
+      if (!r || !this.canReorder(r)) return F(404, 'We couldn\'t find that order in your account.');
+      return J({ again: { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, item: r.item || '', qty: r.qty || 1, cover: r.cover || '', forWhom: r.for_whom === 'gift' ? 'gift' : 'me' } });
     }
     // phone notifications
     if (method === 'POST' && path === '/api/account/push') {
@@ -528,13 +538,13 @@ export const accountMixin = {
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
       return { ref: 'R-' + String(r.id).padStart(4, '0'), team: r.team ? this.teamRef(r.team) : '', claimed: !!r.paid_claim_at,
         ship: r.ship_to ? (a => ({ city: a.city, state: a.state, shippedAt: r.shipped_at || null, trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null, type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
-        logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
+        logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '', again: this.canReorder(r) };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
     const codes = { referral: { code: this.referralCode(me.id), off: this.referralOff(), friends: (this.row("SELECT COUNT(*) AS n FROM code_uses u JOIN codes c ON c.code = u.code WHERE c.kind = 'referral' AND c.customer = ? AND u.rewarded_at IS NOT NULL", me.id) || {}).n },
       rewards: this.rows("SELECT * FROM codes WHERE kind = 'reward' AND customer = ? ORDER BY created_at DESC", me.id).map(x => ({ code: x.code, off: x.off_cents, used: x.uses >= (x.uses_max || 1), note: x.note, at: x.created_at })) };
-    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id), messages: this.accountMessages(me), teams: this.rows("SELECT * FROM teams WHERE buyer = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 20", me.id).map(t => this.teamOut(t, true)) };
+    return { me: this.customerOut(me), credits, gifts: this.giftsFor(me.id), saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id), messages: this.accountMessages(me), teams: this.rows("SELECT * FROM teams WHERE buyer = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 20", me.id).map(t => this.teamOut(t, true)) };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)
