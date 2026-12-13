@@ -254,6 +254,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
 .msgbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-color: var(--line); } .msgbox b { display: block; color: var(--gold-2); }
 .msgbody { white-space: pre-wrap; }
+.thread { display: grid; gap: 8px; margin: 10px 0 14px; }
+.tn { max-width: 88%; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
+.tn.us { justify-self: end; background: rgba(207, 169, 83, .12); border-color: rgba(207, 169, 83, .35); }
+.tn small { display: block; margin-top: 4px; color: var(--mute); font-size: 12.5px; }
 .claimpop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: end center; padding: 16px; background: rgba(5, 5, 6, .72); backdrop-filter: blur(6px); animation: cpIn .25s ease both; }
 .claimpop .cp-in { width: min(100%, 460px); padding: 20px 18px 16px; border: 1px solid rgba(231, 198, 109, .45); border-radius: 18px; background: #17150f; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
 .claimpop h2 { margin: 0 0 8px; font-size: 22px; }
@@ -583,6 +587,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
       + claimBanner(r)
+      + (function () { var ms = (S.d.messages || []).filter(function (m) { return m.requestId === r.id; }); return ms.length ? '<h3>QUESTIONS ABOUT THIS ORDER</h3>' + ms.map(function (m) { return threadHtml(m) + '<div class="acts" style="margin:-4px 0 12px"><button class="btn line" type="button" data-open="msg:' + m.id + '">' + (m.doneAt ? 'Open' : 'Answer') + '</button></div>'; }).join('') : ''; })()
       + (r.team ? '<div class="small">Part of team order <b>' + esc(r.team.ref) + '</b> for ' + esc(r.team.name) + ': ' + r.team.size + (r.team.size === 1 ? ' card' : ' cards') + ', paid together. <button class="inl" type="button" data-teamreqs="' + esc(r.team.ref) + '">See them all</button></div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
@@ -891,8 +896,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   // ---------------------------------------------------------------- Inbox: messages from the Contact page
   function inboxView() {
     var list = S.d.messages || [], open = list.filter(function (x) { return !x.doneAt; }), done = list.filter(function (x) { return x.doneAt; });
-    var row = function (x) { return '<button class="row' + (x.readAt ? '' : ' unread') + '" type="button" data-open="msg:' + x.id + '"' + cur('msg:' + x.id) + '><span class="av">' + esc(initials(x.name)) + '</span><span class="rt"><b>' + esc(x.name) + (x.topic ? ' · ' + esc(x.topic) : '') + '</b><small>' + esc(ago(x.createdAt) + ' · ' + x.body.replace(/\s+/g, ' ').slice(0, 90)) + '</small></span></button>'; };
-    return '<p class="sub lead">Messages from the Contact page. Reply by email from here, or call or text them.</p>'
+    var row = function (x) { return '<button class="row' + (x.readAt ? '' : ' unread') + '" type="button" data-open="msg:' + x.id + '"' + cur('msg:' + x.id) + '><span class="av">' + esc(initials(x.name)) + '</span><span class="rt"><b>' + esc(x.name) + (x.ref ? ' · ' + esc(x.ref) : x.topic ? ' · ' + esc(x.topic) : '') + '</b><small>' + (x.lastWho === 'them' && x.thread && x.thread.length > 1 ? 'Replied · ' : '') + esc(ago(x.lastAt || x.createdAt) + ' · ' + x.body.replace(/\s+/g, ' ').slice(0, 90)) + '</small></span></button>'; };
+    return '<p class="sub lead">Messages from the Contact page and from customers\' accounts, including questions about an order. Your reply goes to their account (with an alert) or by email.</p>'
       + '<h3>TO ANSWER</h3>' + (open.length ? '<div class="rows">' + open.map(row).join('') + '</div>' : '<div class="empty">' + ic('mail') + 'Nothing waiting. New messages show up here, with an alert.</div>')
       + (done.length ? '<h3>ANSWERED</h3><div class="rows">' + done.slice(0, 50).map(row).join('') + '</div>' : '');
   }
@@ -900,11 +905,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (!x.readAt) { x.readAt = Date.now(); api('POST', '/api/messages/' + x.id, { read: true }).catch(function () { }); }
     var tel = String(x.phone || '').replace(/[^0-9+]/g, '');
     return head('<span>Message</span><span>' + esc(ago(x.createdAt)) + '</span>') + '<h2>' + esc(x.name) + '</h2><div class="line2">' + esc([x.topic, x.email, x.phone].filter(Boolean).join(' · ')) + (x.account ? ' · <button class="inl" type="button" data-open="cust:' + x.account.id + '">their account</button>' : '') + '</div>'
-      + '<div class="box msgbody">' + esc(x.body) + '</div>'
+      + (x.ref ? '<div class="small">About <button class="inl" type="button" data-open="req:' + x.requestId + '">' + esc(x.ref) + '</button></div>' : '')
+      + threadHtml(x)
       + (tel ? '<div class="acts"><a class="btn line" href="tel:' + esc(tel) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(tel) + '">' + ic('text') + 'Text</a></div>' : '')
-      + (x.repliedAt ? '<h3>YOUR REPLY · ' + esc(ago(x.repliedAt).toUpperCase()) + '</h3><div class="box msgbody">' + esc(x.reply) + '</div>' : '')
-      + (x.email ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
+      + (x.email || x.account ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : x.account ? 'Reply (it shows in their account)' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
       + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-msgdone="' + x.id + '" data-on="' + (x.doneAt ? '' : '1') + '">' + (x.doneAt ? 'Move back to To answer' : 'Mark as answered') + '</button></div>';
+  }
+  function threadHtml(x) {
+    var t = x.thread || [{ who: 'them', body: x.body, at: x.createdAt }];
+    return '<div class="thread">' + t.map(function (n) { return '<div class="tn ' + (n.who === 'us' ? 'us' : 'them') + '"><div class="msgbody">' + esc(n.body) + '</div><small>' + (n.who === 'us' ? 'You' : esc(x.name.split(/\s+/)[0])) + ' · ' + esc(ago(n.at)) + '</small></div>'; }).join('') + '</div>';
   }
   // ---------------------------------------------------------------- "I paid": a customer says they sent it; you confirm or deny
   function claimKey(x) { return x.kind + ':' + x.id; }

@@ -64,6 +64,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
 .snote .tx { font-style: normal; }
 .tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.convo .thread { display: grid; gap: 8px; margin: 10px 0; }
+.convo .tn { max-width: 88%; padding: 9px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+.convo .tn.me { justify-self: end; background: rgba(207, 169, 83, .12); border-color: rgba(207, 169, 83, .35); }
+.convo .tb { white-space: pre-wrap; overflow-wrap: anywhere; }
+.convo .tn small { display: block; margin-top: 3px; color: var(--mute); font-size: 12.5px; }
+.replyform { display: flex; gap: 8px; align-items: flex-end; }
+.replyform textarea { flex: 1; min-height: 44px; margin: 0; }
+.askbtn { margin-top: 8px; }
+.askbox { margin-top: 10px; }
 .team .slots { display: grid; gap: 2px; margin-bottom: 8px; }
 .team .slot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--line); }
 .team .slot:first-child { border-top: 0; }
@@ -150,7 +159,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' || h === 'teams' || h === 'review' ? h : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' || h === 'teams' || h === 'review' || h === 'messages' ? h : '' }; })();
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -313,7 +322,9 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
     var payBtn = o.team && o.status !== 'dismissed' ? '<small class="hint">Part of team order ' + esc(o.team) + (o.paid ? '' : ', paid together below') + '</small>' : o.claimed && !o.paid && o.status !== 'dismissed' ? '<p class="hint waitpay" role="status">Thanks. We\'re checking your payment and will let you know.</p>' : o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow">' + (SITE.payOnline ? '<button class="btn gold sm" type="button" data-paycard="' + esc(o.ref) + '">Pay ' + money(o.due) + ' by card</button><a class="btn line sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Cash App</a>' : '<a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a>') + '<span>' + (SITE.payOnline ? 'With Cash App, put ' : 'Put ') + esc(o.ref) + ' in the note</span><button class="btn quiet sm" type="button" data-ipaid="' + esc(o.ref) + '">I\'ve paid by Cash App</button></div>' : '';
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
-    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn + '</div>';
+    return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn
+      + (S.askRef === o.ref ? '<form class="askbox" id="f-ask" data-ref="' + esc(o.ref) + '" novalidate><label for="ask-text">Your question about ' + esc(o.ref) + '</label><textarea id="ask-text" rows="3" maxlength="2000"></textarea><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-act="askclose">Cancel</button></div></form>'
+        : o.status !== 'dismissed' ? '<button class="btn quiet sm askbtn" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + '</div>';
   }
   function home() {
     var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
@@ -332,6 +343,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     h += '<h2>My tags</h2>' + (d.tags.length ? d.tags.map(tagHtml).join('') : '<div class="empty">Tags you order while you\'re logged in show up here once they\'re made. A tag someone gives you or shares with you shows up here too.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>');
     h += savedHtml(d.saved || []);
     h += teamsHtml(d.teams || []);
+    h += messagesHtml(d.messages || []);
     h += '<h2>Orders</h2>' + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.</div>');
     var plans = d.plans;
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
@@ -353,8 +365,17 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + '<div class="acts" style="margin-top:22px"><button class="btn line" type="button" data-act="logout">Log out</button><button class="btn quiet" type="button" data-act="delete">Delete my account</button></div>'
       + (S.del ? '<form class="box" id="f-delete"><b>Delete your account?</b><p class="hint">Your tags keep working. They just leave your account, and you stop getting alerts. Your orders stay with us so we can still help with them.</p><label for="d-pass">Your password</label><input type="password" id="d-pass" autocomplete="current-password" required><div class="acts"><button class="btn danger sm" type="submit">Delete it</button><button class="btn quiet sm" type="button" data-act="nodelete">Keep it</button></div></form>' : '');
     app.innerHTML = h;
-    if (H.kind === 'saved' || H.kind === 'teams' || H.kind === 'review') { var jump = H.kind; H = { kind: '' }; var sv = document.getElementById(jump); if (sv) sv.scrollIntoView({ block: 'start' }); }
+    if (H.kind === 'saved' || H.kind === 'teams' || H.kind === 'review' || H.kind === 'messages') { var jump = H.kind; H = { kind: '' }; var sv = document.getElementById(jump); if (sv) sv.scrollIntoView({ block: 'start' }); }
     if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
+  }
+
+  // ---------------------------------------------------------------- messages: your conversations with us, answered here
+  function messagesHtml(list) {
+    if (!list.length) return '';
+    return '<h2 id="messages">Messages</h2>' + list.map(function (m) {
+      return '<div class="box convo"><b>' + esc(m.ref ? 'About ' + m.ref : m.topic || 'Your message') + '</b><div class="thread">' + m.thread.map(function (n) { return '<div class="tn ' + (n.who === 'us' ? 'us' : 'me') + '"><div class="tb">' + esc(n.body) + '</div><small>' + (n.who === 'us' ? 'Etchwell' : 'You') + ' · ' + esc(day(n.at)) + '</small></div>'; }).join('') + '</div>'
+        + '<form class="replyform" data-msg="' + m.id + '" novalidate><label class="sr" for="mr-' + m.id + '">Reply</label><textarea id="mr-' + m.id + '" rows="2" maxlength="2000" placeholder="Reply"></textarea><button class="btn line sm" type="submit">Send</button></form></div>';
+    }).join('');
   }
 
   // ---------------------------------------------------------------- team orders: a link for each person, one order, one payment
@@ -484,6 +505,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email'), then: H.kind === 'setup' || H.kind === 'save' ? { kind: H.kind, code: H.value } : undefined }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
     if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
     if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
+    if (f.id === 'f-ask') {
+      var aq = val('ask-text'); if (aq.length < 2) return toast('Write your question.');
+      return done(api('POST', '/api/account/messages', { ref: f.dataset.ref, text: aq }), function (j) { S.data.messages = j.messages; S.askRef = null; home(); toast('Sent. We\'ll answer here and let you know.'); var el = document.getElementById('messages'); if (el) el.scrollIntoView({ block: 'start' }); });
+    }
+    if (f.classList.contains('replyform')) {
+      var ta = f.querySelector('textarea'), rt = ta.value.trim(); if (rt.length < 2) return toast('Write your reply.');
+      var sb = f.querySelector('[type=submit]'); sb.disabled = true;
+      return api('POST', '/api/account/messages/' + f.dataset.msg + '/reply', { text: rt }).then(function (j) { S.data.messages = j.messages; home(); toast('Sent'); var el = document.getElementById('messages'); if (el) el.scrollIntoView({ block: 'start' }); }, function (er) { sb.disabled = false; toast(er.message); });
+    }
     if (f.id === 'f-team') {
       var labels = val('tm-labels').split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean), size = parseInt(val('tm-size'), 10);
       if (labels.length > size) size = labels.length;
@@ -552,6 +582,8 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       return fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { S.products = j.products || []; openForm(); }, function () { S.products = []; openForm(); });
     }
     if (a === 'teamformclose') { S.teamForm = false; return home(); }
+    if (d.ask) { S.askRef = d.ask; var y0 = scrollY; home(); scrollTo(0, y0); var at = document.getElementById('ask-text'); if (at) at.focus(); return; }
+    if (a === 'askclose') { S.askRef = null; return home(); }
     if (d.teamshare) {
       var tl = location.origin + '/build/?team=' + d.teamshare, tmsg = 'Fill in your Etchwell card for our team order here: ' + tl;
       if (navigator.share) return navigator.share({ title: 'Your Etchwell card', text: tmsg, url: tl }).catch(function () { });

@@ -39,6 +39,10 @@ export function siteMixin(h) {
         CREATE TABLE IF NOT EXISTS code_uses (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, request_id INTEGER NOT NULL, customer INTEGER, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', off INTEGER NOT NULL, at INTEGER NOT NULL, rewarded_at INTEGER);
         CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, customer INTEGER, created_at INTEGER NOT NULL, read_at INTEGER, done_at INTEGER, replied_at INTEGER, reply TEXT NOT NULL DEFAULT '');
       `);
+      // message threads: every reply from us or them, under the message it answers (and the order it's about, if any)
+      this.sql.exec('CREATE TABLE IF NOT EXISTS message_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, message INTEGER NOT NULL, who TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS message_notes_msg ON message_notes (message, id)');
+      for (const col of ['request_id INTEGER', 'last_at INTEGER']) try { this.sql.exec('ALTER TABLE messages ADD COLUMN ' + col); } catch (e) { /* already there */ }
       // team orders: one buyer, a link for each person to fill in their own card, then one order and one payment
       this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer INTEGER NOT NULL, type TEXT NOT NULL, item TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL, sent_at INTEGER, cancelled_at INTEGER)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS team_slots (token TEXT PRIMARY KEY, team INTEGER NOT NULL, sort INTEGER NOT NULL, label TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL DEFAULT \'\', cover TEXT NOT NULL DEFAULT \'\', filled_at INTEGER, updated_at INTEGER, request_id INTEGER)');
@@ -349,9 +353,18 @@ export function siteMixin(h) {
       if (!x && !tags.length) return null;
       return { tags, mine: x ? Object.assign(this.reviewOut(x), { status: x.status, code: x.code }) : null };
     },
+    accountMessages(c) {   // their conversations with us, newest first (what they sent from the contact form while logged in, too)
+      return this.rows('SELECT * FROM messages WHERE customer = ? ORDER BY COALESCE(last_at, created_at) DESC LIMIT 30', c.id).map(x => ({ id: x.id, ref: x.request_id ? 'R-' + String(x.request_id).padStart(4, '0') : '', topic: x.topic, thread: this.messageThread(x) }));
+    },
+    messageThread(x) {
+      const notes = this.rows('SELECT who, body, at FROM message_notes WHERE message = ? ORDER BY id', x.id);
+      if (!notes.length && x.reply) notes.push({ who: 'us', body: x.reply, at: x.replied_at });   // answered before threads existed
+      return [{ who: 'them', body: x.body, at: x.created_at }].concat(notes);
+    },
     messageOut(x) {
-      const c = x.customer ? this.row('SELECT id, name, email FROM customers WHERE id = ?', x.customer) : null;
-      return { id: x.id, name: x.name, email: x.email, phone: x.phone, topic: x.topic, body: x.body, account: c ? { id: c.id, name: c.name } : null, createdAt: x.created_at, readAt: x.read_at, doneAt: x.done_at, repliedAt: x.replied_at, reply: x.reply };
+      const c = x.customer ? this.row('SELECT id, name, email FROM customers WHERE id = ?', x.customer) : null, thread = this.messageThread(x);
+      return { id: x.id, name: x.name, email: x.email, phone: x.phone, topic: x.topic, body: x.body, account: c ? { id: c.id, name: c.name } : null, createdAt: x.created_at, readAt: x.read_at, doneAt: x.done_at, repliedAt: x.replied_at, reply: x.reply,
+        ref: x.request_id ? 'R-' + String(x.request_id).padStart(4, '0') : '', requestId: x.request_id || null, thread, lastAt: thread[thread.length - 1].at, lastWho: thread[thread.length - 1].who };
     },
     setting(k, fallback) { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : fallback; },
     putSetting(k, v) { this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v)); },
@@ -577,6 +590,32 @@ export function siteMixin(h) {
         this.log(null, 'review', (had ? 'Review changed by ' : 'Review from ') + who.name + ' (' + stars + ' stars). It shows once you approve it.', 'V' + id);
         return J({ ok: true, review: this.reviewMine(who.id) });
       }
+      // ---- an account's own messages: ask about an order, or answer our reply (it shows in their account)
+      let am = /^\/api\/account\/messages(?:\/(\d+)\/reply)?$/.exec(path);
+      if (am && method === 'POST') {
+        const who = await this.customer(request);
+        if (!who) return F(401, 'Log in to send this.');
+        const b = await readJson() || {}, text = str(b.text, 2000), now = Date.now();
+        if (text.length < 2) return F(400, 'Write your message.');
+        if (this.limited('acctmsg:' + who.id, 20, 3600000)) return F(429, 'You\'ve sent a lot of messages in the last hour. We\'ll answer those first.');
+        if (am[1]) {
+          const x = this.row('SELECT * FROM messages WHERE id = ? AND customer = ?', Number(am[1]), who.id);
+          if (!x) return F(404, 'That conversation isn\'t in your account.');
+          if (!this.row('SELECT 1 AS y FROM message_notes WHERE message = ?', x.id) && x.reply) this.sql.exec("INSERT INTO message_notes (message, who, body, at) VALUES (?, 'us', ?, ?)", x.id, x.reply, x.replied_at || now);
+          this.sql.exec("INSERT INTO message_notes (message, who, body, at) VALUES (?, 'them', ?, ?)", x.id, text, now);
+          this.sql.exec('UPDATE messages SET last_at = ?, read_at = NULL, done_at = NULL WHERE id = ?', now, x.id);
+          this.notifyOwner(who.name + ' replied', text.slice(0, 120), '/dev/#open=msg:' + x.id);
+          this.log(null, 'message', who.name + ' replied' + (x.request_id ? ' about R-' + String(x.request_id).padStart(4, '0') : ''), 'M' + x.id);
+          return J({ ok: true, messages: this.accountMessages(who) });
+        }
+        const rid = Number((/^R-(\d{1,8})$/.exec(str(b.ref, 12)) || [])[1]) || null, r = rid && this.row('SELECT id, customer, name, item FROM requests WHERE id = ?', rid);
+        if (rid && (!r || r.customer !== who.id)) return F(404, 'That order isn\'t in your account.');
+        this.sql.exec('INSERT INTO messages (name, email, phone, topic, body, customer, created_at, request_id, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', who.name, who.email || '', who.phone || '', r ? 'About R-' + String(r.id).padStart(4, '0') : 'Other', text, who.id, now, r ? r.id : null, now);
+        const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        this.notifyOwner((r ? 'Question about R-' + String(r.id).padStart(4, '0') + ' from ' : 'New message from ') + who.name, text.slice(0, 120), '/dev/#open=msg:' + id);
+        this.log(null, 'message', 'Message from ' + who.name + (r ? ' about R-' + String(r.id).padStart(4, '0') : ''), 'M' + id);
+        return J({ ok: true, messages: this.accountMessages(who) }, 201);
+      }
       if (method === 'POST' && path === '/api/contact') {
         const b = await readJson() || {};
         if (str(b.website, 200)) return J({ ok: true });   // filled in by spam robots only
@@ -587,7 +626,7 @@ export function siteMixin(h) {
         if (body.length < 5) return F(400, 'Write your message.');
         if (this.limited('contact:' + await this.ipKey(request), 8, 3600000)) return F(429, 'You\'ve sent a few messages already. We\'ll answer those first.');
         const who = await this.customer(request), now = Date.now();
-        this.sql.exec('INSERT INTO messages (name, email, phone, topic, body, customer, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, phone, topic, body, who ? who.id : null, now);
+        this.sql.exec('INSERT INTO messages (name, email, phone, topic, body, customer, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', name, email, phone, topic, body, who ? who.id : null, now, now);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         this.notifyOwner('New message from ' + name, body.slice(0, 120), '/dev/#open=msg:' + id);
         this.log(null, 'message', 'Message from ' + name + (topic ? ' about ' + topic.toLowerCase() : ''), 'M' + id);
@@ -716,7 +755,7 @@ export function siteMixin(h) {
         if (b.reply !== undefined) this.sql.exec('UPDATE reviews SET reply = ? WHERE id = ?', str(b.reply, 400), x.id);
         return J({ review: this.reviewOut(this.row('SELECT * FROM reviews WHERE id = ?', x.id), true) });
       }
-      if (method === 'GET' && path === '/api/messages') return J({ messages: this.rows('SELECT * FROM messages ORDER BY id DESC LIMIT 300').map(x => this.messageOut(x)) });
+      if (method === 'GET' && path === '/api/messages') return J({ messages: this.rows('SELECT * FROM messages ORDER BY COALESCE(last_at, created_at) DESC LIMIT 300').map(x => this.messageOut(x)) });
       m = /^\/api\/messages\/(\d+)(?:\/(reply))?$/.exec(path);
       if (m) {
         const x = this.row('SELECT * FROM messages WHERE id = ?', Number(m[1]));
@@ -725,11 +764,18 @@ export function siteMixin(h) {
         if (method === 'POST' && m[2] === 'reply') {
           const text = str(b.text, 4000);
           if (!text) return F(400, 'Write your reply.');
-          if (!x.email) return F(400, 'They didn\'t leave an email. Call or text them instead.');
-          if (!this.mailOn()) return F(400, 'Email isn\'t set up yet. Call or text them instead.');
-          const ok = await this.mail(x.email, 'Re: your message to Etchwell', text + '\n\n---\nYou wrote:\n' + x.body.split('\n').map(l => '> ' + l).join('\n'));
-          if (!ok) return F(502, 'That email didn\'t send. Try again in a minute.');
-          this.sql.exec('UPDATE messages SET replied_at = ?, reply = ?, read_at = COALESCE(read_at, ?), done_at = COALESCE(done_at, ?) WHERE id = ?', now, text, now, now, x.id);
+          const acct = x.customer ? this.row('SELECT * FROM customers WHERE id = ?', x.customer) : null;
+          if (acct) {   // it shows in their account, and they're told on their phone and by email
+            this.notifyCustomer(acct.id, 'Etchwell replied to your message', text.slice(0, 140), '/account/#messages');
+          } else {
+            if (!x.email) return F(400, 'They didn\'t leave an email. Call or text them instead.');
+            if (!this.mailOn()) return F(400, 'Email isn\'t set up yet. Call or text them instead.');
+            const ok = await this.mail(x.email, 'Re: your message to Etchwell', text + '\n\n---\nYou wrote:\n' + x.body.split('\n').map(l => '> ' + l).join('\n'));
+            if (!ok) return F(502, 'That email didn\'t send. Try again in a minute.');
+          }
+          if (!this.row('SELECT 1 AS y FROM message_notes WHERE message = ?', x.id) && x.reply) this.sql.exec("INSERT INTO message_notes (message, who, body, at) VALUES (?, 'us', ?, ?)", x.id, x.reply, x.replied_at || now);
+          this.sql.exec("INSERT INTO message_notes (message, who, body, at, by) VALUES (?, 'us', ?, ?, ?)", x.id, text, now, me.id);
+          this.sql.exec('UPDATE messages SET replied_at = ?, reply = ?, last_at = ?, read_at = COALESCE(read_at, ?), done_at = ? WHERE id = ?', now, text, now, now, now, x.id);
           this.log(me.id, 'message', 'Replied to ' + x.name, 'M' + x.id);
           return J({ message: this.messageOut(this.row('SELECT * FROM messages WHERE id = ?', x.id)) });
         }
