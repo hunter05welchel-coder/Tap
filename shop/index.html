@@ -97,6 +97,12 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 /* ---------- the product sheet */
 .scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
+.pqa { margin: 18px 0; padding-top: 16px; border-top: 1px solid var(--hair); }
+.pqa h3 { margin: 0 0 8px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
+.pqa details { border-bottom: 1px solid var(--hair); }
+.pqa summary { padding: 12px 0; cursor: pointer; font-weight: 500; }
+.pqa p { margin: 0 0 12px; color: var(--mute); font-size: 15.5px; }
+.pqa > a { display: inline-block; margin-top: 10px; color: var(--gold-2); font-size: 15px; }
 .stkbox { margin: 22px 0 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
 .stkbox h3 { margin: 0 0 4px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
 .stkbox p { margin: 0; color: var(--mute); font-size: 15.5px; }
@@ -339,8 +345,18 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
     inner.innerHTML = it.querySelector('svg.art').outerHTML + '<h2 id="sh-t">' + it.querySelector('h3').innerHTML + '</h2>' + it.querySelector('.price').outerHTML + it.querySelector('template').innerHTML
       + '<a class="btn gold" href="' + it.querySelector('a.order').getAttribute('href') + '">Build yours</a>';
     if (window.EtchwellStickers) EtchwellStickers.mount(inner);
+    faqsFor(id).then(function (list) {   // questions written for this product on the dev side
+      if (!list.length || !sheet.classList.contains('on') || inner.getAttribute('data-for') !== id) return;
+      inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="pqa"><h3>Questions</h3>' + list.map(function (x) { return '<details><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('') + '<a href="/help/">More questions</a></div>');
+    });
+    inner.setAttribute('data-for', id);
     sheet.classList.add('on'); scrim.classList.add('on'); document.body.style.overflow = 'hidden'; sheet.scrollTop = 0;
     setTimeout(function () { sheet.querySelector('.close').focus(); }, 60);
+  }
+  var faqs = null, esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function faqsFor(id) {
+    if (!faqs) faqs = fetch('/api/faq').then(function (r) { return r.ok ? r.json() : { faqs: [] }; }).then(function (j) { return j.faqs || []; }).catch(function () { return []; });
+    return faqs.then(function (all) { return all.filter(function (x) { return x.product === id; }); });
   }
   function close() { sheet.classList.remove('on'); scrim.classList.remove('on'); document.body.style.overflow = ''; setTimeout(function () { if (!sheet.classList.contains('on')) inner.innerHTML = ''; }, 450); if (opener) opener.focus(); }
   document.addEventListener('click', function (e) {

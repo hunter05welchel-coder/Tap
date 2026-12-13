@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Questions · Etchwell</title>
+<meta name="description" content="Answers to what people ask about Etchwell tap cards and tags: paying, refunds, replacements, changing your page, looks and plans.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="stylesheet" href="/c/site.css">
+<style>
+.find { position: relative; margin: 4px 0 8px; animation: rise .8s .14s var(--ease) both; }
+.find input { width: 100%; min-height: 54px; padding: 0 18px 0 48px; border: 1px solid var(--hair); border-radius: 16px; background: var(--panel); color: var(--ink); font: 400 17px/1.2 var(--sans); }
+.find input:focus { outline: none; border-color: var(--gold); }
+.find svg { position: absolute; left: 16px; top: 50%; width: 20px; height: 20px; margin-top: -10px; fill: none; stroke: var(--mute); stroke-width: 2; stroke-linecap: round; }
+.topic h2 { margin: 40px 0 12px; font-size: clamp(26px, 7vw, 32px); }
+.qa { margin: 0 0 10px; border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); overflow: hidden; }
+.qa summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 58px; padding: 14px 18px; cursor: pointer; font-weight: 500; font-size: 17px; list-style: none; }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-top: -4px; border-right: 2px solid var(--gold); border-bottom: 2px solid var(--gold); transform: rotate(45deg); transition: transform .25s var(--ease); }
+.qa[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.qa[open] { border-color: var(--line); }
+.qa .a { padding: 0 18px 18px; color: var(--mute); font-size: 16.5px; white-space: pre-line; }
+.qa summary:focus-visible { outline: 2px solid var(--gold-2); outline-offset: -2px; }
+.none, .loading { padding: 26px 0; color: var(--mute); }
+.ask { margin: 44px 0 30px; padding: 22px 20px; border: 1px solid var(--line); border-radius: 22px; background: rgba(207, 169, 83, .05); }
+.ask h2 { margin: 0 0 6px; font-size: 28px; }
+.ask p { margin: 0 0 16px; color: var(--mute); }
+</style>
+</head>
+<body data-back="/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="/build/">Build yours</a></div></header>
+<main class="wrap">
+<h1>Questions</h1>
+<p class="lede">What people ask us most. Search, or tap a question to see the answer.</p>
+<div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="q" placeholder="Search, like refund or sticker" aria-label="Search the questions" autocomplete="off"></div>
+<div id="list"><p class="loading">Loading the questions…</p></div>
+<section class="ask"><h2>Didn't find it?</h2><p>Ask us and we'll answer by email or text.</p><a class="btn gold" href="/contact/">Ask a question</a></section>
+</main>
+<script src="/c/nav.js"></script>
+<script>
+(function () {
+  'use strict';
+  var list = document.getElementById('list'), q = document.getElementById('q'), all = [];
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function draw() {
+    var words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean), topics = [], by = {};
+    all.filter(function (x) { var t = (x.q + ' ' + x.a + ' ' + x.topic).toLowerCase(); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).forEach(function (x) {
+      if (!by[x.topic]) { by[x.topic] = []; topics.push(x.topic); } by[x.topic].push(x);
+    });
+    if (!topics.length) { list.innerHTML = all.length ? '<p class="none">Nothing matches “' + esc(q.value.trim()) + '”. Try another word, or ask us below.</p>' : '<p class="none">No questions yet. Ask us below.</p>'; return; }
+    list.innerHTML = topics.map(function (t) {
+      return '<section class="topic"><h2>' + esc(t) + '</h2>' + by[t].map(function (x) { return '<details class="qa" id="q' + x.id + '"' + (words.length || location.hash === '#q' + x.id ? ' open' : '') + '><summary>' + esc(x.q) + '</summary><div class="a">' + esc(x.a) + '</div></details>'; }).join('') + '</section>';
+    }).join('');
+  }
+  fetch('/api/faq', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+    all = j.faqs || []; draw();
+    var open = location.hash && document.querySelector(location.hash); if (open) open.scrollIntoView({ block: 'center' });
+  }).catch(function () { list.innerHTML = '<p class="none">The questions didn\'t load. Check your signal and refresh the page.</p>'; });
+  q.addEventListener('input', draw);
+})();
+</script>
+</body>
+</html>

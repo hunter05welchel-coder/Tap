@@ -13,7 +13,9 @@
     ['/plans/', 'Plans', 'Etchwell Plus, Shop plan, Tag care'],
     ['/build/', 'Build your card', 'Make yours in a few minutes'],
     ['/s/', 'Try a sample card', 'See a real page and its looks'],
-    ['/account/', 'Your account', 'Tags, orders, plans and alerts']
+    ['/account/', 'Your account', 'Tags, orders, plans and alerts'],
+    ['/help/', 'Questions', 'Answers to what people ask'],
+    ['/contact/', 'Contact us', 'Ask us anything']
   ];
   var css = ''
     + '.sn-brand{display:inline-flex;align-items:center;gap:10px;min-height:46px;margin:0 auto 0 0;padding:4px 10px 4px 4px;border:0;border-radius:14px;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background .2s}'

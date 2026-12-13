@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>Contact · Etchwell</title>
+<meta name="description" content="Send Etchwell a question about an order, a tag you have, or a plan. We answer by email or text.">
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="stylesheet" href="/c/site.css">
+<style>
+form { display: grid; gap: 4px; max-width: 560px; animation: rise .8s .14s var(--ease) both; }
+label { margin-top: 14px; font-weight: 500; font-size: 15.5px; }
+label .opt { color: var(--mute); font-weight: 400; }
+input, select, textarea { width: 100%; min-height: 52px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--panel); color: var(--ink); font: 400 17px/1.4 var(--sans); }
+textarea { min-height: 150px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+.hint { margin: 2px 0 0; color: var(--mute); font-size: 14.5px; }
+.err { margin-top: 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(240, 138, 122, .5); color: #f2b3a8; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+form .btn { margin-top: 20px; justify-self: start; }
+.done { max-width: 560px; padding: 24px 22px; border: 1px solid var(--line); border-radius: 22px; background: rgba(207, 169, 83, .05); }
+.done h2 { margin: 0 0 6px; font-size: 32px; }
+.done p { margin: 0 0 16px; color: var(--mute); }
+.also { margin: 30px 0; color: var(--mute); }
+.also a { color: var(--gold-2); }
+</style>
+</head>
+<body data-back="/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn gold sm" href="/build/">Build yours</a></div></header>
+<main class="wrap">
+<h1>Contact us</h1>
+<p class="lede">A question about an order, a tag you have, or a plan? Send it here and we'll answer by email or text. To order, use <a href="/build/" style="color:var(--gold-2)">Build your card</a>.</p>
+<div id="app">
+<form id="f" novalidate>
+<label for="c-name">Your name</label><input type="text" id="c-name" autocomplete="name" maxlength="80" required>
+<label for="c-email">Email <span class="opt">(or a phone number below)</span></label><input type="email" id="c-email" autocomplete="email" maxlength="120">
+<label for="c-phone">Phone <span class="opt">(optional)</span></label><input type="tel" id="c-phone" autocomplete="tel" maxlength="40">
+<label for="c-topic">What's it about?</label><select id="c-topic"><option>An order</option><option>A tag I have</option><option>Plans</option><option>Something else</option></select>
+<label for="c-msg">Your message</label><textarea id="c-msg" maxlength="2000" required></textarea>
+<div class="hp" aria-hidden="true"><label for="c-website">Leave this empty</label><input type="text" id="c-website" tabindex="-1" autocomplete="off"></div>
+<div class="err" id="err" role="alert" hidden></div>
+<button class="btn gold" type="submit">Send message</button>
+</form>
+</div>
+<p class="also">Quick answers to common questions are on the <a href="/help/">Questions page</a>. Or call or text 386 631 4592.</p>
+</main>
+<script src="/c/nav.js"></script>
+<script>
+(function () {
+  'use strict';
+  var f = document.getElementById('f'), err = document.getElementById('err'), $ = function (id) { return document.getElementById(id); };
+  // logged in: their name and email are filled in for them
+  fetch('/api/account/me', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.me) return;
+    if (!$('c-name').value) $('c-name').value = j.me.name || ''; if (!$('c-email').value) $('c-email').value = j.me.email || ''; if (!$('c-phone').value) $('c-phone').value = j.me.phone || '';
+  }).catch(function () { });
+  var topic = /[?&]about=([a-z]+)/.exec(location.search); if (topic) { var opt = { order: 'An order', tag: 'A tag I have', plans: 'Plans' }[topic[1]]; if (opt) $('c-topic').value = opt; }
+  f.addEventListener('submit', function (e) {
+    e.preventDefault(); err.hidden = true;
+    var btn = f.querySelector('[type=submit]'); btn.disabled = true; btn.textContent = 'Sending…';
+    fetch('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ name: $('c-name').value, email: $('c-email').value, phone: $('c-phone').value, topic: $('c-topic').value, message: $('c-msg').value, website: $('c-website').value }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t send. Try again in a minute.'); }); })
+      .then(function () {
+        var how = $('c-email').value.trim() ? 'by email at ' + $('c-email').value.trim() : 'by text or a call at ' + $('c-phone').value.trim();
+        $('app').innerHTML = '<div class="done" role="status"><h2>Thanks, it\'s sent</h2><p>We\'ll answer ' + how.replace(/[&<>"]/g, '') + ', usually within a day.</p><a class="btn line" href="/">Back to the home page</a></div>';
+      }, function (e2) { btn.disabled = false; btn.textContent = 'Send message'; err.textContent = e2.message; err.hidden = false; });
+  });
+})();
+</script>
+</body>
+</html>

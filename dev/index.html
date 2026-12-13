@@ -98,7 +98,7 @@ i { font-style: normal; }
 .enter .tile:nth-child(2)::after { animation-delay: .35s; } .enter .tile:nth-child(3)::after { animation-delay: .45s; } .enter .tile:nth-child(4)::after { animation-delay: .55s; } .enter .tile:nth-child(5)::after { animation-delay: .65s; }
 
 /* ---------- rows */
-.rows { display: grid; gap: 8px; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 13px; border: 1px solid var(--hair); border-radius: 15px; background: var(--panel); text-align: left; transition: transform .15s var(--ease), border-color .2s, background .2s, box-shadow .25s; }
 .row:hover { background: var(--panel2); border-color: var(--line); }
 .row:active { transform: scale(.985); }
@@ -252,6 +252,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .pausebox { border-color: rgba(240, 138, 122, .5); } .pausebox b { display: block; color: var(--bad); } .pausebox .acts { margin-top: 10px; }
 .livebox b { display: flex; align-items: center; gap: 8px; } .livebox .small { display: block; margin-top: 4px; }
 .livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
+.msgbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-color: var(--line); } .msgbox b { display: block; color: var(--gold-2); }
+.msgbody { white-space: pre-wrap; }
+.row.unread b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--gold); vertical-align: middle; }
 .lowbox { display: block; width: 100%; text-align: left; border-color: rgba(240, 138, 122, .45); color: inherit; font: inherit; cursor: pointer; }
 .lowbox b { display: block; color: var(--bad); }
 .railsearch { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); margin: 0 8px 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--panel); color: var(--mute); font: inherit; font-size: 14px; cursor: pointer; }
@@ -298,6 +301,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   var STATUS = { todo: 'To make', made: 'Made', done: 'Delivered' };
   var RSTATUS = { new: 'New', doing: 'In progress', done: 'Done', dismissed: 'Dismissed' };
   var P = {
+    faq: '<path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M10 9.3a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.2M12 14.3v.2"/>', inbox: '<path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/>',
     today: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', requests: '<path d="M4 13l2-8h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>', orders: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     cards: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M3 10h18M7 15h4"/>', money: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.7.8-2.7 2s1 1.7 2.7 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6v1.8M12 16.2V18"/>',
     stock: '<path d="M3.5 8.5L12 4l8.5 4.5L12 13z"/><path d="M3.5 8.5v7L12 20l8.5-4.5v-7"/><path d="M12 13v7"/>',
@@ -400,9 +404,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [] };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -423,7 +427,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
 
   // ---------------------------------------------------------------- the frame: rail, top bar, list, detail, tab bar
-  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Stickers'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
+  var VIEWS_ALL = [['today', 'Today'], ['requests', 'Requests'], ['orders', 'Orders'], ['cards', 'Cards'], ['stock', 'Stock'], ['customers', 'Accounts'], ['deals', 'Deals'], ['covers', 'Stickers'], ['inbox', 'Inbox'], ['faq', 'Q&A'], ['money', 'Money'], ['team', 'Team', 1], ['activity', 'Activity'], ['settings', 'Settings', 1]];
   var TABBAR = ['today', 'requests', 'orders', 'money'];
   function frame() {
     root.innerHTML = '<div class="shell"><aside class="rail"><div class="brand"><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></div><button class="railsearch" type="button" data-act="search">' + ic('search') + '<span>Search everything</span><kbd>/</kbd></button><nav id="railnav" aria-label="Sections"></nav><div class="me" id="me"></div></aside>'
@@ -432,7 +436,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     // the top bar lives inside main on a phone, so it scrolls with the list
   }
   var counts = function () {
-    return { requests: S.d.requests.filter(function (r) { return r.status === 'new' || r.status === 'doing'; }).length, orders: S.d.sales.filter(function (x) { return x.status === 'todo' || !x.paid; }).length };
+    return { requests: S.d.requests.filter(function (r) { return r.status === 'new' || r.status === 'doing'; }).length, orders: S.d.sales.filter(function (x) { return x.status === 'todo' || !x.paid; }).length, inbox: (S.d.messages || []).filter(function (x) { return !x.doneAt; }).length };
   };
   function views() { return VIEWS_ALL.filter(function (v) { return !v[2] || owner(); }); }
   function navHtml() {
@@ -525,6 +529,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     todo.concat(unpaid).forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; wait.push(orderRow(x)); } });
     // ordering paused: said first, with one tap to open it again
     if (S.d.settings.ordering === false) html = '<div class="box pausebox"><b>Ordering is paused</b><span class="small">People can build cards but can\'t send them.' + (S.d.live.waiting ? ' ' + S.d.live.waiting + (S.d.live.waiting === 1 ? ' person is' : ' people are') + ' waiting for an email when it opens.' : '') + '</span>' + (owner() ? '<div class="acts"><button class="btn gold" type="button" data-ordering="on">Open ordering</button></div>' : '') + '</div>' + html;
+    var unread = (S.d.messages || []).filter(function (x) { return !x.doneAt; });
+    if (unread.length) html += '<button class="box msgbox" type="button" data-goto="inbox:"><b>' + unread.length + (unread.length === 1 ? ' message' : ' messages') + ' to answer</b><span class="small">' + esc(unread.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + ' · from the Contact page</span></button>';
     html += liveBox();
     var lows = lowStock();
     if (lows.length) html += '<button class="box lowbox" type="button" data-goto="stock:"><b>Running low on stock</b><span class="small">' + esc(lows.map(function (l) { return l[0] + ': ' + (l[1] ? l[1] + ' left' : 'none left'); }).join(' · ')) + '. Write more in Tagsmith (Cards, Make stock).</span></button>';
@@ -861,6 +867,45 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<label class="check"><input type="checkbox" id="an-on"' + (a.on ? ' checked' : '') + '><span>Show it on the site</span></label>'
       + '<div class="err" id="an-err" role="alert" hidden></div><button class="btn gold" type="button" data-annsave>Save the announcement</button>';
   }
+  // ---------------------------------------------------------------- Inbox: messages from the Contact page
+  function inboxView() {
+    var list = S.d.messages || [], open = list.filter(function (x) { return !x.doneAt; }), done = list.filter(function (x) { return x.doneAt; });
+    var row = function (x) { return '<button class="row' + (x.readAt ? '' : ' unread') + '" type="button" data-open="msg:' + x.id + '"' + cur('msg:' + x.id) + '><span class="av">' + esc(initials(x.name)) + '</span><span class="rt"><b>' + esc(x.name) + (x.topic ? ' · ' + esc(x.topic) : '') + '</b><small>' + esc(ago(x.createdAt) + ' · ' + x.body.replace(/\s+/g, ' ').slice(0, 90)) + '</small></span></button>'; };
+    return '<p class="sub lead">Messages from the Contact page. Reply by email from here, or call or text them.</p>'
+      + '<h3>TO ANSWER</h3>' + (open.length ? '<div class="rows">' + open.map(row).join('') + '</div>' : '<div class="empty">' + ic('mail') + 'Nothing waiting. New messages show up here, with an alert.</div>')
+      + (done.length ? '<h3>ANSWERED</h3><div class="rows">' + done.slice(0, 50).map(row).join('') + '</div>' : '');
+  }
+  function msgDetail(x) {
+    if (!x.readAt) { x.readAt = Date.now(); api('POST', '/api/messages/' + x.id, { read: true }).catch(function () { }); }
+    var tel = String(x.phone || '').replace(/[^0-9+]/g, '');
+    return head('<span>Message</span><span>' + esc(ago(x.createdAt)) + '</span>') + '<h2>' + esc(x.name) + '</h2><div class="line2">' + esc([x.topic, x.email, x.phone].filter(Boolean).join(' · ')) + (x.account ? ' · <button class="inl" type="button" data-open="cust:' + x.account.id + '">their account</button>' : '') + '</div>'
+      + '<div class="box msgbody">' + esc(x.body) + '</div>'
+      + (tel ? '<div class="acts"><a class="btn line" href="tel:' + esc(tel) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(tel) + '">' + ic('text') + 'Text</a></div>' : '')
+      + (x.repliedAt ? '<h3>YOUR REPLY · ' + esc(ago(x.repliedAt).toUpperCase()) + '</h3><div class="box msgbody">' + esc(x.reply) + '</div>' : '')
+      + (x.email ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
+      + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-msgdone="' + x.id + '" data-on="' + (x.doneAt ? '' : '1') + '">' + (x.doneAt ? 'Move back to To answer' : 'Mark as answered') + '</button></div>';
+  }
+  // ---------------------------------------------------------------- Q&A: the Questions page
+  function faqView() {
+    var list = S.d.faqs || [], topics = [], by = {};
+    list.forEach(function (x) { if (!by[x.topic]) { by[x.topic] = []; topics.push(x.topic); } by[x.topic].push(x); });
+    return '<p class="sub lead">The Questions page on the site, in this order. Tag a question with a product and it also shows on that product.</p>'
+      + '<div class="acts">' + (owner() ? '<button class="btn gold" type="button" data-open="faq:new">' + ic('plus') + 'Add a question</button>' : '') + '<a class="btn line" href="/help/" target="_blank" rel="noopener">' + ic('open') + 'See the page</a></div>'
+      + (topics.map(function (t) { return '<h3>' + esc(t.toUpperCase()) + '</h3><div class="rows">' + by[t].map(function (x) { return '<button class="row" type="button" data-open="faq:' + x.id + '"' + cur('faq:' + x.id) + '><span class="rt"><b>' + esc(x.q) + '</b><small>' + esc((x.hidden ? 'Hidden · ' : '') + (x.product ? productName(x.product) + ' · ' : '') + x.a.slice(0, 80)) + '</small></span></button>'; }).join('') + '</div>'; }).join('') || '<div class="empty">' + ic('faq') + 'No questions yet.</div>');
+  }
+  function faqDetail(x) {
+    var topics = (S.d.faqs || []).map(function (f) { return f.topic; }).filter(function (t, i, a) { return a.indexOf(t) === i; }), ro = !owner();
+    var h = head('<span>' + (x ? 'Question' : 'New question') + '</span>') + '<form data-form="faq" data-id="' + (x ? x.id : '') + '" novalidate>'
+      + '<label for="fq-topic" style="margin-top:0">Topic</label><input type="text" id="fq-topic" name="topic" list="fq-topics" maxlength="60" value="' + esc(x ? x.topic : topics[0] || '') + '"' + (ro ? ' readonly' : '') + '><datalist id="fq-topics">' + topics.map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>'
+      + '<label for="fq-q">Question</label><input type="text" id="fq-q" name="q" maxlength="200" value="' + esc(x ? x.q : '') + '"' + (ro ? ' readonly' : '') + '>'
+      + '<label for="fq-a">Answer</label><textarea id="fq-a" name="a" rows="7" maxlength="3000"' + (ro ? ' readonly' : '') + '>' + esc(x ? x.a : '') + '</textarea>'
+      + '<label for="fq-p">Also show it on <span style="opacity:.7">(optional)</span></label><select id="fq-p" name="product"' + (ro ? ' disabled' : '') + '><option value="">No product</option>' + products().map(function (p) { return '<option value="' + esc(p.id) + '"' + (x && x.product === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'
+      + '<label class="check"><input type="checkbox" name="hidden"' + (x && x.hidden ? ' checked' : '') + (ro ? ' disabled' : '') + '><span>Hide it from the site for now</span></label>'
+      + '<div class="err" id="fq-err" role="alert" hidden></div>' + (ro ? '' : '<div class="acts"><button class="btn gold" type="submit">' + (x ? 'Save' : 'Add it') + '</button></div>') + '</form>';
+    if (x && !ro) h += '<div class="acts" style="margin-top:12px"><button class="btn line" type="button" data-faqmove="-1" data-id="' + x.id + '">Move up</button><button class="btn line" type="button" data-faqmove="1" data-id="' + x.id + '">Move down</button>'
+      + (S.delAsk === 'faq:' + x.id ? '</div><div class="confirm" role="alert"><b>Delete this question?</b><div class="small">It comes off the Questions page for good.</div><div class="acts"><button class="btn bad fill" type="button" data-faqdel="' + x.id + '">Delete it</button><button class="btn line" type="button" data-delkeep>Keep it</button></div></div>' : '<button class="btn line bad" type="button" data-delask="faq:' + x.id + '">Delete</button></div>');
+    return h;
+  }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. Customers change their own pages from their account. To change one for them, open it in Tagsmith and save: their page updates straight away.</p>'
       + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
@@ -1013,7 +1058,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return '<div class="prod' + (p.hidden ? ' off' : '') + '" data-pid="' + esc(p.id) + '"><input type="text" name="pname" value="' + esc(p.name) + '" aria-label="Product name" maxlength="60"><input type="text" name="pprice" value="' + esc(dollars(p.price)) + '" aria-label="Price in dollars" inputmode="decimal"><label><input type="checkbox" name="psell"' + (p.hidden ? '' : ' checked') + '> Selling</label></div>';
   }
 
-  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, stock: stockView, customers: customersView, deals: dealsView, covers: coversView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
+  var VIEWS = { today: todayView, requests: requestsView, orders: ordersView, cards: cardsView, stock: stockView, customers: customersView, deals: dealsView, covers: coversView, inbox: inboxView, faq: faqView, money: moneyView, team: teamView, activity: activityView, settings: settingsView };
   var LISTS = { requests: requestsList, orders: ordersList, cards: cardsList, activity: activityList, customers: customersList };
 
   // ---------------------------------------------------------------- the detail panel / sheet
@@ -1028,6 +1073,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (k === 'more') return moreDetail();
     if (k === 'search') return head('<span>Search</span>') + '<h2>Search everything</h2><input type="search" id="gs-q" placeholder="Name, number, phone or email" autocomplete="off" value="' + esc(S.gq || '') + '" aria-label="Search everything"><div id="gs-res">' + searchResults(S.gq || '') + '</div>';
     if (k === 'neworder') return head('') + orderForm(null);
+    if (k === 'msg' && (x = find(S.d.messages, 'id', id))) return msgDetail(x);
+    if (k === 'faq' && id === 'new') return faqDetail(null);
+    if (k === 'faq' && (x = find(S.d.faqs, 'id', id))) return faqDetail(x);
     if (k === 'addperson') return addPersonDetail();
     if (k === 'req' && (x = find(S.d.requests, 'id', id))) return reqDetail(x);
     if (k === 'order' && (x = find(S.d.sales, 'id', id))) return orderDetail(x);
@@ -1150,6 +1198,17 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/requests/' + form.dataset.id + '/cover', { status: 'ordered', cost: cc }).then(function () { S.coverCost = null; return act(Promise.resolve(), 'Sticker marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cc-err', e.message); });
     }
+    if (kind === 'reply') {
+      var rt = form.elements.text.value.trim(); if (!rt) return formErr('rp-err', 'Write your reply.');
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/messages/' + form.dataset.id + '/reply', { text: rt }).then(function () { return act(Promise.resolve(), 'Reply sent'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('rp-err', er.message); });
+    }
+    if (kind === 'faq') {
+      var fb = { topic: form.elements.topic.value, q: form.elements.q.value, a: form.elements.a.value, product: form.elements.product.value, hidden: form.elements.hidden.checked };
+      if (!fb.q.trim()) return formErr('fq-err', 'Write the question.'); if (!fb.a.trim()) return formErr('fq-err', 'Write the answer.');
+      var fid = form.dataset.id; form.querySelector('[type=submit]').disabled = true;
+      return api(fid ? 'PUT' : 'POST', '/api/faqs' + (fid ? '/' + fid : ''), fb).then(function (j) { if (!fid) S.pendingOpen = 'faq:' + j.faq.id; return act(Promise.resolve(), fid ? 'Question saved' : 'Question added'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('fq-err', er.message); });
+    }
     if (kind === 'coverbatch') {
       var ids = Array.prototype.slice.call(document.querySelectorAll('.cpick:checked')).map(function (x) { return +x.dataset.cpick; }), tot = cents(form.elements.total.value);
       if (!ids.length) return formErr('cb-err', 'Tick the stickers you ordered.');
@@ -1269,6 +1328,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
     if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
+    if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
+    if (d.faqdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/faqs/' + d.faqdel), 'Question deleted').then(function () { closeDetail(); }); }
+    if (d.faqmove) {
+      var fl = S.d.faqs.slice(), fi = fl.findIndex(function (f) { return f.id === +d.id; }), me2 = fl[fi], step = +d.faqmove, to = fi + step;
+      while (to >= 0 && to < fl.length && fl[to].topic !== me2.topic) to += step;   // its neighbour within the same topic
+      if (to < 0 || to >= fl.length) return toast(step < 0 ? 'It\'s already first in its topic' : 'It\'s already last in its topic');
+      fl.splice(fi, 1); fl.splice(to, 0, me2); b.disabled = true;
+      return act(api('POST', '/api/faqs/order', { ids: fl.map(function (f) { return f.id; }) }), step < 0 ? 'Moved up' : 'Moved down');
+    }
     if (d.ordering) { b.disabled = true; var oon = d.ordering === 'on'; return act(api('PUT', '/api/site/ordering', { on: oon }).then(function (j) { S.d.settings.ordering = j.ordering; return j; }), oon ? 'Ordering is open' : 'Ordering is paused'); }
     if (d.annsave !== undefined) {
       var at = $('an-text').value.trim(), al = $('an-link').value.trim(), au = $('an-until').value, aon = $('an-on').checked;

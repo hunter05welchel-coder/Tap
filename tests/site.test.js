@@ -90,7 +90,7 @@ const products = async () => Object.fromEntries((await call('GET', '/api/product
   // the E opens the menu; every page is in it; Escape and tapping outside close it
   await p.click('#sn-brand');
   await p.waitForSelector('.sn-menu.on');
-  assert.deepStrictEqual(await p.$$eval('.sn-menu a b', b => b.map(x => x.textContent)), ['Home', 'Products', 'Deals', 'Plans', 'Build your card', 'Try a sample card', 'Log in', 'Call or text: 386 631 4592']);
+  assert.deepStrictEqual(await p.$$eval('.sn-menu a b', b => b.map(x => x.textContent)), ['Home', 'Products', 'Deals', 'Plans', 'Build your card', 'Try a sample card', 'Log in', 'Questions', 'Contact us', 'Call or text: 386 631 4592']);
   assert.match(await p.textContent('.sn-menu a[data-p="/deals/"]'), /1 on sale/);
   assert.strictEqual(await p.getAttribute('#sn-brand', 'aria-expanded'), 'true');
   await p.keyboard.press('Escape'); await p.waitForSelector('.sn-menu:not(.on)', { state: 'attached' });
