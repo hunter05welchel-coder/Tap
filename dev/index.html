@@ -249,6 +249,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 #toast.withundo { display: flex; align-items: center; white-space: nowrap; max-width: calc(100vw - 24px); }
 #toast.withundo.on { pointer-events: auto; }
 #toast .undo { margin-left: 10px; padding: 4px 10px; border: 1px solid rgba(23, 19, 10, .5); border-radius: 999px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; pointer-events: auto; }
+.pausebox { border-color: rgba(240, 138, 122, .5); } .pausebox b { display: block; color: var(--bad); } .pausebox .acts { margin-top: 10px; }
+.livebox b { display: flex; align-items: center; gap: 8px; } .livebox .small { display: block; margin-top: 4px; }
+.livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
 .lowbox { display: block; width: 100%; text-align: left; border-color: rgba(240, 138, 122, .45); color: inherit; font: inherit; cursor: pointer; }
 .lowbox b { display: block; color: var(--bad); }
 .railsearch { display: flex; align-items: center; gap: 10px; width: calc(100% - 16px); margin: 0 8px 12px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--panel); color: var(--mute); font: inherit; font-size: 14px; cursor: pointer; }
@@ -397,9 +400,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9] };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -520,6 +523,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '</div>';
     var wait = reqOpen.map(function (r) { return reqRow(r); }), seen = {};
     todo.concat(unpaid).forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; wait.push(orderRow(x)); } });
+    // ordering paused: said first, with one tap to open it again
+    if (S.d.settings.ordering === false) html = '<div class="box pausebox"><b>Ordering is paused</b><span class="small">People can build cards but can\'t send them.' + (S.d.live.waiting ? ' ' + S.d.live.waiting + (S.d.live.waiting === 1 ? ' person is' : ' people are') + ' waiting for an email when it opens.' : '') + '</span>' + (owner() ? '<div class="acts"><button class="btn gold" type="button" data-ordering="on">Open ordering</button></div>' : '') + '</div>' + html;
+    html += liveBox();
     var lows = lowStock();
     if (lows.length) html += '<button class="box lowbox" type="button" data-goto="stock:"><b>Running low on stock</b><span class="small">' + esc(lows.map(function (l) { return l[0] + ': ' + (l[1] ? l[1] + ' left' : 'none left'); }).join(' · ')) + '. Write more in Tagsmith (Cards, Make stock).</span></button>';
     html += '<h3>WAITING ON YOU</h3>' + (wait.length ? '<div class="rows' + (S.anim ? ' stagger' : '') + '">' + wait.slice(0, 8).map(stag).join('') + '</div>' + (wait.length > 8 ? '<div class="acts"><button class="btn line" type="button" data-goto="orders:all">See everything</button></div>' : '')
@@ -835,6 +841,26 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     (S.d.stock || []).concat(S.d.setUp || []).forEach(function (x) { var k = x.itemName || kindName(x.type); if (!kinds[k]) kinds[k] = 0; if (x.state === 'stock') kinds[k]++; });
     return Object.keys(kinds).filter(function (k) { return kinds[k] <= low; }).map(function (k) { return [k, kinds[k]]; }).sort(function (a, b) { return a[1] - b[1]; });   // fewest left first
   }
+  // Who's on the site right now, refreshed every 30 seconds while Today is open.
+  function liveBox() {
+    var l = S.d.live || { count: 0, pages: [] };
+    return '<div class="box livebox" id="livebox"><b><i class="livedot" aria-hidden="true"></i>' + (l.count ? l.count + (l.count === 1 ? ' person' : ' people') + ' on the site now' : 'Nobody on the site right now') + '</b>'
+      + (l.pages.length ? '<span class="small">' + l.pages.slice(0, 6).map(function (p) { return esc(PAGE_NAMES[p.page] || p.page) + (p.n > 1 ? ' ' + p.n : ''); }).join(' · ') + '</span>' : '<span class="small">The site shows the count to visitors once 5 or more are on.</span>') + '</div>';
+  }
+  var PAGE_NAMES = { '/': 'Home', '/shop/': 'Products', '/deals/': 'Deals', '/plans/': 'Plans', '/build/': 'Build your card', '/account/': 'Accounts', '/s/': 'Sample card', '/help/': 'Q&A', '/contact/': 'Contact' };
+  setInterval(function () {
+    if (!S.d || S.view !== 'today' || document.hidden) return;
+    api('GET', '/api/live').then(function (j) { S.d.live = j; var lb = $('livebox'); if (lb) lb.outerHTML = liveBox(); }).catch(function () { });
+  }, 30000);
+  function annForm(a) {
+    var until = a.until ? new Date(a.until).toISOString().slice(0, 10) : '';
+    return '<p class="small">A line across the top of every page of the site, like a deal or a day you\'re closed. Visitors can hide it.</p>'
+      + '<label for="an-text">Message</label><input type="text" id="an-text" maxlength="140" value="' + esc(a.text || '') + '" placeholder="Closed Sunday. Orders from Monday.">'
+      + '<label for="an-link">Link <span style="opacity:.7">(optional)</span></label><input type="text" id="an-link" value="' + esc(a.link || '') + '" placeholder="/deals/ or a full web address">'
+      + '<label for="an-until">Ends <span style="opacity:.7">(optional)</span></label><input type="date" id="an-until" value="' + until + '">'
+      + '<label class="check"><input type="checkbox" id="an-on"' + (a.on ? ' checked' : '') + '><span>Show it on the site</span></label>'
+      + '<div class="err" id="an-err" role="alert" hidden></div><button class="btn gold" type="button" data-annsave>Save the announcement</button>';
+  }
   function cardsView() {
     return '<p class="sub lead">Every card saved online, newest first. Customers change their own pages from their account. To change one for them, open it in Tagsmith and save: their page updates straight away.</p>'
       + (S.d.cards.length ? searchBox('cards', 'Search name or number') : '') + '<div id="list">' + cardsList() + '</div>';
@@ -976,6 +1002,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + acc('fun', 'spark', 'Fun picks', st.fun.rick ? 'Rickroll set' + (st.fun.random.length ? ', ' + st.fun.random.length + ' random pranks' : ', no random pranks yet') : 'Not set', '<p class="small">What the ready-made fun tags open. Every fun tag looks these up when it is tapped, so a change here reaches every tag already sold. Leave one empty to stop offering it on Build your card.</p>'
         + '<label for="s-rick">Rickroll link</label><input type="text" id="s-rick" name="rick" value="' + esc(st.fun.rick) + '" placeholder="Paste a YouTube link" autocapitalize="off" spellcheck="false" autocomplete="off">'
         + '<label for="s-random">Random prank links <small>(one per line; each tap picks one)</small></label><textarea id="s-random" name="random" autocapitalize="off" spellcheck="false" placeholder="Paste a link, then press enter for the next one">' + esc(st.fun.random.join('\n')) + '</textarea>')
+      + acc('ordering', 'requests', 'Taking orders', st.ordering === false ? 'Paused' : 'On', '<p class="small">Paused, people can still build cards and save them, but can\'t send them. They can leave their email, and they\'re emailed when you open ordering again. Your own orders always go through.</p><button class="btn ' + (st.ordering === false ? 'gold' : 'line') + '" type="button" data-ordering="' + (st.ordering === false ? 'on' : 'off') + '">' + (st.ordering === false ? 'Open ordering' : 'Pause ordering') + '</button>')
+      + acc('announce', 'spark', 'Announcement bar', st.announce && st.announce.on ? 'On: ' + esc(st.announce.text.slice(0, 40)) : 'Off', annForm(st.announce || {}))
       + acc('lowstock', 'stock', 'Low stock warning', 'At ' + (st.lowStock == null ? 3 : st.lowStock) + ' or fewer', '<p class="small">Today warns you when a kind of stock tag is down to this many.</p><label for="s-low">Warn at</label><input type="text" id="s-low" name="lowstock" inputmode="numeric" value="' + esc(st.lowStock == null ? 3 : st.lowStock) + '" style="max-width:110px">')
       + acc('coversite', 'covers', 'Card stickers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Stickers page opens. Paste the link to its card sticker page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
@@ -1241,6 +1269,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (d.endplan) return act(api('POST', '/api/customers/' + d.cust + '/plans/' + d.endplan + '/end', {}), 'Plan ended');
     if (d.resetlink) { b.disabled = true; return api('POST', '/api/customers/' + d.resetlink + '/reset', {}).then(function (j) { S.resetLink = { id: +d.resetlink, link: j.link }; b.disabled = false; renderDetail(); }).catch(fail); }
     if (d.copy) { (navigator.clipboard ? navigator.clipboard.writeText(d.copy) : Promise.reject()).then(function () { toast('Copied'); }, function () { toast('Press and hold the link to copy it'); }); return; }
+    if (d.ordering) { b.disabled = true; var oon = d.ordering === 'on'; return act(api('PUT', '/api/site/ordering', { on: oon }).then(function (j) { S.d.settings.ordering = j.ordering; return j; }), oon ? 'Ordering is open' : 'Ordering is paused'); }
+    if (d.annsave !== undefined) {
+      var at = $('an-text').value.trim(), al = $('an-link').value.trim(), au = $('an-until').value, aon = $('an-on').checked;
+      if (aon && !at) return formErr('an-err', 'Write the message first.');
+      b.disabled = true;
+      return api('PUT', '/api/site/announce', { on: aon, text: at, link: al, until: au ? new Date(au + 'T23:59:59').getTime() : null }).then(function () { return act(Promise.resolve(), aon ? 'Announcement is on' : 'Announcement saved, not showing'); }, function (e) { b.disabled = false; formErr('an-err', e.message); });
+    }
     if (d.sound) { var scode = d.code, son = d.sound === 'on'; b.disabled = true; return actUndo(api('POST', '/api/cards/' + scode + '/sound', { on: son }), son ? 'Sound back on' : 'Sound turned off', function () { return act(api('POST', '/api/cards/' + scode + '/sound', { on: !son }), 'Back as it was'); }); }
     if (d.card) { var ccode = d.code, cto = d.card; b.disabled = true; return actUndo(api('POST', '/api/cards/' + ccode + '/' + cto), cto === 'off' ? 'Card switched off' : 'Card switched on', function () { return act(api('POST', '/api/cards/' + ccode + '/' + (cto === 'off' ? 'on' : 'off')), 'Back as it was'); }); }
     if (a === 'pay') { S.pay = id; renderDetail(); var pa = $('p-amt'); if (pa) pa.focus(); return; }

@@ -39,7 +39,15 @@
     + '@media (min-width:700px){.sn-menu{right:auto;width:360px}}'
     + '@media (max-width:420px){.sn-brand{gap:8px;padding-right:6px}.sn-brand b{font-size:14.5px;letter-spacing:.2em}.sn-back+.sn-brand img{width:30px;height:30px}}'
     + '@media (max-width:350px){.sn-back+.sn-brand b{display:none}}'
-    + '@media (prefers-reduced-motion:reduce){.sn-menu,.sn-menu.on,.sn-scrim,.sn-chev{transition:none}}';
+    + '@media (prefers-reduced-motion:reduce){.sn-menu,.sn-menu.on,.sn-scrim,.sn-chev{transition:none}}'
+    // the announcement bar and the live count, across the top of every page
+    + '.sn-ann{position:relative;z-index:31;display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 46px 9px 16px;background:linear-gradient(90deg,#2a2210,#3a2e12,#2a2210);border-bottom:1px solid rgba(207,169,83,.3);color:#f3ebda;font:500 14.5px/1.35 Jost,"Avenir Next",system-ui,sans-serif;text-align:center}'
+    + '.sn-ann a{color:#f0dca0;text-decoration:underline;text-underline-offset:3px}'
+    + '.sn-ann .sn-x{position:absolute;right:6px;top:50%;width:36px;height:36px;margin-top:-18px;border:0;border-radius:50%;background:none;color:#cfa953;font:20px/1 sans-serif;cursor:pointer}'
+    + '.sn-live{display:inline-flex;align-items:center;gap:7px;color:#aba28f;font-size:13.5px;white-space:nowrap}'
+    + '.sn-live i{width:7px;height:7px;border-radius:50%;background:#6fcf8e;box-shadow:0 0 0 3px rgba(111,207,142,.2);animation:sn-pulse 2s infinite}'
+    + '@keyframes sn-pulse{50%{box-shadow:0 0 0 6px rgba(111,207,142,0)}}'
+    + '@media (prefers-reduced-motion:reduce){.sn-live i{animation:none}}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // the brand becomes a button that opens the menu
@@ -106,6 +114,30 @@
     if (fromHere && history.length > 1) history.back(); else location.href = fallback;
   }
   window.EtchwellNav = { back: goBack, open: open, close: close };
+
+  // What the site is saying today: the announcement, whether ordering is open, and how many are here (shown at 5 or
+  // more). Other scripts on the page (Build your card) share the same answer through window.EtchwellSite.
+  var site = window.EtchwellSite = fetch('/api/site', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+  site.then(function (s) {
+    var a = s.announce, live = s.live >= 5 ? s.live : 0, key = a ? 'ew.ann.' + a.text.length + '.' + a.text.slice(0, 24) : '';
+    try { if (a && localStorage.getItem(key) === '1') a = null; } catch (e) { }
+    if (!a && !live) return;
+    var bar = document.createElement('div'); bar.className = 'sn-ann'; bar.setAttribute('role', 'status');
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var safe = a && a.link && (/^\/[^\s]*$/.test(a.link) || /^https:\/\//.test(a.link)) ? a.link : '';
+    bar.innerHTML = (a ? '<span>' + (safe ? '<a href="' + esc(safe) + '">' + esc(a.text) + '</a>' : esc(a.text)) + '</span>' : '')
+      + (live ? '<span class="sn-live"><i aria-hidden="true"></i>' + live + ' people looking around now</span>' : '')
+      + (a ? '<button class="sn-x" type="button" aria-label="Hide this message">×</button>' : '');
+    if (!a) bar.style.paddingRight = '16px';
+    document.body.insertBefore(bar, document.body.firstChild);
+    var x = bar.querySelector('.sn-x');
+    if (x) x.addEventListener('click', function () { try { localStorage.setItem(key, '1'); } catch (e) { } if (live) { bar.innerHTML = '<span class="sn-live"><i aria-hidden="true"></i>' + live + ' people looking around now</span>'; bar.style.paddingRight = '16px'; } else bar.remove(); });
+  });
+  // Saying hello every 30 seconds while the page is open, so the dev side can see who's on the site. Nothing about
+  // the person is sent: a random id for this tab and the page's address.
+  var pid = ''; try { pid = sessionStorage.getItem('ew.pid') || ''; if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('ew.pid', pid); } } catch (e) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  var hello = function () { if (document.visibilityState === 'hidden') return; fetch('/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: pid, page: location.pathname }) }).then(function (r) { return r.text(); }).catch(function () { }); };
+  hello(); setInterval(hello, 30000); document.addEventListener('visibilitychange', hello);
   // the owner's dev buttons, only fetched on a device that has signed in to the dev side
   try { if (localStorage.getItem('ew.key')) { var dd = document.createElement('script'); dd.src = '/c/devdock.js'; document.head.appendChild(dd); } } catch (e) { }
 })();

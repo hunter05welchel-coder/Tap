@@ -5,7 +5,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../c/flair.js';   // profile styles: the same lists and rules the card page uses
 import { accountMixin } from './accounts.js';   // customer accounts, tap stats and lost alerts
-import { stockMixin } from './stock.js';   // stock tags set up by the customer, and customers changing their own pages
+import { stockMixin } from './stock.js';
+import { siteMixin } from './site.js';   // the website's extras run from the dev side: ordering switch, announcement, Q&A, codes, Stripe...   // stock tags set up by the customer, and customers changing their own pages
 const FLAIR = globalThis.EtchwellFlair;
 
 const CORS = {
@@ -176,6 +177,7 @@ export class Store extends DurableObject {
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
     this.initStock();
+    this.initSite();
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
     // cards already made from a free card with Profile Plus get their Plus (it used to need Plus extras in the order)
@@ -190,7 +192,7 @@ export class Store extends DurableObject {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
     const saved = get('products'), products = saved ? saved.concat(DEFAULT_PRODUCTS.filter(p => !saved.some(x => x.id === p.id))) : DEFAULT_PRODUCTS;
     const now = Date.now();
-    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, lowStock: get('lowStock') ?? 3, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
+    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, lowStock: get('lowStock') ?? 3, ordering: get('ordering') !== false, announce: get('announce') || null, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
   }
   // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
   saleOut(x) {
@@ -271,6 +273,8 @@ export class Store extends DurableObject {
         const save = await this.saveState(request, m[1], c.type);
         return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}, c.lost_at ? { lost: { note: c.lost_note } } : {}));
       }
+      const site = await this.siteApi(request, url, path, method);
+      if (site) return site;
       const acc = await this.accountApi(request, url, path, method);
       if (acc) return acc;
       m = /^\/p\/(.*)$/.exec(path);
@@ -327,6 +331,7 @@ export class Store extends DurableObject {
           return json(Object.assign({ ref: 'R-' + String(dupe.id).padStart(4, '0'), account: !!dupe.customer, again: true }, dupe.credit ? { freeCard: true } : {}, due ? { due } : {}, dupe.customer || who.customer ? {} : { claim: who.claim }), 200);
         }
         const founder = !!who.customer && who.customer === this.ownerAccount();   // the owner, signed in to his own account: his cards are free
+        if (!founder && !this.ordering()) return json({ error: 'We\'re not taking orders right now. Your design is saved on this page: leave your email and we\'ll tell you when ordering opens.', paused: true }, 503);
         const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);   // every card comes with a printed cover
         this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
@@ -384,6 +389,8 @@ export class Store extends DurableObject {
       if (staffAcc) return staffAcc;
       const stock = await this.stockApi(me, owner, request, url, path, method);
       if (stock) return stock;
+      const siteStaff = await this.siteStaffApi(me, owner, request, url, path, method);
+      if (siteStaff) return siteStaff;
 
       if (method === 'GET' && path === '/api/cards') {
         return json({ cards: this.rows("SELECT * FROM cards WHERE state = '' AND alias_of IS NULL ORDER BY created_at DESC").map(c => this.cardOut(c)) });   // stock tags are under /api/stock; extra tags for a page are listed on that page
@@ -766,4 +773,5 @@ export class Store extends DurableObject {
   }
 }
 Object.assign(Store.prototype, accountMixin);
+Object.assign(Store.prototype, siteMixin({ safeUrl }));
 Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));
