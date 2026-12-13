@@ -64,6 +64,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
 .snote .tx { font-style: normal; }
 .tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.team .slots { display: grid; gap: 2px; margin-bottom: 8px; }
+.team .slot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.team .slot:first-child { border-top: 0; }
+.team .slot > span:first-child { display: grid; min-width: 0; }
+.team .slot small { color: var(--mute); font-size: 13.5px; overflow-wrap: anywhere; }
+.team .slot .acts { margin: 0; gap: 6px; }
+.team .teamsend { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.team .teamsend .hint { margin-top: 0; }
+.team .err { color: #f2b3a8; font-size: 14.5px; }
 .rv-stars { display: inline-flex; flex-direction: row-reverse; gap: 2px; margin: 4px 0 2px; }
 .rv-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .rv-stars label { margin: 0; cursor: pointer; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; }
@@ -141,7 +150,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' ? 'saved' : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' || h === 'teams' || h === 'review' ? h : '' }; })();
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -302,7 +311,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
     var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
-    var payBtn = o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow">' + (SITE.payOnline ? '<button class="btn gold sm" type="button" data-paycard="' + esc(o.ref) + '">Pay ' + money(o.due) + ' by card</button><a class="btn line sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Cash App</a>' : '<a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a>') + '<span>' + (SITE.payOnline ? 'With Cash App, put ' : 'Put ') + esc(o.ref) + ' in the note</span></div>' : '';
+    var payBtn = o.team && o.status !== 'dismissed' ? '<small class="hint">Part of team order ' + esc(o.team) + (o.paid ? '' : ', paid together below') + '</small>' : o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow">' + (SITE.payOnline ? '<button class="btn gold sm" type="button" data-paycard="' + esc(o.ref) + '">Pay ' + money(o.due) + ' by card</button><a class="btn line sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Cash App</a>' : '<a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a>') + '<span>' + (SITE.payOnline ? 'With Cash App, put ' : 'Put ') + esc(o.ref) + ' in the note</span></div>' : '';
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
     return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn + '</div>';
   }
@@ -322,6 +331,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';
     h += '<h2>My tags</h2>' + (d.tags.length ? d.tags.map(tagHtml).join('') : '<div class="empty">Tags you order while you\'re logged in show up here once they\'re made. A tag someone gives you or shares with you shows up here too.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>');
     h += savedHtml(d.saved || []);
+    h += teamsHtml(d.teams || []);
     h += '<h2>Orders</h2>' + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.</div>');
     var plans = d.plans;
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
@@ -343,9 +353,52 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + '<div class="acts" style="margin-top:22px"><button class="btn line" type="button" data-act="logout">Log out</button><button class="btn quiet" type="button" data-act="delete">Delete my account</button></div>'
       + (S.del ? '<form class="box" id="f-delete"><b>Delete your account?</b><p class="hint">Your tags keep working. They just leave your account, and you stop getting alerts. Your orders stay with us so we can still help with them.</p><label for="d-pass">Your password</label><input type="password" id="d-pass" autocomplete="current-password" required><div class="acts"><button class="btn danger sm" type="submit">Delete it</button><button class="btn quiet sm" type="button" data-act="nodelete">Keep it</button></div></form>' : '');
     app.innerHTML = h;
-    if (H.kind === 'saved') { H = { kind: '' }; var sv = document.getElementById('saved'); if (sv) sv.scrollIntoView({ block: 'start' }); }
+    if (H.kind === 'saved' || H.kind === 'teams' || H.kind === 'review') { var jump = H.kind; H = { kind: '' }; var sv = document.getElementById(jump); if (sv) sv.scrollIntoView({ block: 'start' }); }
     if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
   }
+
+  // ---------------------------------------------------------------- team orders: a link for each person, one order, one payment
+  var TEAM_KINDS = ['b', 's', 'r', 'm', 'p', 'f', 't', 'g', 'u'];
+  function teamPay(t) {
+    if (!t.due) return t.paid ? '<p class="hint">Paid. Thank you.</p>' : '<p class="hint">We\'ll confirm the total with you.</p>';
+    return '<div class="paynow">' + (SITE.payOnline ? '<button class="btn gold sm" type="button" data-paycard="' + esc(t.ref) + '">Pay ' + money(t.due) + ' by card</button><a class="btn line sm" href="' + payLink(t.due) + '" target="_blank" rel="noopener">Cash App</a>' : '<a class="btn gold sm" href="' + payLink(t.due) + '" target="_blank" rel="noopener">Pay ' + money(t.due) + ' with Cash App</a>') + '<span>' + (SITE.payOnline ? 'With Cash App, put ' : 'Put ') + esc(t.ref) + ' in the note</span></div>';
+  }
+  function teamHtml(t) {
+    var h = '<div class="box team" data-team="' + t.id + '"><b>' + esc(t.name) + '</b><p class="hint" style="margin:2px 0 10px">' + esc(t.ref) + ' · ' + (t.status === 'sent' ? t.size + ' × ' + esc(t.itemName) + ' · sent ' + esc(day(t.sentAt)) : esc(t.itemName) + (t.price != null ? ' · ' + money(t.price) + ' each' : '') + ' · ' + t.filled + ' of ' + t.size + ' filled in') + '</p>';
+    if (t.status === 'sent') return h + '<div class="slots">' + t.slots.map(function (x) { return '<div class="slot"><span><b>' + esc(x.name) + '</b>' + (x.label && x.label !== x.name ? '<small>' + esc(x.label) + '</small>' : '') + '</span><small>' + esc(x.ref) + '</small></div>'; }).join('') + '</div>' + teamPay(t) + '</div>';
+    h += '<div class="slots">' + t.slots.map(function (x, i) {
+      var who = x.label || 'Person ' + (i + 1);
+      return '<div class="slot"><span><b>' + esc(who) + '</b><small>' + (x.filled ? 'Filled in' + (x.name && x.name !== x.label ? ': ' + esc(x.name) : '') : 'Waiting for them') + '</small></span>'
+        + '<span class="acts"><button class="btn ' + (x.filled ? 'quiet' : 'line') + ' sm" type="button" data-teamshare="' + esc(x.token) + '" data-who="' + esc(who) + '">Send link</button><a class="btn quiet sm" href="/build/?team=' + esc(x.token) + '">' + (x.filled ? 'See it' : 'Fill in myself') + '</a>'
+        + (t.slots.length > 1 ? '<button class="btn quiet sm" type="button" data-teamdel="' + esc(x.token) + '" data-team-id="' + t.id + '" aria-label="Take ' + esc(who) + ' off">' + (S.teamDel === x.token ? 'Tap again' : 'Remove') + '</button>' : '') + '</span></div>';
+    }).join('') + '</div>'
+      + (t.slots.length < 50 ? '<button class="btn quiet sm" type="button" data-teamadd="' + t.id + '">Add a person</button>' : '');
+    var sum = t.price != null ? t.filled * t.price : null;
+    h += '<div class="teamsend"><p class="hint">' + (t.filled ? 'Send it when everyone who\'s getting one has filled theirs in. Anyone who hasn\'t yet is left off.' + (sum ? ' ' + t.filled + ' × ' + money(t.price) + ' = ' + money(sum) + '; we confirm the total with you, including any deal.' : '') : 'Send each person their link. You\'ll see here when they\'ve filled theirs in.') + '</p>'
+      + (t.out ? '<p class="err">' + esc(t.itemName) + ' is sold out right now. Everyone\'s cards stay saved here.</p>' : '')
+      + (SITE.ordering === false ? '<p class="err">We\'ve paused new orders for a little while. Everyone\'s cards stay saved here.</p>' : '')
+      + '<div class="acts"><button class="btn gold" type="button" data-teamsend="' + t.id + '"' + (t.filled && !t.out && SITE.ordering !== false ? '' : ' disabled') + '>Send the order' + (t.filled ? ' (' + t.filled + (t.filled === 1 ? ' card' : ' cards') + ')' : '') + '</button>'
+      + '<button class="btn quiet sm" type="button" data-teamcancel="' + t.id + '">' + (S.teamCancel === t.id ? 'Tap again to cancel it' : 'Cancel team order') + '</button></div></div>';
+    return h + '</div>';
+  }
+  function teamFormHtml() {
+    var kinds = TEAM_KINDS.filter(function (k) { return K.KINDS[k]; }), k = S.teamType || 'b', its = (K.ITEMS[k] || []).map(function (id) { return (S.products || []).filter(function (p) { return p.id === id; })[0]; }).filter(Boolean);
+    return '<form class="box" id="f-team" novalidate><b>Start a team order</b>'
+      + '<label for="tm-type">What everyone is getting</label><select id="tm-type">' + kinds.map(function (x) { return '<option value="' + x + '"' + (x === k ? ' selected' : '') + '>' + esc(K.KINDS[x].label) + '</option>'; }).join('') + '</select>'
+      + (its.length > 1 ? '<label for="tm-item">As a</label><select id="tm-item">' + its.map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === S.teamItem ? ' selected' : '') + '>' + esc(p.name) + ' · ' + money(p.price) + (p.out ? ' · sold out' : '') + '</option>'; }).join('') + '</select>' : its.length ? '<input type="hidden" id="tm-item" value="' + esc(its[0].id) + '">' : '')
+      + '<label for="tm-name">Name for the order</label><input type="text" id="tm-name" maxlength="60" placeholder="Your team, company or family" value="' + esc(S.teamName || '') + '">'
+      + '<label for="tm-size">How many people</label><input type="number" id="tm-size" min="2" max="50" inputmode="numeric" value="' + esc(S.teamSize || 5) + '">'
+      + '<label for="tm-labels">Their names <span class="opt">(optional, one per line)</span></label><textarea id="tm-labels" rows="3" placeholder="So you can tell the links apart">' + esc(S.teamLabels || '') + '</textarea>'
+      + '<div class="acts"><button class="btn gold" type="submit">Make the links</button><button class="btn quiet" type="button" data-act="teamformclose">Cancel</button></div></form>';
+  }
+  function teamsHtml(list) {
+    var h = '<h2 id="teams">Team orders</h2>';
+    if (!list.length && !S.teamForm) return h + '<div class="box"><p class="hint" style="margin-top:0">Getting tags for a team, a family or a group? Each person fills in their own from a link, then you send one order and pay once.</p><div class="acts"><button class="btn line" type="button" data-act="teamform">Start a team order</button></div></div>';
+    h += list.map(teamHtml).join('');
+    h += S.teamForm ? teamFormHtml() : '<div class="acts" style="margin-bottom:8px"><button class="btn line" type="button" data-act="teamform">Start another team order</button></div>';
+    return h;
+  }
+  function teamSet(t) { var l = S.data.teams || []; var i = l.map(function (x) { return x.id; }).indexOf(t.id); if (i < 0) l.unshift(t); else l[i] = t; S.data.teams = l; }
 
   // ---------------------------------------------------------------- a review: one per account, once a tag is set up
   var STAR = '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.3L12 17.1l-5.7 3.1 1.2-6.3-4.7-4.4 6.4-.8z"/>';
@@ -430,6 +483,14 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email'), then: H.kind === 'setup' || H.kind === 'save' ? { kind: H.kind, code: H.value } : undefined }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
     if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
     if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
+    if (f.id === 'f-team') {
+      var labels = val('tm-labels').split(/\n/).map(function (x) { return x.trim(); }).filter(Boolean), size = parseInt(val('tm-size'), 10);
+      if (labels.length > size) size = labels.length;
+      return done(api('POST', '/api/teams', { type: (document.getElementById('tm-type') || {}).value, item: (document.getElementById('tm-item') || {}).value, name: val('tm-name'), size: size, labels: labels }), function (j) {
+        teamSet(j.team); S.teamForm = false; S.teamName = S.teamLabels = ''; home(); toast('Links made. Send each person theirs.');
+        var el = document.querySelector('[data-team="' + j.team.id + '"]'); if (el) el.scrollIntoView({ block: 'start' });
+      });
+    }
     if (f.id === 'f-review') {
       var rs = f.querySelector('input[name="rv-stars"]:checked'), rt = document.getElementById('rv-tag');
       return done(api('POST', '/api/account/review', { stars: rs ? Number(rs.value) : 0, text: val('rv-text'), name: val('rv-name'), code: rt ? rt.value : undefined }), function (j) { var was = S.data.review && S.data.review.mine; S.data.review = j.review; S.revEdit = false; home(); toast(was && j.review.mine.status !== 'new' ? 'Saved' : 'Thanks. It shows once we\'ve read it'); var el = document.getElementById('review'); if (el) el.scrollIntoView({ block: 'start' }); });
@@ -439,6 +500,11 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (f.id === 'f-delete') return done(api('POST', '/api/account/delete', { password: val('d-pass') }), function () { S.data = null; S.del = false; S.msg = 'Your account is deleted.'; S.tab = 'login'; signedOut(); });
   });
   document.addEventListener('change', function (e) {
+    if (e.target.id === 'tm-type' || e.target.id === 'tm-item') {   // the team form: keep what's typed, show that kind's products
+      S.teamName = val('tm-name'); S.teamSize = val('tm-size'); S.teamLabels = val('tm-labels');
+      if (e.target.id === 'tm-type') { S.teamType = e.target.value; S.teamItem = ''; } else S.teamItem = e.target.value;
+      var y = scrollY; home(); scrollTo(0, y); var tf = document.getElementById(e.target.id); if (tf) tf.focus({ preventScroll: true }); return;
+    }
     if (e.target.id === 'emailAlerts') api('PUT', '/api/account/me', { emailAlerts: e.target.checked }).then(function (d) { S.data = d; toast(e.target.checked ? 'Email alerts on' : 'Email alerts off'); }, function (x) { toast(x.message); });
   });
   document.addEventListener('click', function (e) {
@@ -474,6 +540,34 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
     if (a === 'delete') { S.del = true; return home(); }
     if (a === 'nodelete') { S.del = false; return home(); }
+    if (a === 'teamform') {
+      S.teamForm = true;
+      var openForm = function () { home(); var el = document.getElementById('f-team'); if (el) { el.scrollIntoView({ block: 'start' }); document.getElementById('tm-name').focus({ preventScroll: true }); } };
+      if (S.products) return openForm();
+      return fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { S.products = j.products || []; openForm(); }, function () { S.products = []; openForm(); });
+    }
+    if (a === 'teamformclose') { S.teamForm = false; return home(); }
+    if (d.teamshare) {
+      var tl = location.origin + '/build/?team=' + d.teamshare, tmsg = 'Fill in your Etchwell card for our team order here: ' + tl;
+      if (navigator.share) return navigator.share({ title: 'Your Etchwell card', text: tmsg, url: tl }).catch(function () { });
+      return (navigator.clipboard ? navigator.clipboard.writeText(tl) : Promise.reject()).then(function () { toast('Link copied. Send it to ' + d.who + '.'); }, function () { prompt('Copy the link for ' + d.who + ':', tl); });
+    }
+    if (d.teamadd) { b.disabled = true; return api('POST', '/api/teams/' + d.teamadd + '/slots', {}).then(function (j) { teamSet(j.team); home(); toast('Added. Send them their link.'); }, function (x) { b.disabled = false; toast(x.message); }); }
+    if (d.teamdel) {
+      if (S.teamDel !== d.teamdel) { S.teamDel = d.teamdel; home(); setTimeout(function () { if (S.teamDel === d.teamdel) { S.teamDel = null; } }, 4000); return; }
+      S.teamDel = null; b.disabled = true;
+      return api('DELETE', '/api/teams/' + d.teamId + '/slots/' + d.teamdel).then(function (j) { teamSet(j.team); home(); toast('Taken off the order'); }, function (x) { b.disabled = false; toast(x.message); });
+    }
+    if (d.teamcancel) {
+      var tid = Number(d.teamcancel);
+      if (S.teamCancel !== tid) { S.teamCancel = tid; home(); setTimeout(function () { if (S.teamCancel === tid) S.teamCancel = null; }, 4000); return; }
+      S.teamCancel = null; b.disabled = true;
+      return api('POST', '/api/teams/' + tid + '/cancel', {}).then(function () { S.data.teams = (S.data.teams || []).filter(function (x) { return x.id !== tid; }); home(); toast('Team order cancelled'); }, function (x) { b.disabled = false; toast(x.message); });
+    }
+    if (d.teamsend) {
+      b.disabled = true; b.textContent = 'Sending…';
+      return api('POST', '/api/teams/' + d.teamsend + '/send', {}).then(function (j) { return api('GET', '/api/account').then(function (nd) { S.data = nd; home(); toast('Sent. We\'ll be in touch about it.'); var el = document.querySelector('[data-team="' + j.team.id + '"]'); if (el) el.scrollIntoView({ block: 'start' }); }); }, function (x) { home(); toast(x.message); });
+    }
     if (a === 'revedit') { S.revEdit = true; home(); var re = document.getElementById('review'); if (re) re.scrollIntoView({ block: 'start' }); return; }
     if (a === 'revcancel') { S.revEdit = false; return home(); }
     if (a === 'revdel') {

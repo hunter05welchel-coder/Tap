@@ -31,7 +31,7 @@ http.createServer((req, res) => {
     m = /^\/checkout\/([\w]+)(\/pay)?$/.exec(u.pathname);
     if (m && sessions[m[1]]) {
       const s = sessions[m[1]];
-      if (req.method === 'GET') return send(res, 200, '<!doctype html><title>Stripe checkout</title><h1>' + s.name + '</h1><p id="amt">$' + (s.amount_total / 100).toFixed(2) + '</p><form method="post" action="/checkout/' + s.id + '/pay' + (u.searchParams.get('hook') === '0' ? '?hook=0' : '') + '"><button id="pay">Pay</button></form><a id="back" href="' + s.cancel_url + '">Back</a>', 'text/html');
+      if (req.method === 'GET') return send(res, 200, '<!doctype html><title>Stripe checkout</title><h1>' + s.name + '</h1><p id="amt">$' + (s.amount_total / 100).toFixed(2) + '</p><form method="post" action="/checkout/' + s.id + '/pay' + (u.searchParams.get('hook') === '0' ? '?hook=0' : '') + '"><button id="pay">Pay</button></form><a id="back" href="' + s.cancel_url + '">Back</a>', 'text/html; charset=utf-8');
       if (req.method === 'POST') {   // paid: Stripe tells the site (unless asked not to), then sends the customer back
         Object.assign(s, { payment_status: 'paid', status: 'complete' });
         if (u.searchParams.get('hook') !== '0') await webhook(s);

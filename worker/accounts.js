@@ -525,14 +525,14 @@ export const accountMixin = {
     const orders = this.rows('SELECT * FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 60', me.id).map(r => {
       const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
-      return { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
+      return { ref: 'R-' + String(r.id).padStart(4, '0'), team: r.team ? this.teamRef(r.team) : '', type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
         logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
     const codes = { referral: { code: this.referralCode(me.id), off: this.referralOff(), friends: (this.row("SELECT COUNT(*) AS n FROM code_uses u JOIN codes c ON c.code = u.code WHERE c.kind = 'referral' AND c.customer = ? AND u.rewarded_at IS NOT NULL", me.id) || {}).n },
       rewards: this.rows("SELECT * FROM codes WHERE kind = 'reward' AND customer = ? ORDER BY created_at DESC", me.id).map(x => ({ code: x.code, off: x.off_cents, used: x.uses >= (x.uses_max || 1), note: x.note, at: x.created_at })) };
-    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id) };
+    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id), teams: this.rows("SELECT * FROM teams WHERE buyer = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 20", me.id).map(t => this.teamOut(t, true)) };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)

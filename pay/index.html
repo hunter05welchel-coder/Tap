@@ -32,11 +32,11 @@
   var ref = q('ref'), session = q('session'), cancelled = q('cancelled') === '1', tries = 0;
   var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  if (!/^R-\d{1,8}$/.test(ref)) { app.innerHTML = '<div class="box"><h2>No order here</h2><p>This page shows a payment for an order. Your orders and what\'s left to pay are in your account.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; return; }
+  if (!/^[RT]-\d{1,8}$/.test(ref)) { app.innerHTML = '<div class="box"><h2>No order here</h2><p>This page shows a payment for an order. Your orders and what\'s left to pay are in your account.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; return; }
   function show(j) {
     if (j.paid) {
       app.innerHTML = '<div class="box" role="status"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Paid. Thank you</h2><p>' + esc(j.ref) + ' is paid' + (j.amount ? ' (' + money(j.amount) + ')' : '') + '. '
-        + (j.change ? 'Your change is on your tag now.' : 'We\'ll make it and let you know when it\'s ready.') + ' A receipt is on its way to your email.</p><div class="acts">' + (j.account ? '<a class="btn gold" href="/account/">Your account</a>' : '<a class="btn gold" href="/account/#new">Make an account to follow it</a>') + '<a class="btn line" href="/">Home</a></div></div>';
+        + (j.change ? 'Your change is on your tag now.' : j.team ? 'We\'ll make your team\'s cards and let you know when they\'re ready.' : 'We\'ll make it and let you know when it\'s ready.') + ' A receipt is on its way to your email.</p><div class="acts">' + (j.account ? '<a class="btn gold" href="/account/">Your account</a>' : '<a class="btn gold" href="/account/#new">Make an account to follow it</a>') + '<a class="btn line" href="/">Home</a></div></div>';
       return;
     }
     if (session && !cancelled && tries < 6) { tries++; app.innerHTML = '<p class="lede">Checking your payment…</p>'; return setTimeout(check, 1500); }

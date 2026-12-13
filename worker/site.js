@@ -8,6 +8,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // What the Q&A starts with: what the site already says, as questions. [topic, question, answer, product]
+// what each kind can be ordered as (the same list as build/kinds.js)
+const KIND_ITEMS = { b: ['card', 'bizfob', 'sticker', 'stand'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
 const REVIEW_CARD = { b: 'Business card', s: 'Social card', r: 'Shop card' };
 const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
 const FAQ_START = [
@@ -37,6 +39,10 @@ export function siteMixin(h) {
         CREATE TABLE IF NOT EXISTS code_uses (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, request_id INTEGER NOT NULL, customer INTEGER, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', off INTEGER NOT NULL, at INTEGER NOT NULL, rewarded_at INTEGER);
         CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, customer INTEGER, created_at INTEGER NOT NULL, read_at INTEGER, done_at INTEGER, replied_at INTEGER, reply TEXT NOT NULL DEFAULT '');
       `);
+      // team orders: one buyer, a link for each person to fill in their own card, then one order and one payment
+      this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer INTEGER NOT NULL, type TEXT NOT NULL, item TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL, sent_at INTEGER, cancelled_at INTEGER)');
+      this.sql.exec('CREATE TABLE IF NOT EXISTS team_slots (token TEXT PRIMARY KEY, team INTEGER NOT NULL, sort INTEGER NOT NULL, label TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL DEFAULT \'\', cover TEXT NOT NULL DEFAULT \'\', filled_at INTEGER, updated_at INTEGER, request_id INTEGER)');
+      this.sql.exec('CREATE INDEX IF NOT EXISTS team_slots_team ON team_slots (team, sort)');
       // reviews: one per account, written once they have a tag; shown on the site only after the owner approves it
       this.sql.exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL UNIQUE, code TEXT, product TEXT NOT NULL DEFAULT \'\', stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'new\', reply TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, approved_at INTEGER)');
       // the Q&A starts with what the site already says; edit it all on the dev side
@@ -44,6 +50,14 @@ export function siteMixin(h) {
         const now = Date.now();
         FAQ_START.forEach((x, i) => this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', x[0], x[1], x[2], x[3] || '', i, now, now));
         this.putSetting('faqSeeded', true);
+      }
+      // questions added with later features, once each (edit or hide them on the dev side like any other)
+      for (const [key, q, a] of [['faqTeam', 'Can I order for a team or a group?', 'Yes. Start a team order from your account. Each person gets their own link to fill in their card (no account needed), you see who\'s done, then you send one order and pay once.'],
+        ['faqReview', 'Can I leave a review?', 'Yes, once your tag is made and set up. You\'ll find a spot for it in your account. Reviews show on the site after we\'ve read them.']]) {
+        if (this.setting(key, false)) continue;
+        const now = Date.now(), sort = ((this.row("SELECT MAX(sort) AS s FROM faqs WHERE topic = 'Ordering and paying'") || {}).s || 0) + 1;
+        if (!this.row('SELECT 1 AS x FROM faqs WHERE q = ?', q)) this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 'Ordering and paying', q, a, '', sort, now, now);
+        this.putSetting(key, true);
       }
       // once card payments are switched on, the starting "How do I pay?" answer says so (only if it hasn't been edited)
       if (this.payOnline() && !this.setting('faqPayCard', false)) {
@@ -131,6 +145,16 @@ export function siteMixin(h) {
       return j;
     },
     orderPaid(r) { return !!this.row('SELECT 1 AS x FROM sales WHERE request_id = ? AND paid = 1', r.id); },
+    async teamCheckout(t) {
+      const due = this.teamDue(t), ref = this.teamRef(t.id), site = this.env.SITE || 'https://etchwelltap.com', n = (this.row("SELECT COUNT(*) AS n FROM requests WHERE team = ? AND status != 'dismissed'", t.id) || {}).n;
+      if (!due) return { why: 'This team order is paid already. Thank you.' };
+      const p = { mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(due), 'line_items[0][price_data][product_data][name]': 'Etchwell ' + ref + ': ' + n + ' × ' + this.teamItemName(t) + ' (' + t.name + ')',
+        success_url: site + '/pay/?ref=' + ref + '&session={CHECKOUT_SESSION_ID}', cancel_url: site + '/pay/?ref=' + ref + '&cancelled=1', client_reference_id: ref, 'metadata[team]': String(t.id), 'payment_intent_data[metadata][team]': String(t.id), 'payment_intent_data[description]': 'Etchwell ' + ref };
+      const email = (this.row('SELECT email FROM customers WHERE id = ?', t.buyer) || {}).email;
+      if (EMAIL.test(email || '')) p.customer_email = email;
+      const s = await this.stripe('POST', '/v1/checkout/sessions', p);
+      return { url: s.url };
+    },
     async checkout(r) {
       const due = this.orderDue(r), ref = 'R-' + String(r.id).padStart(4, '0'), site = this.env.SITE || 'https://etchwelltap.com';
       if (!due) return { why: r.qty > 1 ? 'We\'ll confirm the total for this order with you first.' : 'There\'s nothing to pay on this order.' };
@@ -143,20 +167,57 @@ export function siteMixin(h) {
       const s = await this.stripe('POST', '/v1/checkout/sessions', p);
       return { url: s.url };
     },
-    // A paid Checkout session: recorded once, however many times Stripe or the customer's browser tells us.
-    recordPayment(s) {
-      if (!s || s.payment_status !== 'paid') return null;
-      const r = this.row('SELECT * FROM requests WHERE id = ?', Number((s.metadata || {}).request || s.client_reference_id));
-      if (!r) return null;
-      const cid = 'stripe-' + s.id, had = this.row('SELECT * FROM sales WHERE client_id = ?', cid);
-      if (had) return had;
+    // ---- team orders
+    teamRef(id) { return 'T-' + String(id).padStart(4, '0'); },
+    teamItemName(t) { return t.item === 'card' && REVIEW_CARD[t.type] ? REVIEW_CARD[t.type] : this.productName(t.item); },
+    teamDue(t) { return this.rows('SELECT * FROM requests WHERE team = ? AND status != \'dismissed\'', t.id).reduce((a, r) => a + (this.orderPaid(r) ? 0 : this.orderDue(r) || 0), 0); },
+    teamOut(t, forBuyer) {
+      const slots = this.rows('SELECT * FROM team_slots WHERE team = ? ORDER BY sort', t.id), reqs = this.rows('SELECT * FROM requests WHERE team = ?', t.id);
+      const paid = reqs.length > 0 && reqs.every(r => r.status === 'dismissed' || this.orderPaid(r)), prod = this.settings().products.find(p => p.id === t.item);
+      const o = { id: t.id, ref: this.teamRef(t.id), type: t.type, item: t.item, itemName: this.teamItemName(t), price: prod ? prod.now : null, out: !!(prod && prod.out), name: t.name, status: t.status, createdAt: t.created_at, sentAt: t.sent_at,
+        filled: slots.filter(x => x.filled_at).length, size: slots.length, due: t.status === 'sent' ? this.teamDue(t) : null, paid: t.status === 'sent' && paid };
+      if (forBuyer) o.slots = slots.map(x => ({ token: x.token, label: x.label, name: x.name, filled: !!x.filled_at, updatedAt: x.updated_at, ref: x.request_id ? 'R-' + String(x.request_id).padStart(4, '0') : '' }));
+      return o;
+    },
+    newSlotToken() { let t; do { t = h.randomCode(12).replace(/[^A-Za-z0-9]/g, 'x'); } while (this.row('SELECT 1 AS x FROM team_slots WHERE token = ?', t)); return t; },
+    // ---- a paid sale for one order, recorded once (Stripe's id plus the order: the same payment never counts twice)
+    paidSale(r, amount, cid, note) {
+      const had = this.row('SELECT * FROM sales WHERE client_id = ?', cid);
+      if (had) return { x: had, fresh: false };
       const now = Date.now(), card = r.card_code ? this.row('SELECT code, num FROM cards WHERE code = ?', r.card_code) : null, ownerId = (this.row("SELECT id FROM people WHERE role = 'owner' ORDER BY id LIMIT 1") || {}).id || 0;
       let num = card && card.num;
       if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
       const change = ['change', 'plus'].includes(r.item);
       this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'online', ?, ?, ?, 100, ?, '[]', ?, ?, ?, ?)",
-        num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, s.amount_total || 0, r.contact_name || 'Customer', now, change || card ? 'done' : 'todo', 'Paid online with Stripe', ownerId, r.id, now, change || card ? now : null, now, cid);
-      const x = this.row('SELECT * FROM sales WHERE client_id = ?', cid), ref = 'R-' + String(r.id).padStart(4, '0');
+        num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, amount, r.contact_name || 'Customer', now, change || card ? 'done' : 'todo', note, ownerId, r.id, now, change || card ? now : null, now, cid);
+      return { x: this.row('SELECT * FROM sales WHERE client_id = ?', cid), fresh: true };
+    },
+    // A whole team order paid in one go: a paid sale for each card, one alert and one receipt.
+    recordTeamPayment(s, t) {
+      const reqs = this.rows("SELECT * FROM requests WHERE team = ? AND status != 'dismissed' ORDER BY id", t.id), ref = this.teamRef(t.id), total = s.amount_total || 0;
+      let left = total, n = 0;
+      reqs.forEach((r, i) => {
+        const due = this.orderDue(r) || 0, amt = i === reqs.length - 1 ? Math.max(0, left) : Math.min(due, left);
+        left -= amt;
+        if (this.paidSale(r, amt, 'stripe-' + s.id + '-' + r.id, 'Paid online with Stripe, team order ' + ref).fresh) { n++; this.sql.exec('UPDATE sales SET receipt_at = ? WHERE client_id = ?', Date.now(), 'stripe-' + s.id + '-' + r.id); }
+      });
+      if (!n) return null;
+      const buyer = this.row('SELECT * FROM customers WHERE id = ?', t.buyer), money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+      this.log(null, 'sale', (buyer ? buyer.name : 'A customer') + ' paid team order ' + ref + ' online: ' + money(total) + ' for ' + reqs.length + ' cards', ref);
+      this.notifyOwner('Paid online: ' + ref, (buyer ? buyer.name : 'A customer') + ' paid ' + money(total) + ' for ' + reqs.length + ' × ' + this.teamItemName(t) + ' (' + t.name + '). Make them when you\'re ready.', '/dev/#open=req:' + (reqs[0] || {}).id);
+      if (buyer && buyer.email && this.mailOn()) this.later(this.mail(buyer.email, 'Your Etchwell receipt: ' + ref, 'Thanks for your order.\n\n' + reqs.map(r => this.teamItemName(t) + ' for ' + r.name).join('\n') + '\n\nPaid ' + money(total) + ' by card online on ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) + '\nTeam order ' + ref + ' (' + t.name + ')\n\nIf a tag stops working within a year, we replace it free.\n\nEtchwell'));
+      return true;
+    },
+    // A paid Checkout session: recorded once, however many times Stripe or the customer's browser tells us.
+    recordPayment(s) {
+      if (!s || s.payment_status !== 'paid') return null;
+      if ((s.metadata || {}).team) { const t = this.row('SELECT * FROM teams WHERE id = ?', Number(s.metadata.team)); return t ? this.recordTeamPayment(s, t) : null; }
+      const r = this.row('SELECT * FROM requests WHERE id = ?', Number((s.metadata || {}).request || s.client_reference_id));
+      if (!r) return null;
+      const cid = 'stripe-' + s.id, got = this.paidSale(r, s.amount_total || 0, cid, 'Paid online with Stripe');
+      if (!got.fresh) return got.x;
+      const change = ['change', 'plus'].includes(r.item);
+      const x = got.x, ref = 'R-' + String(r.id).padStart(4, '0');
       this.log(null, 'sale', (r.contact_name || 'A customer') + ' paid ' + ref + ' online: $' + ((s.amount_total || 0) / 100).toFixed(2), 'S' + x.id);
       this.notifyOwner('Paid online: ' + ref, (r.contact_name || 'A customer') + ' paid $' + ((s.amount_total || 0) / 100).toFixed(2) + (change ? '. Their change is on their tag.' : '. Make it when you\'re ready.'), '/dev/#open=req:' + r.id);
       if (change && r.card_code && r.status !== 'done') { const c = this.row('SELECT * FROM cards WHERE code = ?', r.card_code); if (c) this.applyChange(r, c, 0); }   // paid: their change goes on now
@@ -229,6 +290,12 @@ export function siteMixin(h) {
       if (method === 'POST' && path === '/api/pay') {
         if (!this.payOnline()) return F(400, 'Paying online isn\'t switched on yet. Pay by cash or Cash App.');
         const b = await readJson() || {}, id = Number((/^R-(\d{1,8})$/.exec(str(b.ref, 12)) || [])[1]), r = id && this.row('SELECT * FROM requests WHERE id = ?', id);
+        const tid = Number((/^T-(\d{1,8})$/.exec(str(b.ref, 12)) || [])[1]);
+        if (tid) {
+          const who = await this.customer(request), t = this.row("SELECT * FROM teams WHERE id = ? AND status = 'sent'", tid);
+          if (!t || !who || t.buyer !== who.id) return F(404, 'We couldn\'t find that team order in your account.');
+          try { const c = await this.teamCheckout(t); return c.url ? J({ url: c.url }) : F(400, c.why); } catch (e) { return F(502, 'Card payments aren\'t answering right now. Try again in a minute, or pay by cash or Cash App.'); }
+        }
         const who = await this.customer(request), claims = Array.isArray(b.claims) ? b.claims.slice(0, 20).map(c => String(c)) : [];
         let mine = !!r && !!who && r.customer === who.id;
         if (r && !mine && r.claim) for (const c of claims) if (await sha256(c) === r.claim) { mine = true; break; }
@@ -236,6 +303,13 @@ export function siteMixin(h) {
         try { const c = await this.checkout(r); return c.url ? J({ url: c.url }) : F(400, c.why); } catch (e) { return F(502, 'Card payments aren\'t answering right now. Try again in a minute, or pay by cash or Cash App.'); }
       }
       // back from Stripe's page: paid? (asks Stripe too, so it shows even before Stripe's own message arrives)
+      if (method === 'GET' && path === '/api/pay/status' && /^T-\d{1,8}$/.test(str(url.searchParams.get('ref'), 12))) {
+        const t = this.row("SELECT * FROM teams WHERE id = ? AND status = 'sent'", Number(url.searchParams.get('ref').slice(2))), sid = str(url.searchParams.get('session'), 200);
+        if (!t) return F(404, 'We couldn\'t find that order.');
+        if (this.teamDue(t) && /^cs_[A-Za-z0-9_]{6,190}$/.test(sid) && this.payOnline()) { try { const s = await this.stripe('GET', '/v1/checkout/sessions/' + sid); if (Number((s.metadata || {}).team) === t.id) this.recordPayment(s); } catch (e) { } }
+        const o = this.teamOut(t), paidSum = (this.row("SELECT COALESCE(SUM(s.price), 0) AS n FROM sales s JOIN requests r ON r.id = s.request_id WHERE r.team = ? AND s.paid = 1", t.id) || {}).n;
+        return J({ ref: o.ref, paid: o.paid, amount: o.paid ? paidSum : o.due, change: false, account: true, team: true });
+      }
       if (method === 'GET' && path === '/api/pay/status') {
         const id = Number((/^R-(\d{1,8})$/.exec(str(url.searchParams.get('ref'), 12)) || [])[1]), r = id && this.row('SELECT * FROM requests WHERE id = ?', id), sid = str(url.searchParams.get('session'), 200);
         if (!r) return F(404, 'We couldn\'t find that order.');
@@ -269,6 +343,91 @@ export function siteMixin(h) {
       }
       if (method === 'GET' && path === '/api/faq') return J({ faqs: this.rows('SELECT * FROM faqs WHERE hidden = 0 ORDER BY sort, id').map(x => this.faqOut(x)) });
       // the contact form: lands in the dev side's inbox, with an alert
+      // ---- team orders: a link for each person to fill in their own card (no login needed), then one order and one payment
+      let tm = /^\/api\/team\/slot\/([A-Za-z0-9]{12})$/.exec(path);
+      if (tm && (method === 'GET' || method === 'POST')) {
+        const slot = this.row('SELECT * FROM team_slots WHERE token = ?', tm[1]), t = slot && this.row('SELECT * FROM teams WHERE id = ?', slot.team);
+        if (!slot || !t || t.status === 'cancelled') return F(404, 'This link isn\'t part of a team order any more. Ask whoever sent it for a new one.');
+        const buyer = this.row('SELECT name FROM customers WHERE id = ?', t.buyer) || { name: '' }, first = String(buyer.name).trim().split(/\s+/)[0];
+        const out = () => { const x = this.row('SELECT * FROM team_slots WHERE token = ?', slot.token); return { type: t.type, item: t.item, itemName: this.teamItemName(t), team: t.name, buyer: first, label: x.label, name: x.name, payload: x.payload, cover: x.cover, filled: !!x.filled_at, status: t.status }; };
+        if (method === 'GET') return J({ slot: out() });
+        if (t.status !== 'open') return F(409, first + ' has sent this order already, so cards can\'t be changed here. Ask them if something needs fixing.');
+        if (this.limited('teamfill:' + await this.ipKey(request), 40, 3600000)) return F(429, 'Lots of saves from this connection. Try again in a bit.');
+        const b = await readJson() || {}, name = str(b.name, h.MAX_NAME), payload = String(b.payload || ''), cover = str(b.cover, 20).replace(/[^a-z]/g, '');
+        if (!name) return F(400, 'Fill in the name for the card.');
+        if (!payload || payload.length > h.MAX_PAYLOAD) return F(400, 'Your answers are too long. Please shorten them.');
+        if (h.isPlus(t.type, payload)) return J({ error: 'Profile Plus looks aren\'t part of team orders. Pick a look without the Plus tag.', plus: true }, 400);
+        const now = Date.now(), first_fill = !slot.filled_at;
+        this.sql.exec('UPDATE team_slots SET name = ?, payload = ?, cover = ?, filled_at = COALESCE(filled_at, ?), updated_at = ? WHERE token = ?', name, payload, cover, now, now, slot.token);
+        if (first_fill) {
+          const c = this.row('SELECT * FROM customers WHERE id = ?', t.buyer), done = (this.row('SELECT COUNT(*) AS n FROM team_slots WHERE team = ? AND filled_at IS NOT NULL', t.id) || {}).n, size = (this.row('SELECT COUNT(*) AS n FROM team_slots WHERE team = ?', t.id) || {}).n;
+          if (c) this.later(this.tell(c, name + ' filled in their card', name + ' filled in their ' + this.teamItemName(t).toLowerCase() + ' for ' + t.name + '. ' + done + ' of ' + size + ' are done.' + (done === size ? ' Everyone\'s in, so you can send the order.' : ''), '/account/#teams'));
+        }
+        return J({ ok: true, slot: out() });
+      }
+      if (path === '/api/teams' || path.startsWith('/api/teams/')) {
+        const who = await this.customer(request);
+        if (!who) return F(401, 'Log in to make a team order.');
+        const TEAM_OFF = /^(change|plus|plusyear|plusmonth|shopyear|shopmonth|careyear|caremonth)$/;
+        if (method === 'POST' && path === '/api/teams') {
+          const b = await readJson() || {}, type = str(b.type, 2), item = str(b.item, 30), name = str(b.name, 60), size = Number(b.size), labels = Array.isArray(b.labels) ? b.labels.slice(0, 50).map(x => str(x, 40)) : [];
+          const prod = this.settings().products.find(x => x.id === item && !x.hidden);
+          if (!(type in h.TYPE_DIGIT)) return F(400, 'Choose what everyone is getting.');
+          if (!prod || TEAM_OFF.test(item) || !(KIND_ITEMS[type] || []).includes(item)) return F(400, 'Choose what everyone is getting.');
+          if (!name) return F(400, 'Give the order a name, like your team or company.');
+          if (!(Number.isInteger(size) && size >= 2 && size <= 50)) return F(400, 'A team order is for 2 to 50 people.');
+          if (this.limited('teams:' + who.id, 10, 3600000)) return F(429, 'You\'ve started a few team orders already. Try again in a bit.');
+          const now = Date.now();
+          this.sql.exec('INSERT INTO teams (buyer, type, item, name, created_at) VALUES (?, ?, ?, ?, ?)', who.id, type, item, name, now);
+          const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+          for (let i = 0; i < size; i++) this.sql.exec('INSERT INTO team_slots (token, team, sort, label) VALUES (?, ?, ?, ?)', this.newSlotToken(), id, i, labels[i] || '');
+          this.log(null, 'request', who.name + ' started team order ' + this.teamRef(id) + ' (' + name + '): ' + size + ' × ' + this.productName(item), this.teamRef(id));
+          return J({ team: this.teamOut(this.row('SELECT * FROM teams WHERE id = ?', id), true) }, 201);
+        }
+        const mm = /^\/api\/teams\/(\d+)(?:\/(slots|send|cancel))?(?:\/([A-Za-z0-9]{12}))?$/.exec(path), t = mm && this.row('SELECT * FROM teams WHERE id = ? AND buyer = ?', Number(mm[1]), who.id);
+        if (!t || t.status === 'cancelled') return F(404, 'That team order isn\'t in your account.');
+        const back = () => J({ team: this.teamOut(this.row('SELECT * FROM teams WHERE id = ?', t.id), true) });
+        if (method === 'GET' && !mm[2]) return back();
+        if (t.status !== 'open') return F(409, 'This team order has been sent, so it can\'t be changed here. Use Contact us if something needs fixing.');
+        if (mm[2] === 'slots' && method === 'POST' && !mm[3]) {
+          const n = (this.row('SELECT COUNT(*) AS n, MAX(sort) AS s FROM team_slots WHERE team = ?', t.id) || {});
+          if (n.n >= 50) return F(400, 'A team order is for up to 50 people.');
+          const b = await readJson() || {};
+          this.sql.exec('INSERT INTO team_slots (token, team, sort, label) VALUES (?, ?, ?, ?)', this.newSlotToken(), t.id, (n.s == null ? -1 : n.s) + 1, str(b.label, 40));
+          return back();
+        }
+        if (mm[2] === 'slots' && mm[3] && (method === 'PUT' || method === 'DELETE')) {
+          const slot = this.row('SELECT * FROM team_slots WHERE token = ? AND team = ?', mm[3], t.id);
+          if (!slot) return F(404, 'That person isn\'t on this order any more.');
+          if (method === 'PUT') { const b = await readJson() || {}; this.sql.exec('UPDATE team_slots SET label = ? WHERE token = ?', str(b.label, 40), slot.token); return back(); }
+          if ((this.row('SELECT COUNT(*) AS n FROM team_slots WHERE team = ?', t.id) || {}).n <= 1) return F(400, 'Keep at least one person, or cancel the order.');
+          this.sql.exec('DELETE FROM team_slots WHERE token = ?', slot.token);
+          return back();
+        }
+        if (mm[2] === 'cancel' && method === 'POST') { this.sql.exec("UPDATE teams SET status = 'cancelled', cancelled_at = ? WHERE id = ?", Date.now(), t.id); return J({ ok: true }); }
+        if (mm[2] === 'send' && method === 'POST') {
+          const b = await readJson() || {}, note = str(b.note, 500), prod = this.settings().products.find(x => x.id === t.item && !x.hidden);
+          const slots = this.rows('SELECT * FROM team_slots WHERE team = ? AND filled_at IS NOT NULL ORDER BY sort', t.id);
+          if (!this.ordering()) return J({ error: 'We\'ve paused new orders for a little while. Your team\'s cards are saved; send it when ordering opens.', paused: true }, 503);
+          if (!prod) return F(400, 'That product isn\'t on offer any more. Contact us and we\'ll sort it out.');
+          if (prod.out) return J({ error: prod.name + ' is sold out right now. Everyone\'s cards are saved; send it when it\'s back.', soldOut: true }, 409);
+          if (!slots.length) return F(400, 'Nobody has filled in their card yet. Share the links first.');
+          const c = this.row('SELECT * FROM customers WHERE id = ?', who.id), now = Date.now(), ref = this.teamRef(t.id), ids = [];
+          slots.forEach((x, i) => {
+            const on = t.type === 'u' ? ((/^~u~[^~]*~([^~]*)/.exec(x.payload) || [])[1] || '') : '';
+            this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free, team) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, \'new\', ?, 1, ?, \'gift\', NULL, ?, ?, 0, ?)',
+              t.type, x.name, x.payload, c.name, c.phone || '', c.email || '', 'Team order ' + ref + ' (' + t.name + '), card ' + (i + 1) + ' of ' + slots.length + (x.label && x.label !== x.name ? ', for ' + x.label : '') + (note ? '\n' + note : ''), now + i, 'team-' + t.id, t.item, who.id, prod.now, h.coverFor(t.type, t.item, on, x.cover, false), t.id);
+            const rid = (this.row('SELECT last_insert_rowid() AS id') || {}).id; ids.push(rid);
+            this.sql.exec('UPDATE team_slots SET request_id = ? WHERE token = ?', rid, x.token);
+          });
+          this.sql.exec("UPDATE teams SET status = 'sent', sent_at = ?, note = ? WHERE id = ?", now, note, t.id);
+          this.sql.exec('DELETE FROM team_slots WHERE team = ? AND filled_at IS NULL', t.id);   // people who never filled theirs in aren't on the order
+          this.log(null, 'request', 'New team order ' + ref + ' from ' + c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name, 'R' + ids[0]);
+          this.notifyOwner('New team order ' + ref, c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name + '. Each card is its own order, ' + ids.map(i => 'R-' + String(i).padStart(4, '0')).slice(0, 3).join(', ') + (ids.length > 3 ? ' and more' : '') + '.', '/dev/#open=req:' + ids[0]);
+          return back();
+        }
+        return F(404, 'Not found');
+      }
       // ---- reviews: the approved ones for the site; an account writes, changes or removes its own
       if (method === 'GET' && path === '/api/reviews') {
         const list = this.rows("SELECT * FROM reviews WHERE status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 200").map(x => this.reviewOut(x));

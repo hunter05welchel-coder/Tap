@@ -553,7 +553,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return fam[1] + ', ' + col[0].toLowerCase();
   }
   function requestsList() {
-    var f = S.f.requests, list = S.d.requests.filter(function (r) { return (f === 'open' ? r.status === 'new' || r.status === 'doing' : f === 'all' ? true : r.status === f) && hit('requests', [r.ref, r.name, r.contact.name, kindName(r.type), r.itemName]); });
+    var f = S.f.requests, list = S.d.requests.filter(function (r) { return (f === 'open' ? r.status === 'new' || r.status === 'doing' : f === 'all' ? true : r.status === f) && hit('requests', [r.ref, r.name, r.contact.name, kindName(r.type), r.itemName, r.team ? r.team.ref + ' ' + r.team.name : '']); });
     return rowsHtml(list, reqRow, 'requests', f === 'open' ? 'Nothing waiting. New requests from Build your card show up here and in Tagsmith.' : 'None here.');
   }
   function requestsView() {
@@ -570,6 +570,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
+      + (r.team ? '<div class="small">Part of team order <b>' + esc(r.team.ref) + '</b> for ' + esc(r.team.name) + ': ' + r.team.size + (r.team.size === 1 ? ' card' : ' cards') + ', paid together. <button class="inl" type="button" data-teamreqs="' + esc(r.team.ref) + '">See them all</button></div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
       + (r.toApply ? '<div class="box"><b>' + (r.item === 'plus' ? 'Profile Plus for their page' : 'A change they made themselves') + '</b><div class="small">' + (r.item === 'plus' ? 'The styles they picked are attached. ' : 'What they want is attached, ready to go. ') + 'Once they\'ve paid ' + money(r.price || 0) + ', put it on their tag.</div><div class="acts"><button class="btn gold" type="button" data-apply="' + r.id + '">Put it on their tag</button></div></div>' : '')
@@ -1374,6 +1375,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (a === 'close') return closeDetail();
     if (d.view) return goView(d.view);
     if (d.goto) { var g = d.goto.split(':'); return goView(g[0], g[1]); }
+    if (d.teamreqs) { S.q.requests = d.teamreqs; return goView('requests', 'all'); }
     if (d.filter) { var f = d.filter.split(':'); S.f[f[0]] = f[1]; S.anim = true; render(); return; }
     if (d.open) return openDetail(d.open);
     if (d.acc) { S.acc[d.acc] = !S.acc[d.acc]; b.parentNode.classList.toggle('open', S.acc[d.acc]); b.setAttribute('aria-expanded', String(S.acc[d.acc])); return; }
