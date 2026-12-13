@@ -64,6 +64,18 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .snote { margin: 0 0 4px; font-style: italic; color: var(--ink); }
 .snote .tx { font-style: normal; }
 .tx { padding: 0; border: 0; background: none; color: var(--gold-2); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rv-stars { display: inline-flex; flex-direction: row-reverse; gap: 2px; margin: 4px 0 2px; }
+.rv-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.rv-stars label { margin: 0; cursor: pointer; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; }
+.rv-stars svg, .rv-show svg { width: 30px; height: 30px; fill: none; stroke: #e7c66d; stroke-width: 1.5; stroke-linejoin: round; }
+.rv-stars input:checked ~ label svg, .rv-stars label:hover svg, .rv-stars label:hover ~ label svg { fill: #e7c66d; }
+.rv-stars input:focus-visible + label { outline: 2px solid #e7c66d; outline-offset: 1px; }
+.lbl { display: block; padding: 0; margin: 0 0 2px; font-size: 15px; color: var(--mute); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rv-show { display: flex; gap: 2px; margin: 2px 0 8px; }
+.rv-show svg { width: 20px; height: 20px; }
+.rv-show svg.on { fill: #e7c66d; }
+.rv-text { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .reflink { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 4px; }
 .reflink code { flex: 1 1 200px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); overflow-wrap: anywhere; font-size: 14px; }
 .rewards { margin-top: 14px; }
@@ -324,6 +336,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
         + (cd.referral.friends ? '<p class="hint">' + cd.referral.friends + (cd.referral.friends === 1 ? ' friend has' : ' friends have') + ' ordered with it so far.</p>' : '')
         + (rw.length ? '<div class="rewards">' + rw.map(function (x) { return '<div class="reward"><b>' + money(x.off) + ' off</b><span>Code <code>' + esc(x.code) + '</code> · ' + esc(x.note) + '</span></div>'; }).join('') + '<p class="hint">Type the code in Build your card when you order, and it comes off.</p></div>' : '') + '</div>';
     }
+    h += reviewHtml(d.review);
     // details
     h += '<h2>Your details</h2><form class="box" id="f-me"><label for="m-name" style="margin-top:0">Name</label><input type="text" id="m-name" value="' + esc(me.name) + '" autocomplete="name" required><label for="m-phone">Phone</label><input type="tel" id="m-phone" value="' + esc(me.phone) + '" autocomplete="tel"><p class="hint">To change your email, call or text us.</p><div class="acts"><button class="btn line sm" type="submit">Save</button></div></form>'
       + '<form class="box" id="f-pass"><label for="p-cur" style="margin-top:0">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required><label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn line sm" type="submit">Change password</button></div></form>'
@@ -332,6 +345,30 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     app.innerHTML = h;
     if (H.kind === 'saved') { H = { kind: '' }; var sv = document.getElementById('saved'); if (sv) sv.scrollIntoView({ block: 'start' }); }
     if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
+  }
+
+  // ---------------------------------------------------------------- a review: one per account, once a tag is set up
+  var STAR = '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.3L12 17.1l-5.7 3.1 1.2-6.3-4.7-4.4 6.4-.8z"/>';
+  function starsShow(n) { var h = ''; for (var i = 1; i <= 5; i++) h += '<svg viewBox="0 0 24 24" class="' + (i <= n ? 'on' : '') + '">' + STAR + '</svg>'; return '<div class="rv-show" role="img" aria-label="' + n + ' out of 5 stars">' + h + '</div>'; }
+  function reviewHtml(rv) {
+    if (!rv) return '';
+    var mine = rv.mine, me = S.data.me, edit = !mine || S.revEdit;
+    var STATUS = { 'new': ['Waiting for us to read it', 'mute'], approved: ['On the site', 'ok'], hidden: ['Not on the site', 'mute'] };
+    if (!edit) {
+      var st = STATUS[mine.status] || STATUS['new'];
+      return '<h2 id="review">Your review</h2><div class="box">' + starsShow(mine.stars) + '<p class="rv-text">' + esc(mine.text) + '</p><p class="hint">' + esc(mine.name) + ' · ' + esc(mine.productName) + ' <i class="chip ' + st[1] + '">' + st[0] + '</i></p>'
+        + (mine.reply ? '<p class="note">Our reply: ' + esc(mine.reply) + '</p>' : '')
+        + '<div class="acts">' + (rv.tags.length ? '<button class="btn line sm" type="button" data-act="revedit">Change it</button>' : '') + '<button class="btn quiet sm" type="button" data-act="revdel">Remove it</button></div></div>';
+    }
+    var parts = String(me.name || '').trim().split(/\s+/), shown = mine ? mine.name : parts[0] + (parts.length > 1 ? ' ' + parts[parts.length - 1].charAt(0).toUpperCase() + '.' : '');
+    var stars = ''; for (var i = 5; i >= 1; i--) stars += '<input type="radio" name="rv-stars" id="rv-s' + i + '" value="' + i + '"' + (mine && mine.stars === i ? ' checked' : '') + '><label for="rv-s' + i + '" title="' + i + (i === 1 ? ' star' : ' stars') + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + STAR + '</svg><span class="sr">' + i + (i === 1 ? ' star' : ' stars') + '</span></label>';
+    return '<h2 id="review">' + (mine ? 'Change your review' : 'How is your tag?') + '</h2><form class="box" id="f-review" novalidate>'
+      + (mine ? '' : '<p class="hint" style="margin-top:0">Tell other people what it\'s like. Your review goes on our site once we\'ve read it.</p>')
+      + '<fieldset style="border:0;margin:0;padding:0"><legend class="lbl">Stars</legend><div class="rv-stars">' + stars + '</div></fieldset>'
+      + (rv.tags.length > 1 ? '<label for="rv-tag">Which tag it\'s about</label><select id="rv-tag">' + rv.tags.map(function (t) { return '<option value="' + esc(t.code) + '"' + (mine && mine.code === t.code ? ' selected' : '') + '>' + esc(t.productName + ' · ' + t.name) + '</option>'; }).join('') + '</select>' : '')
+      + '<label for="rv-text">Your review</label><textarea id="rv-text" rows="4" maxlength="600" placeholder="What you use it for, and how it\'s going.">' + esc(mine ? mine.text : '') + '</textarea>'
+      + '<label for="rv-name">Name shown with it</label><input type="text" id="rv-name" maxlength="40" value="' + esc(shown) + '" autocomplete="off">'
+      + '<div class="acts"><button class="btn gold" type="submit">' + (mine ? 'Save my review' : 'Post my review') + '</button>' + (mine ? '<button class="btn quiet" type="button" data-act="revcancel">Cancel</button>' : '') + '</div></form>';
   }
 
   // ---------------------------------------------------------------- phone notifications
@@ -393,6 +430,10 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (f.id === 'f-link') return done(api('POST', '/api/account/login-link', { email: val('lk-email'), then: H.kind === 'setup' || H.kind === 'save' ? { kind: H.kind, code: H.value } : undefined }), function () { S.linkAsk = false; S.linkSent = true; signedOut(); });
     if (f.id === 'f-forgot') return done(api('POST', '/api/account/forgot', { email: val('fg-email') }), function (j) { S.forgot = false; S.msg = j.mail ? 'If there\'s an account with that email, a reset link is on its way. Check your spam folder too.' : 'Call or text us at ' + PHONE + ' and we\'ll send you a link to reset it.'; signedOut(); });
     if (f.id === 'f-reset') return done(api('POST', '/api/account/reset', { token: H.value, password: val('r-pass') }), function () { H = { kind: '' }; setHash(''); S.msg = 'Your new password is saved.'; load(); });
+    if (f.id === 'f-review') {
+      var rs = f.querySelector('input[name="rv-stars"]:checked'), rt = document.getElementById('rv-tag');
+      return done(api('POST', '/api/account/review', { stars: rs ? Number(rs.value) : 0, text: val('rv-text'), name: val('rv-name'), code: rt ? rt.value : undefined }), function (j) { var was = S.data.review && S.data.review.mine; S.data.review = j.review; S.revEdit = false; home(); toast(was && j.review.mine.status !== 'new' ? 'Saved' : 'Thanks. It shows once we\'ve read it'); var el = document.getElementById('review'); if (el) el.scrollIntoView({ block: 'start' }); });
+    }
     if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });
     if (f.id === 'f-pass') return done(api('POST', '/api/account/password', { current: val('p-cur'), next: val('p-new') }), function () { toast('Password changed'); home(); });
     if (f.id === 'f-delete') return done(api('POST', '/api/account/delete', { password: val('d-pass') }), function () { S.data = null; S.del = false; S.msg = 'Your account is deleted.'; S.tab = 'login'; signedOut(); });
@@ -433,6 +474,13 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
     if (a === 'delete') { S.del = true; return home(); }
     if (a === 'nodelete') { S.del = false; return home(); }
+    if (a === 'revedit') { S.revEdit = true; home(); var re = document.getElementById('review'); if (re) re.scrollIntoView({ block: 'start' }); return; }
+    if (a === 'revcancel') { S.revEdit = false; return home(); }
+    if (a === 'revdel') {
+      if (!S.revDelAsk) { S.revDelAsk = true; b.textContent = 'Tap again to remove it'; setTimeout(function () { S.revDelAsk = false; }, 4000); return; }
+      S.revDelAsk = false; b.disabled = true;
+      return api('DELETE', '/api/account/review').then(function (j) { S.data.review = j.review; S.revEdit = false; home(); toast('Review removed'); }, function (x) { b.disabled = false; toast(x.message); });
+    }
     if (a === 'verify') { b.disabled = true; return api('POST', '/api/account/verify/send', {}).then(function () { toast('Sent. Check your inbox.'); }, function (x) { toast(x.message); b.disabled = false; }); }
     if (a === 'pushon') return pushOn(b);
     if (a === 'pushoff') return pushOff();

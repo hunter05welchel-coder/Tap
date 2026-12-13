@@ -70,6 +70,7 @@ const item = (it, g) => `<article class="item" data-id="${it.id}" data-group="${
 ${svg(it.id, 52)}
 <h3>${esc(it.name)}</h3>
 <p class="short">${esc(SHORT[it.id] || '')}</p>
+<p data-rating="${it.id}" hidden></p>
 <div class="price"><b>${esc(it.price)}</b><span>${esc(it.unit)}</span></div>
 <a class="order" href="${link(it)}">Build yours</a>
 <template><p class="what">${esc(it.what)}</p><ul>${it.uses.map(u => `<li>${esc(u)}</li>`).join('')}</ul>${stickers(it.id)}</template>
@@ -173,6 +174,9 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 /* ---------- the product sheet */
 .scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
+.prv { margin: 18px 0; padding-top: 16px; border-top: 1px solid var(--hair); }
+.prv h2 { margin: 0 0 8px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
+.prv .rvw-sum b { font-size: 24px; }
 .pqa { margin: 18px 0; padding-top: 16px; border-top: 1px solid var(--hair); }
 .pqa h3 { margin: 0 0 8px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
 .pqa details { border-bottom: 1px solid var(--hair); }
@@ -310,6 +314,8 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
       inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="pqa"><h3>Questions</h3>' + list.map(function (x) { return '<details><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('') + '<a href="/help/">More questions</a></div>');
     });
     inner.setAttribute('data-for', id);
+    inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="prv" data-reviews="' + id + '" data-title="Reviews" data-max="3" hidden></div>');
+    if (window.EtchwellReviews) EtchwellReviews.mount(inner);
     sheet.classList.add('on'); scrim.classList.add('on'); document.body.style.overflow = 'hidden'; sheet.scrollTop = 0;
     setTimeout(function () { sheet.querySelector('.close').focus(); }, 60);
   }
@@ -329,6 +335,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <script src="../c/nav.js"></script>
 <script src="../c/covers.js"></script>
 <script src="../c/stickers.js"></script>
+<script src="../c/reviews.js"></script>
 </body>
 </html>
 `;

@@ -532,7 +532,7 @@ export const accountMixin = {
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
     const codes = { referral: { code: this.referralCode(me.id), off: this.referralOff(), friends: (this.row("SELECT COUNT(*) AS n FROM code_uses u JOIN codes c ON c.code = u.code WHERE c.kind = 'referral' AND c.customer = ? AND u.rewarded_at IS NOT NULL", me.id) || {}).n },
       rewards: this.rows("SELECT * FROM codes WHERE kind = 'reward' AND customer = ? ORDER BY created_at DESC", me.id).map(x => ({ code: x.code, off: x.off_cents, used: x.uses >= (x.uses_max || 1), note: x.note, at: x.created_at })) };
-    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes };
+    return { me: this.customerOut(me), credits, saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id) };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)

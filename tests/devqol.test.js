@@ -52,7 +52,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.waitForFunction(() => /Settings saved/.test(document.getElementById('toast').textContent));
   assert.strictEqual((await call('GET', '/api/settings', null, owner)).data.lowStock, 1);
   await p.evaluate(() => { location.hash = 'go=today'; }); await p.waitForSelector('.lowbox');
-  assert.match(await p.innerText('.lowbox'), /Tip band: 1 left/); assert.ok(!/Pet tag/.test(await p.innerText('.lowbox')));
+  // the toast shows as the save lands; Today redraws with the new number once the refresh is in
+  await p.waitForFunction(() => { const t = document.querySelector('.lowbox') && document.querySelector('.lowbox').innerText; return /Tip band: 1 left/.test(t) && !/Pet tag/.test(t); }, null, { timeout: 8000 });
   console.log('low stock setting ok');
   // ---- Delete for good from the card's own page, for a card that isn't in any account
   const loose = (await call('POST', '/api/cards', { type: 's', name: 'Old Test Card', payload: K.encode('s', { name: 'Old Test Card', links: [] }) }, owner)).data.card;

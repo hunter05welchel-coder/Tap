@@ -8,6 +8,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // What the Q&A starts with: what the site already says, as questions. [topic, question, answer, product]
+const REVIEW_CARD = { b: 'Business card', s: 'Social card', r: 'Shop card' };
 const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
 const FAQ_START = [
   ['Ordering and paying', 'How do I pay?', 'Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.'],
@@ -36,6 +37,8 @@ export function siteMixin(h) {
         CREATE TABLE IF NOT EXISTS code_uses (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, request_id INTEGER NOT NULL, customer INTEGER, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', off INTEGER NOT NULL, at INTEGER NOT NULL, rewarded_at INTEGER);
         CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', topic TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, customer INTEGER, created_at INTEGER NOT NULL, read_at INTEGER, done_at INTEGER, replied_at INTEGER, reply TEXT NOT NULL DEFAULT '');
       `);
+      // reviews: one per account, written once they have a tag; shown on the site only after the owner approves it
+      this.sql.exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL UNIQUE, code TEXT, product TEXT NOT NULL DEFAULT \'\', stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'new\', reply TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, approved_at INTEGER)');
       // the Q&A starts with what the site already says; edit it all on the dev side
       if (!this.setting('faqSeeded', false)) {
         const now = Date.now();
@@ -169,6 +172,26 @@ export function siteMixin(h) {
       return sigs.some(s => s.length === mac.length && [...s].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ mac.charCodeAt(i)), 0) === 0);
     },
     faqOut(x) { return { id: x.id, topic: x.topic, q: x.q, a: x.a, product: x.product, hidden: !!x.hidden, sort: x.sort }; },
+    // ---- reviews
+    reviewTags(customerId) {   // their own tags that are set up: what a review can be about
+      return this.rows("SELECT c.code, c.num, c.name, c.type, c.item FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? AND o.role IN ('owner', 'gift') AND c.state = '' AND c.alias_of IS NULL ORDER BY c.created_at DESC", customerId)
+        .map(c => ({ code: c.code, num: c.num, name: c.name, product: this.reviewProduct(c), productName: this.reviewProductName(c) }));
+    },
+    reviewProduct(c) {   // what it is: set on the tag, else from its sale or order, else what its kind usually comes as
+      const p = c.item || (this.row('SELECT product FROM sales WHERE card_code = ? ORDER BY id DESC', c.code) || {}).product || (this.row("SELECT item FROM requests WHERE card_code = ? AND item != '' AND item != 'change' ORDER BY id DESC", c.code) || {}).item;
+      return p && p !== 'change' && p !== 'plus' ? p : ({ p: 'pettag', t: 'tipband', f: 'iffound', m: 'lifeline', g: 'gift', u: 'fun' })[c.type] || 'card';
+    },
+    reviewProductName(c) { const p = this.reviewProduct(c); return p === 'card' && REVIEW_CARD[c.type] ? REVIEW_CARD[c.type] : this.productName(p); },
+    reviewOut(x, staff) {
+      const o = { id: x.id, stars: x.stars, text: x.text, name: x.name, product: x.product, productName: x.code ? (c => c ? this.reviewProductName(c) : this.productName(x.product))(this.row('SELECT type, item, code FROM cards WHERE code = ?', x.code)) : this.productName(x.product), reply: x.reply, at: x.approved_at || x.created_at };
+      if (staff) Object.assign(o, { status: x.status, createdAt: x.created_at, updatedAt: x.updated_at, code: x.code, num: x.code ? (this.row('SELECT num FROM cards WHERE code = ?', x.code) || {}).num || '' : '', account: (c => c ? { id: c.id, name: c.name } : null)(this.row('SELECT id, name FROM customers WHERE id = ?', x.customer)) });
+      return o;
+    },
+    reviewMine(customerId) {
+      const x = this.row('SELECT * FROM reviews WHERE customer = ?', customerId), tags = this.reviewTags(customerId);
+      if (!x && !tags.length) return null;
+      return { tags, mine: x ? Object.assign(this.reviewOut(x), { status: x.status, code: x.code }) : null };
+    },
     messageOut(x) {
       const c = x.customer ? this.row('SELECT id, name, email FROM customers WHERE id = ?', x.customer) : null;
       return { id: x.id, name: x.name, email: x.email, phone: x.phone, topic: x.topic, body: x.body, account: c ? { id: c.id, name: c.name } : null, createdAt: x.created_at, readAt: x.read_at, doneAt: x.done_at, repliedAt: x.replied_at, reply: x.reply };
@@ -246,6 +269,31 @@ export function siteMixin(h) {
       }
       if (method === 'GET' && path === '/api/faq') return J({ faqs: this.rows('SELECT * FROM faqs WHERE hidden = 0 ORDER BY sort, id').map(x => this.faqOut(x)) });
       // the contact form: lands in the dev side's inbox, with an alert
+      // ---- reviews: the approved ones for the site; an account writes, changes or removes its own
+      if (method === 'GET' && path === '/api/reviews') {
+        const list = this.rows("SELECT * FROM reviews WHERE status = 'approved' ORDER BY approved_at DESC, id DESC LIMIT 200").map(x => this.reviewOut(x));
+        return J({ reviews: list, count: list.length, avg: list.length ? Math.round(list.reduce((a, x) => a + x.stars, 0) / list.length * 10) / 10 : 0 });
+      }
+      if (path === '/api/account/review' && (method === 'POST' || method === 'DELETE')) {
+        const who = await this.customer(request);
+        if (!who) return F(401, 'Log in to write a review.');
+        if (method === 'DELETE') { this.sql.exec('DELETE FROM reviews WHERE customer = ?', who.id); return J({ ok: true, review: this.reviewMine(who.id) }); }
+        const b = await readJson() || {}, tags = this.reviewTags(who.id), stars = Math.round(Number(b.stars)), text = str(b.text, 600), name = str(b.name, 40);
+        if (!tags.length) return F(400, 'You can write a review once your tag is made and set up.');
+        if (!(stars >= 1 && stars <= 5)) return F(400, 'Pick how many stars.');
+        if (text.length < 10) return F(400, 'Write a little about it (a sentence or two).');
+        if (!name) return F(400, 'Add the name to show with it.');
+        if (/https?:\/\/|www\./i.test(text)) return F(400, 'Leave links out of the review.');
+        if (this.limited('review:' + who.id, 10, 3600000)) return F(429, 'You\'ve changed it a few times already. Try again in a bit.');
+        const tag = tags.find(t => t.code === b.code) || tags[0], now = Date.now(), had = this.row('SELECT * FROM reviews WHERE customer = ?', who.id);
+        if (had && had.stars === stars && had.text === text && had.name === name && had.code === tag.code) return J({ ok: true, review: this.reviewMine(who.id) });
+        if (had) this.sql.exec("UPDATE reviews SET code = ?, product = ?, stars = ?, text = ?, name = ?, status = 'new', updated_at = ?, approved_at = NULL WHERE id = ?", tag.code, tag.product, stars, text, name, now, had.id);
+        else this.sql.exec('INSERT INTO reviews (customer, code, product, stars, text, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', who.id, tag.code, tag.product, stars, text, name, now, now);
+        const id = had ? had.id : (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        this.notifyOwner(had ? 'Review changed: ' + stars + ' stars' : 'New review: ' + stars + ' stars', name + ': ' + text.slice(0, 110), '/dev/#open=rev:' + id);
+        this.log(null, 'review', (had ? 'Review changed by ' : 'Review from ') + who.name + ' (' + stars + ' stars). It shows once you approve it.', 'V' + id);
+        return J({ ok: true, review: this.reviewMine(who.id) });
+      }
       if (method === 'POST' && path === '/api/contact') {
         const b = await readJson() || {};
         if (str(b.website, 200)) return J({ ok: true });   // filled in by spam robots only
@@ -344,6 +392,23 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- reviews: the team can read them; the owner approves, hides, replies or deletes
+      if (method === 'GET' && path === '/api/reviews/all') return J({ reviews: this.rows('SELECT * FROM reviews ORDER BY updated_at DESC LIMIT 500').map(x => this.reviewOut(x, true)) });
+      m = /^\/api\/reviews\/(\d+)$/.exec(path);
+      if (m && (method === 'POST' || method === 'DELETE')) {
+        if (!owner) return F(403, 'Only the owner can approve or change reviews');
+        const x = this.row('SELECT * FROM reviews WHERE id = ?', Number(m[1]));
+        if (!x) return F(404, 'That review is gone');
+        if (method === 'DELETE') { this.sql.exec('DELETE FROM reviews WHERE id = ?', x.id); this.log(me.id, 'review', 'Deleted ' + x.name + '\'s review', 'V' + x.id); return J({ ok: true }); }
+        const b = await readJson() || {}, now = Date.now();
+        if (b.status !== undefined) {
+          if (!['approved', 'hidden', 'new'].includes(b.status)) return F(400, 'Approve or hide it');
+          this.sql.exec('UPDATE reviews SET status = ?, approved_at = ? WHERE id = ?', b.status, b.status === 'approved' ? (x.approved_at || now) : null, x.id);
+          this.log(me.id, 'review', (b.status === 'approved' ? 'Approved ' : b.status === 'hidden' ? 'Hid ' : 'Moved back ') + x.name + '\'s review', 'V' + x.id);
+        }
+        if (b.reply !== undefined) this.sql.exec('UPDATE reviews SET reply = ? WHERE id = ?', str(b.reply, 400), x.id);
+        return J({ review: this.reviewOut(this.row('SELECT * FROM reviews WHERE id = ?', x.id), true) });
+      }
       if (method === 'GET' && path === '/api/messages') return J({ messages: this.rows('SELECT * FROM messages ORDER BY id DESC LIMIT 300').map(x => this.messageOut(x)) });
       m = /^\/api\/messages\/(\d+)(?:\/(reply))?$/.exec(path);
       if (m) {
