@@ -18,7 +18,7 @@ const FAQ_START = [
   ['Ordering and paying', 'Can I get a refund?', 'Changed your mind before we\'ve made it? You get all of your money back. Once it\'s made it\'s yours alone, so it can\'t be refunded, unless it\'s faulty.'],
   ['Ordering and paying', 'I bought one in person. How do I set it up?', 'Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.'],
   ['Your tag', 'What if it stops working?', 'If it stops working within a year, we replace it free.'],
-  ['Your tag', 'Can I change my details later?', 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don\'t count.'],
+  ['Your tag', 'Can I change my details later?', 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don\'t count.'],
   ['Your tag', 'Who can see my page?', 'Anyone you tap or share the link with can see what\'s on your page, so only include what you\'re happy to hand out.'],
   ['Your tag', 'Which phones does it work with?', 'iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.'],
   ['Looks', 'What\'s free, and what\'s Profile Plus?', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus comes free with every new tag (for a tag you already have, it\'s $5 once and stays for good) and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.'],
@@ -67,6 +67,10 @@ export function siteMixin(h) {
         if (!this.row('SELECT 1 AS x FROM faqs WHERE q = ?', q)) this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 'Ordering and paying', q, a, '', sort, now, now);
         this.putSetting(key, true);
       }
+      // the plan for unlimited changes is Etchwell Unlimited now (it was Etchwell Plus, too close to Profile Plus):
+      // the starting answer and the saved product names follow, unless they were changed by hand
+      this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', FAQ_START.find(x => x[1] === 'Can I change my details later?')[2], Date.now(), 'Can I change my details later?', 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don\'t count.');
+      { const saved = this.setting('products', null); if (saved && saved.some(x => /^Etchwell Plus, a (year|month)$/.test(x.name))) this.putSetting('products', saved.map(x => /^Etchwell Plus, a (year|month)$/.test(x.name) ? Object.assign({}, x, { name: x.name.replace('Etchwell Plus', 'Etchwell Unlimited') }) : x)); }
       // Profile Plus became free on every new tag: the starting answers about it say so (only if they haven't been edited)
       for (const [q, was, now] of [['What\'s free, and what\'s Profile Plus?', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.', FAQ_START.find(x => x[1] === 'What\'s free, and what\'s Profile Plus?')[2]], ['Does a plan include Profile Plus?', 'No. Profile Plus is $5 once per tag and stays on that tag for good, with or without a plan.', FAQ_START.find(x => x[1] === 'Does a plan include Profile Plus?')[2]]])
         this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', now, Date.now(), q, was);
@@ -157,8 +161,8 @@ export function siteMixin(h) {
     },
     glance(sellerId, now) {
       const st = this.nyStarts(now), mine = sellerId ? ' AND seller = ' + Number(sellerId) : '';
-      const paid = this.rows('SELECT price, qty, product, paid_at FROM sales WHERE paid = 1 AND paid_at >= ?' + mine, Math.min(st.week, st.month));
-      const sum = from => { const xs = paid.filter(x => x.paid_at >= from); return { money: xs.reduce((a, x) => a + x.price, 0), items: xs.reduce((a, x) => a + (x.qty || 1), 0) }; };
+      const paid = this.rows('SELECT price, qty, product, paid_at, tax FROM sales WHERE paid = 1 AND paid_at >= ?' + mine, Math.min(st.week, st.month));
+      const sum = from => { const xs = paid.filter(x => x.paid_at >= from); return { money: xs.reduce((a, x) => a + x.price, 0), items: xs.reduce((a, x) => a + (x.qty || 1), 0), tax: xs.reduce((a, x) => a + (x.tax || 0), 0) }; };   // tax: Florida's, to set aside
       // still owed: sales logged as not paid yet, and website orders with a total that haven't been paid
       const unpaidSales = this.rows('SELECT id, price, request_id FROM sales WHERE paid = 0' + mine);
       const owedOrders = sellerId ? [] : this.rows("SELECT * FROM requests WHERE status <> 'dismissed' ORDER BY id DESC LIMIT 400").filter(r => !this.orderPaid(r) && !unpaidSales.some(x => x.request_id === r.id)).map(r => this.orderDue(r) || 0);
@@ -288,6 +292,7 @@ export function siteMixin(h) {
       const owed = this.row('SELECT * FROM sales WHERE request_id = ? AND paid = 0 ORDER BY id DESC', r.id);
       if (owed) {
         this.sql.exec('UPDATE sales SET paid = 1, paid_at = ?, method = ?, price = ?, pay_id = ?, note = ?, updated_at = ? WHERE id = ?', Date.now(), how, amount, cid, note, Date.now(), owed.id);
+        if (r.tax_cents && amount) this.sql.exec('UPDATE sales SET tax = ? WHERE id = ?', Math.min(r.tax_cents, amount), owed.id);   // the Florida tax part, shown on the receipt
         return { x: this.row('SELECT * FROM sales WHERE id = ?', owed.id), fresh: true };
       }
       const now = Date.now(), card = r.card_code ? this.row('SELECT code, num FROM cards WHERE code = ?', r.card_code) : null, ownerId = (this.row("SELECT id FROM people WHERE role = 'owner' ORDER BY id LIMIT 1") || {}).id || 0;
@@ -297,6 +302,7 @@ export function siteMixin(h) {
       this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 100, ?, '[]', ?, ?, ?, ?)",
         num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, amount, r.contact_name || 'Customer', now, how, change || card ? 'done' : 'todo', note, ownerId, r.id, now, change || card ? now : null, now, cid);
       this.sql.exec('UPDATE sales SET pay_id = ? WHERE client_id = ?', cid, cid);
+      if (r.tax_cents && amount) this.sql.exec('UPDATE sales SET tax = ? WHERE client_id = ?', Math.min(r.tax_cents, amount), cid);   // the Florida tax part, shown on the receipt
       return { x: this.row('SELECT * FROM sales WHERE client_id = ?', cid), fresh: true };
     },
     // A whole team order paid in one go: a paid sale for each card, one alert and one receipt.
@@ -472,7 +478,7 @@ export function siteMixin(h) {
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       if (method === 'GET' && path === '/api/site') {
         const live = this.liveNow().count;
-        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline(), shipping: this.shippingNow(), store: this.storeNow() ? { tax: this.taxNow(), taxRate: 6.5 } : null });
+        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline(), shipping: this.shippingNow(), store: this.storeNow() ? { tax: this.taxNow(), taxRate: 6.5 } : null, taxRate: this.taxOn() ? 6.5 : 0 });
       }
       // ---- paying online: start a Stripe Checkout for an order (theirs: by account, or the claim this browser holds)
       if (method === 'POST' && path === '/api/pay') {
@@ -557,7 +563,7 @@ export function siteMixin(h) {
         const prod = this.settings().products.find(p => p.id === item), plusProd = this.settings().products.find(p => p.id === 'plus');
         const total = prod ? prod.now * qty + (url.searchParams.get('plus') === '1' ? (plusProd ? plusProd.now : 500) : 0) : 0;
         const chk = this.checkCode(cm[1], { customer: who ? who.id : null, email: url.searchParams.get('email') || (who ? who.email : ''), total, founder: !!who && who.id === this.ownerAccount(), credit: url.searchParams.get('credit') === '1' });
-        const bulk = prod && !(who && who.id === this.ownerAccount()) ? Math.min(h.bulkOffFor(item, qty), prod.now) * qty : 0;   // the team deal on this order, if any
+        const bulk = prod && !(who && who.id === this.ownerAccount()) ? this.sameCardOff(item, qty, prod.now) * qty : 0;   // five or more of the same card, if this order is
         if (chk.ok && chk.kind !== 'gift' && bulk && chk.off <= bulk) return J({ code: chk.code, kind: chk.kind, off: 0, label: chk.label, skipped: true, bulk });
         if (chk.ok && chk.kind === 'gift' && bulk) { const g = this.checkCode(cm[1], { customer: who ? who.id : null, email: url.searchParams.get('email') || (who ? who.email : ''), total: total - bulk, credit: url.searchParams.get('credit') === '1' }); return J({ code: g.code, kind: g.kind, off: g.off, label: g.label }); }
         return chk.ok ? J(Object.assign({ code: chk.code, kind: chk.kind, off: chk.off, label: chk.label }, bulk ? { beatsBulk: bulk } : {})) : F(400, chk.why);
@@ -643,7 +649,7 @@ export function siteMixin(h) {
               return J({ checkout: ck.url });
             }
           }
-          this.sendTeamOrders(t, note, {});
+          this.sendTeamOrders(t, note, { tax: this.taxOn() });
           return back();
         }
         return F(404, 'Not found');

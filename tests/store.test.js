@@ -20,7 +20,7 @@ const sessions = async () => (await fetch(STRIPE + '/test/sessions')).json();
   try {
     const owner = (await call('POST', '/api/setup', { name: 'Hunter' })).data.key;
     const card = (name, extra) => Object.assign({ type: 'b', name, payload: K.encode('b', { name, links: [] }), item: 'card', contact: { name, phone: '555 010 2000', email: name.toLowerCase().replace(/ /g, '') + '@example.com' } }, extra || {});
-    const spare = async (item, type) => { const s = (await call('POST', '/api/stock', { type: type || 'b', item }, owner)).data.stock; await call('POST', '/api/stock/' + s.code + '/written', {}, owner); return s.code; };
+    const spare = async (item, type, stickered) => { const s = (await call('POST', '/api/stock', { type: type || 'b', item }, owner)).data.stock; await call('POST', '/api/stock/' + s.code + '/written', ['card', 'counterset', 'lifeline'].includes(item) && !stickered ? { bare: true } : {}, owner); return s.code; };
     const prods = async () => Object.fromEntries((await call('GET', '/api/products')).data.products.map(p => [p.id, p]));
     const reqs = async () => (await call('GET', '/api/requests', null, owner)).data.requests;
 
@@ -36,6 +36,7 @@ const sessions = async () => (await fetch(STRIPE + '/test/sessions')).json();
     // ---- switching it on: needs spares first
     assert.match((await call('PUT', '/api/store', { on: true }, owner)).data.error, /Write some spares in Tagsmith first/);
     const st1 = await spare('sticker'), st2 = await spare('sticker'), c1 = await spare('card'), c2 = await spare('card'), c3 = await spare('card');
+    await spare('card', 'b', true);   // a card with a sticker on already: for selling in person, not online
     let s = (await call('PUT', '/api/store', { on: true }, owner)).data;
     assert.deepStrictEqual([s.on, s.live], [true, true]);
     assert.deepStrictEqual((await call('GET', '/api/site')).data.store, { tax: false, taxRate: 6.5 });
@@ -107,7 +108,7 @@ const sessions = async () => (await fetch(STRIPE + '/test/sessions')).json();
     assert.match((await call('POST', '/api/requests', Object.assign(card('Lou Local'), { item: 'sticker', qty: 3, local: token }), null, null, '10.40.0.8')).data.error, /This link is for 2 × Tap sticker/);
     x = await call('POST', '/api/requests', Object.assign(card('Lou Local'), { item: 'sticker', qty: 2, local: token }), null, null, '10.40.0.8');
     assert.strictEqual(x.status, 201); assert.ok(!x.data.checkout, 'no checkout: they pay when we bring it');
-    assert.deepStrictEqual([x.data.due, x.data.local], [2000, { spot: 'The library on Main St', when: 'Saturday morning' }]);
+    assert.deepStrictEqual([x.data.due, x.data.local], [2130, { spot: 'The library on Main St', when: 'Saturday morning' }], 'Florida tax on a local order too');
     assert.strictEqual((await call('GET', '/api/local/' + token)).status, 404, 'the link works once');
     const lou = (await reqs()).find(y => y.ref === x.data.ref);
     assert.deepStrictEqual([lou.local.spot, lou.store, lou.paid], ['The library on Main St', false, false]);
@@ -119,7 +120,8 @@ const sessions = async () => (await fetch(STRIPE + '/test/sessions')).json();
     assert.strictEqual((await call('POST', '/api/stock/' + st1 + '/used', {}, owner)).data.ok, false, 'twice is harmless');
     await call('POST', '/api/requests/' + lou.id, { status: 'done' }, owner);
     store = (await call('GET', '/api/store', null, owner)).data;
-    assert.deepStrictEqual(store.stock.find(l => l.id === 'sticker'), { id: 'sticker', name: 'Tap sticker', spares: 1, held: 0, left: 1, from: '' });
+    assert.deepStrictEqual(store.stock.find(l => l.id === 'sticker'), { id: 'sticker', name: 'Tap sticker', spares: 1, held: 0, left: 1, from: '', stickered: 0 });
+    assert.strictEqual(store.stock.find(l => l.id === 'card').stickered, 1, 'the card with a sticker on is counted apart, for selling in person');
     assert.ok(!(await call('GET', '/api/stock', null, owner)).data.stock.some(y => y.code === st1));
     console.log('spare used ok');
 
@@ -181,10 +183,24 @@ const sessions = async () => (await fetch(STRIPE + '/test/sessions')).json();
     assert.strictEqual(await lp.locator('.paytotal').count(), 0);
     assert.strictEqual(await lp.innerText('#next'), 'Send my local order');
     await lp.click('#next'); await lp.waitForFunction(() => /Request sent/.test(document.body.innerText));
-    assert.match(await lp.innerText('#panel'), /We'll bring it to Ocean Center\.[\s\S]*Pay \$15 cash, or Cash App to \$sadrider07, when you get it/);
+    assert.match(await lp.innerText('#panel'), /We'll bring it to Ocean Center\.[\s\S]*Pay \$15\.98 cash, or Cash App to \$sadrider07, when you get it/);
     assert.deepStrictEqual(errors, []);
     await b.close();
     console.log('browser ok');
+
+    // ---- registered for Florida tax: it's on every tag sold here, in person and with the store off too
+    const pt = await spare('pettag', 'p');
+    const sold = (await call('POST', '/api/stock/' + pt + '/sell', { inPerson: true }, owner)).data.sale;
+    assert.deepStrictEqual([sold.price, sold.tax], [1598, 98], 'a $15 pet tag in person: $15.98 with tax');
+    s = (await call('PUT', '/api/store', { on: false }, owner)).data; assert.deepStrictEqual([s.on, s.tax], [false, true]);
+    assert.strictEqual((await call('GET', '/api/site')).data.taxRate, 6.5);
+    x = await call('POST', '/api/requests', Object.assign(card('Sid Sticker'), { item: 'sticker' }), null, null, '10.40.0.30');
+    assert.deepStrictEqual([x.status, x.data.due, !!x.data.checkout], [201, 1065, false], 'store off: pay later, tax on top');
+    x = await call('POST', '/api/requests', Object.assign(card('Five Same'), { qty: 5 }), null, null, '10.40.0.31');
+    assert.strictEqual(x.data.due, 7500 + 488, 'five of the same card at the Counter Set price, plus tax');
+    const gl = (await call('GET', '/api/glance', null, owner)).data.glance;
+    assert.ok(gl.month.tax >= 98, 'the month shows the tax to set aside');
+    console.log('tax ok');
     console.log('store ok');
   } finally { stripe.kill(); }
 })().catch(e => { console.error(e); process.exit(1); });

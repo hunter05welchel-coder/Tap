@@ -24,6 +24,7 @@ export const TAX_BP = 650;                     // Florida sales tax in Volusia C
 const HOLD_MS = 35 * 60000;                    // a checkout holds its stock this long (Stripe's checkout page lasts 31 minutes)
 const PER = { counterset: 5 };                 // a Counter Set is five Cards
 const POOL = { counterset: 'card' };           // ...made from Card spares
+const BARE_POOLS = ['card', 'lifeline'];       // card-shaped: the buyer picks the sticker, so only spares with no sticker yet count
 // Three for a set price. Any number gets a real total: every full three at the deal, the rest at the usual price.
 export const THREE = { iffound: 3000, sticker: 2500, stand: 5000 };
 export function lineTotal(item, qty, unit) {
@@ -43,11 +44,15 @@ export function storeMixin(h) {
         item TEXT NOT NULL, qty INTEGER NOT NULL DEFAULT 1, spot TEXT NOT NULL, when_text TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', customer INTEGER, sender TEXT,
         created_at INTEGER NOT NULL, decided_at INTEGER, decided_by INTEGER, request_id INTEGER)`);
       for (const col of ['tax_cents INTEGER', 'local INTEGER', 'store INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
-      try { this.sql.exec('ALTER TABLE sales ADD COLUMN refunded_at INTEGER'); } catch (e) { /* already there */ }
+      for (const col of ['refunded_at INTEGER', 'tax INTEGER']) { try { this.sql.exec('ALTER TABLE sales ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     },
     storeSet() { const x = this.setting('store', null) || {}; return { on: !!x.on, tax: !!x.tax }; },
     storeNow() { return this.storeSet().on && this.payOnline(); },
-    taxNow() { return this.storeNow() && this.storeSet().tax; },
+    // Registered with Florida: 6.5% added on top of every sale of a tag here, online, local or in person, and shown
+    // separately on the receipt (Florida law has the dealer add the tax to the price, not hide it inside)
+    taxOn() { return this.storeSet().tax; },
+    taxNow() { return this.taxOn(); },
+    taxFor(cents) { return this.taxOn() && cents > 0 ? Math.round(cents * TAX_BP / 10000) : 0; },
     taxable(shipTo) { if (!shipTo) return true; try { return JSON.parse(shipTo).state === 'FL'; } catch (e) { return true; } },   // picked up here, or shipped within Florida
 
     // ---- stock, as Tagsmith knows it
@@ -55,9 +60,9 @@ export function storeMixin(h) {
     poolOf(item) { return POOL[item] || item; },
     perOf(item) { return PER[item] || 1; },
     poolItems(pool) { return this.settings().products.map(p => p.id).filter(id => this.poolOf(id) === pool); },
-    spares(pool) {
+    spares(pool, any) {
       const items = this.poolItems(pool); if (!items.length) return 0;
-      return (this.row("SELECT COUNT(*) AS n FROM cards WHERE state = 'stock' AND written_at IS NOT NULL AND item IN (" + items.map(() => '?').join(',') + ')', ...items) || {}).n || 0;
+      return (this.row("SELECT COUNT(*) AS n FROM cards WHERE state = 'stock' AND written_at IS NOT NULL" + (BARE_POOLS.includes(pool) && !any ? ' AND bare = 1' : '') + ' AND item IN (' + items.map(() => '?').join(',') + ')', ...items) || {}).n || 0;
     },
     // what's spoken for: paid orders and local orders not made yet, approved local asks, and checkouts still open
     held(pool, skipCheckout) {
@@ -76,7 +81,7 @@ export function storeMixin(h) {
     stockLevels() {
       return this.settings().products.filter(p => this.stockable(p.id) && !p.hidden).map(p => {
         const pool = this.poolOf(p.id), spares = this.spares(pool), held = this.held(pool);
-        return { id: p.id, name: p.name, spares, held, left: Math.max(0, Math.floor((spares - held) / this.perOf(p.id))), from: pool !== p.id ? this.productName(pool) : '' };
+        return { id: p.id, name: p.name, spares, held, left: Math.max(0, Math.floor((spares - held) / this.perOf(p.id))), from: pool !== p.id ? this.productName(pool) : '', stickered: BARE_POOLS.includes(pool) ? this.spares(pool, true) - spares : 0 };
       });
     },
     // Products as the website shows them: with the store on, sold out whenever no spares are left.
@@ -266,7 +271,7 @@ export function storeMixin(h) {
       if (method === 'PUT' && path === '/api/store') {
         if (!owner) return F(403, 'Only the owner can switch the store on or off');
         const b = await readJson() || {}, was = this.storeSet(), on = b.on === undefined ? was.on : !!b.on, tax = b.tax === undefined ? was.tax : !!b.tax;
-        if (on && !this.payOnline()) return F(400, 'Connect card payments first: the store takes payment by card at checkout.');
+        if (on && !was.on && !this.payOnline()) return F(400, 'Connect card payments first: the store takes payment by card at checkout.');
         if (on && !was.on && !this.stockLevels().some(x => x.left > 0)) return F(400, 'Write some spares in Tagsmith first: with nothing in stock, everything would show sold out.');
         this.putSetting('store', { on, tax });
         if (on !== was.on) {
@@ -275,7 +280,7 @@ export function storeMixin(h) {
           if (on) this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a IN (?, ?)', PAY_STORE, Date.now(), 'How do I pay?', PAY_CARD, PAY_CASH);
           else this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', this.payOnline() ? PAY_CARD : PAY_CASH, Date.now(), 'How do I pay?', PAY_STORE);
         }
-        if (tax !== was.tax) this.log(me.id, 'settings', tax ? 'Florida sales tax on at checkout (6.5%)' : 'Florida sales tax off');
+        if (tax !== was.tax) this.log(me.id, 'settings', tax ? 'Florida sales tax on (6.5%, added to every sale)' : 'Florida sales tax off');
         return J(Object.assign(this.storeSet(), { ready: this.payOnline(), live: this.storeNow() }));
       }
       let m = /^\/api\/local\/(\d+)\/(approve|decline)$/.exec(path);

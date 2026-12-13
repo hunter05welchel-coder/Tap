@@ -10,7 +10,7 @@
     ['/', 'Home', 'What we do'],
     ['/shop/', 'Products', 'Cards, tags, bands and stands'],
     ['/deals/', 'Deals', 'What’s on sale'],
-    ['/plans/', 'Plans', 'Etchwell Plus, Shop plan, Tag care'],
+    ['/plans/', 'Plans', 'Etchwell Unlimited, Shop plan, Tag care'],
     ['/build/', 'Build your card', 'Make yours in a few minutes'],
     ['/s/', 'Try a sample card', 'See a real page and its looks'],
     ['/account/', 'Your account', 'Tags, orders, plans and alerts'],

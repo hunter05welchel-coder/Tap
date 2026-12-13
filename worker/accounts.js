@@ -31,7 +31,7 @@ async function passOk(pass, stored) {
 }
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const DAY = 86400000;
-const PLAN_NAMES = { plus: 'Etchwell Plus', shop: 'Shop plan', care: 'Tag care' };
+const PLAN_NAMES = { plus: 'Etchwell Unlimited', shop: 'Shop plan', care: 'Tag care' };
 const ALERT_TYPES = { p: 1, f: 1 };
 const SAVE_TYPES = { b: 1, s: 1, r: 1, t: 1 };   // the cards worth keeping: business, social, shop and tip cards   // pet tags and if-found tags tell their owner when they are tapped
 const COOKIE = 'ew_s', STAY = 400 * 86400;   // the login lasts 400 days from the last visit to their account (the most browsers keep a cookie)
@@ -159,7 +159,8 @@ export const accountMixin = {
     const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App', online: 'by card online', gift: 'with a gift card', inperson: 'in person' }[x.method] || '';
     const site = this.env.SITE || 'https://etchwelltap.com';
     const text = (who ? 'Hi ' + who.name.split(/\s+/)[0] + ',\n\n' : '') + 'Thanks for your order from Etchwell. Here is your receipt.\n\n'
-      + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + (x.price ? money(x.price) : 'Free') + '\n'
+      + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + (x.price ? money(x.price - (x.tax || 0)) : 'Free') + '\n'
+      + (x.tax ? 'Florida sales tax (6.5%)   ' + money(x.tax) + '\nTotal   ' + money(x.price) + '\n' : '')
       + (x.price ? 'Paid ' + (how ? how + ' ' : '') + 'on ' : 'On ') + day(x.paid_at || x.created_at) + '\nOrder number ' + x.num + '\n\n'
       + 'If it stops working before ' + day((x.made_at || x.created_at) + 365 * DAY) + ', we replace it free.\n'
       + (card ? 'Your page: ' + site + (card.type === 'u' ? '/go/' : '/c/?k=') + card.code + '\n' : '')

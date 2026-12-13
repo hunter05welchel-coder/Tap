@@ -82,7 +82,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await order({ type: 'p', payload: '~p~Pip~', item: 'pettag', useCredit: true }, kim.cookie);
   q = await last(); assert.deepStrictEqual([q.creditOff, q.freePlus], [1500, false]);
   m2 = await me(kim.cookie); assert.deepStrictEqual([m2.freeCards, m2.freePlusCards], [1, 1], 'the Plus one is kept');
-  // Etchwell Plus is a plan for changes, never for Profile Plus
+  // Etchwell Unlimited is a plan for changes, never for Profile Plus
   await call('POST', '/api/customers/' + kimId + '/plans', { kind: 'plus', months: 1 }, owner);
   const plain = (await call('POST', '/api/cards', { type: 'p', name: 'Pip', payload: '~p~Pip~' }, owner)).data.card;
   assert.strictEqual((await call('GET', '/api/cards', null, owner)).data.cards.some(c => c.code === plain.code), true);

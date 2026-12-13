@@ -13,11 +13,11 @@ const PAYWORDS = /\$\d+ (?:with|by) Cash App|Pay \$|not paid|paid by|I've paid|C
   const biz = (name, extra) => Object.assign({ type: 'b', name, payload: K.encode('b', { name, phone: '5550104000', links: [] }), item: 'card', contact: { name: 'Kim Park', phone: '555 010 4000', email: 'kim@example.com' } }, extra);
   const reqs = async () => (await call('GET', '/api/requests', null, owner)).data.requests;
 
-  // ---- the team deal: $3 off each Card at 5, $5 at 10; a code too, whichever saves more
+  // ---- five or more of the same card: the Counter Set price ($15 each); a code too, whichever saves more
   let o = await call('POST', '/api/requests', biz('Five', { qty: 5 }), null, null, '10.80.1.1');
-  assert.deepStrictEqual([o.status, o.data.bulkOff, o.data.due], [201, 300, 5 * 2200], JSON.stringify(o.data));
+  assert.deepStrictEqual([o.status, o.data.bulkOff, o.data.due], [201, 1000, 5 * 1500], JSON.stringify(o.data));
   o = await call('POST', '/api/requests', biz('Ten', { qty: 10 }), null, null, '10.80.1.2');
-  assert.deepStrictEqual([o.data.bulkOff, o.data.due], [500, 10 * 2000]);
+  assert.deepStrictEqual([o.data.bulkOff, o.data.due], [1000, 10 * 1500]);
   o = await call('POST', '/api/requests', biz('Two', { qty: 2 }), null, null, '10.80.1.3');
   assert.deepStrictEqual([o.data.bulkOff, o.data.due], [undefined, 5000], 'no deal under 5, and a total for several Cards');
   o = await call('POST', '/api/requests', Object.assign(biz('Stickers', { qty: 3 }), { item: 'sticker' }), null, null, '10.80.1.4');
@@ -27,11 +27,11 @@ const PAYWORDS = /\$\d+ (?:with|by) Cash App|Pay \$|not paid|paid by|I've paid|C
   let chk = await call('GET', '/api/codes/SAVE5?item=card&qty=5');
   assert.deepStrictEqual([chk.data.skipped, chk.data.off], [true, 0], 'the code check says the deal saves more');
   o = await call('POST', '/api/requests', biz('Deal wins', { qty: 5, code: 'SAVE5' }), null, null, '10.80.1.5');
-  assert.deepStrictEqual([o.data.bulkOff, o.data.codeSkipped, o.data.codeOff, o.data.due], [300, true, undefined, 11000]);
+  assert.deepStrictEqual([o.data.bulkOff, o.data.codeSkipped, o.data.codeOff, o.data.due], [1000, true, undefined, 7500]);
   assert.strictEqual((await call('GET', '/api/codes', null, owner)).data.codes.find(x => x.code === 'SAVE5').uses, 0, 'the code is kept for another order');
   o = await call('POST', '/api/requests', biz('Code wins', { qty: 5, code: 'HALF' }), null, null, '10.80.1.6');
   assert.deepStrictEqual([o.data.bulkOff, o.data.codeOff, o.data.due], [undefined, 6250, 6250]);
-  let r = (await reqs()).find(x => x.name === 'Deal wins'); assert.deepStrictEqual([r.bulkOff, r.due], [300, 11000]);
+  let r = (await reqs()).find(x => x.name === 'Deal wins'); assert.deepStrictEqual([r.bulkOff, r.due], [1000, 7500]);
   // a team order of five: the deal on each card, one total
   const t = (await call('POST', '/api/teams', { type: 'b', item: 'card', name: 'Acme', size: 5 }, null, kim.cookie)).data.team;
   for (const s of t.slots) assert.strictEqual((await call('POST', '/api/team/slot/' + s.token, { name: 'P' + s.token.slice(0, 3), payload: K.encode('b', { name: 'P', links: [] }) })).status, 200);
@@ -66,7 +66,7 @@ const PAYWORDS = /\$\d+ (?:with|by) Cash App|Pay \$|not paid|paid by|I've paid|C
   await stepTo(kp, async () => (await kp.locator('#f-cname').count()) > 0);
   assert.strictEqual(await kp.getAttribute('[data-cover="slate"]', 'aria-pressed').catch(() => 'true'), 'true', 'the same sticker');
   await kp.fill('#f-qty', '5'); await kp.dispatchEvent('#f-qty', 'input');
-  await kp.waitForFunction(() => /Team deal: \$3 off each card\.[\s\S]*5 cards come to \$110/.test(document.getElementById('dealslot').innerText));
+  await kp.waitForFunction(() => /Five or more of the same card: \$15 each\.[\s\S]*5 cards come to \$75/.test(document.getElementById('dealslot').innerText));
   await kp.fill('#f-qty', '1'); await kp.dispatchEvent('#f-qty', 'input');
   await kp.click('#next'); await kp.waitForFunction(() => /Request sent/.test(document.getElementById('panel').innerText));
   r = (await reqs())[0]; assert.ok(/Head florist|Head_florist/.test(r.payload), 'their change went on'); assert.strictEqual(r.cover, 'slate');

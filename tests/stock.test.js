@@ -124,7 +124,7 @@ if (require.main === module) (async () => {
   const served = await fetch(BASE + '/p/' + photo); assert.deepStrictEqual([served.headers.get('content-type'), served.headers.get('x-content-type-options')], ['image/png', 'nosniff']);
   console.log('setting up ok');
 
-  // ---- after the first day: one free change in the first 30 days, then a $5 change order (Etchwell Plus: free)
+  // ---- after the first day: one free change in the first 30 days, then a $5 change order (Etchwell Unlimited: free)
   const age = days => call('POST', '/api/test/age', { code: biz.code, days });   // test-only: make the card older
   const aged = await age(2);
   if (aged.status === 404) { console.log('(no test clock: skipping the later rules)'); }
@@ -136,7 +136,7 @@ if (require.main === module) (async () => {
     assert.deepStrictEqual([r.status, r.data.need, r.data.price], [402, 'change', 500]);
     r = await call('POST', '/api/account/cards/' + biz.code + '/request', { kind: 'change', name: 'Kim Park', payload: v3.replace('Owner', 'Boss') }, null, kim.cookie);
     q = (await call('GET', '/api/requests', null, owner)).data.requests[0]; assert.deepStrictEqual([q.item, q.price, q.toApply], ['change', 500, true]);
-    // with Etchwell Plus, any time
+    // with Etchwell Unlimited, any time
     const kimId = (await call('GET', '/api/account/me', null, null, kim.cookie)).data.me.id;
     await call('POST', '/api/customers/' + kimId + '/plans', { kind: 'plus', months: 1 }, owner);
     r = await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: v3.replace('Owner', 'Boss') }, null, kim.cookie); assert.strictEqual(r.data.was, 'plus');

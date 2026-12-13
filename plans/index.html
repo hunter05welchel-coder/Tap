@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <title>Plans · Etchwell</title>
-<meta name="description" content="Etchwell Plus, the Shop plan and Tag care. Every tag works without a plan; plans are for frequent changes, shops, and cover for lost or broken tags.">
+<meta name="description" content="Etchwell Unlimited, the Shop plan and Tag care. Every tag works without a plan; plans are for frequent changes, shops, and cover for lost or broken tags.">
 <link rel="canonical" href="https://etchwelltap.com/plans/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Etchwell">
 <meta property="og:title" content="Plans · Etchwell">
-<meta property="og:description" content="Etchwell Plus, the Shop plan and Tag care. Every tag works without a plan; plans are for frequent changes, shops, and cover for lost or broken tags.">
+<meta property="og:description" content="Etchwell Unlimited, the Shop plan and Tag care. Every tag works without a plan; plans are for frequent changes, shops, and cover for lost or broken tags.">
 <meta property="og:url" content="https://etchwelltap.com/plans/">
 <meta property="og:image" content="https://etchwelltap.com/c/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -56,7 +56,7 @@
 
 <div class="plans">
 <article class="plan top" data-plan="plus">
-<h3>Etchwell Plus</h3><p class="for">For anyone who likes to keep their pages fresh.</p>
+<h3>Etchwell Unlimited</h3><p class="for">For anyone who likes to keep their pages fresh.</p>
 <div class="price" data-year="plusyear" data-month="plusmonth"><b>$24</b><span>a year</span></div>
 <ul>
 <li>Unlimited changes to every tag you own<small>Make them yourself from your account, any time. Without a plan, one change is free in the first 30 days, then $5 a change</small></li>
@@ -119,7 +119,7 @@
       el.innerHTML = '<b>' + money(p.price) + '</b>' + (p.was != null ? '<s>' + money(p.was) + '</s>' : '') + '<span>' + unit[plan][per === 'year' ? 0 : 1] + '</span>' + (off ? '<i>' + (p.note ? p.note : off + '% off') + '</i>' : '');
     });
     Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.per === per)); });
-    document.getElementById('ask').href = 'sms:3866314592?body=' + encodeURIComponent('Hi Etchwell, I\'d like a plan. Which one: Etchwell Plus, Shop plan or Tag care? Yearly or monthly?');
+    document.getElementById('ask').href = 'sms:3866314592?body=' + encodeURIComponent('Hi Etchwell, I\'d like a plan. Which one: Etchwell Unlimited, Shop plan or Tag care? Yearly or monthly?');
   }
   document.addEventListener('click', function (e) { var b = e.target.closest('.seg button'); if (b) { per = b.dataset.per; paint(); } });
   document.addEventListener('etchwell-dev', function () {   // the owner's Edit buttons

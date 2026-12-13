@@ -41,7 +41,7 @@ const DEFAULT_PRODUCTS = [
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
   { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 }, { id: 'plus', name: 'Profile Plus', price: 500 },
-  { id: 'plusyear', name: 'Etchwell Plus, a year', price: 2400 }, { id: 'plusmonth', name: 'Etchwell Plus, a month', price: 200 },
+  { id: 'plusyear', name: 'Etchwell Unlimited, a year', price: 2400 }, { id: 'plusmonth', name: 'Etchwell Unlimited, a month', price: 200 },
   { id: 'shopyear', name: 'Shop plan, a year', price: 6000 }, { id: 'shopmonth', name: 'Shop plan, a month', price: 500 },
   { id: 'careyear', name: 'Tag care, a year', price: 1200 }, { id: 'caremonth', name: 'Tag care, a month', price: 100 },
 ];
@@ -69,7 +69,8 @@ function nextMorning(now) {
   return t + 2 * 60000;   // a couple of minutes past, so it never runs twice in one hour
 }
 // Things a free card can't be: changes, Profile Plus and plans
-// Team deal: money off each Card on bigger orders (a team order, or one order of several Cards)
+// Team deal: money off each Card when a team orders everyone their own card. Five or more copies of the same card
+// in one order are cheaper still (the Counter Set's price per card), since it's one design made several times.
 const BULK = [[10, 500], [5, 300]];
 function bulkOffFor(item, count) { if (item !== 'card') return 0; const t = BULK.find(x => count >= x[0]); return t ? t[1] : 0; }
 const NOT_FREE = new Set(['change', 'plus', 'plusyear', 'plusmonth', 'shopyear', 'shopmonth', 'careyear', 'caremonth']);
@@ -225,7 +226,7 @@ export class Store extends DurableObject {
     const ownerPart = x.paid ? Math.round(x.price * x.share / 100) : 0, sellerPart = x.paid ? x.price - ownerPart : 0;
     const edits = x.card_code && x.made_at ? this.rows("SELECT at FROM changes WHERE code = ? AND kind IN ('edit', 'customer') AND at > ? ORDER BY id", x.card_code, x.made_at).map(r => r.at) : [];
     return { id: x.id, num: x.num, cardCode: x.card_code || '', card: card ? { name: card.name, type: card.type, off: !!card.off_at } : null, product: x.product, qty: x.qty, price: x.price, customer: x.customer,
-      paid: !!x.paid, paidAt: x.paid_at, method: x.method, status: x.status, note: x.note, seller: x.seller, sellerName: this.personName(x.seller), share: x.share, ownerPart, sellerPart,
+      paid: !!x.paid, paidAt: x.paid_at, method: x.method, tax: x.tax || 0, status: x.status, note: x.note, seller: x.seller, sellerName: this.personName(x.seller), share: x.share, ownerPart, sellerPart,
       requestId: x.request_id, replacements: JSON.parse(x.replacements || '[]'), createdAt: x.created_at, madeAt: x.made_at, updatedAt: x.updated_at, editsSinceMade: edits };
   }
   // What one person has sold, what they keep, what the owner is due, and what is still owed.
@@ -255,6 +256,9 @@ export class Store extends DurableObject {
     const due = lineTotal(r.item, qty, r.price) - (r.bulk_off || 0) * qty - (r.credit_off || 0) - (r.code_off || 0) + (r.ship_cents || 0) + (r.tax_cents || 0);
     return due > 0 ? due : null;
   }
+  // Five or more copies of the same Card in one order: each at the Counter Set's price per card ($75 for five, so $15)
+  sameCardEach() { const cs = this.settings().products.find(p => p.id === 'counterset'); return cs ? Math.round(cs.now / 5) : 1500; }
+  sameCardOff(item, qty, unit) { return item === 'card' && qty >= 5 ? Math.max(0, unit - this.sameCardEach()) : 0; }
   // The owner's glance, for the dev buttons on the public site: what needs him, and today's takings
   dockGlance(since) {
     return {
@@ -283,7 +287,7 @@ export class Store extends DurableObject {
       this.sql.exec('UPDATE requests SET credit = ?, credit_off = ?, credit_plus = ? WHERE id = ?', d.credit.id, d.quoted, d.credit.with_plus && d.styled ? 1 : 0, id);
     }
     if (d.cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
-    this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + d.cname + ' on the website' + (d.item ? ': ' + (d.qty > 1 ? d.qty + ' × ' : '') + this.productName(d.item) : '') + (d.forWhom === 'gift' ? ' (a gift)' : '') + (d.credit ? ', one free with a free card' + (d.credit.with_plus && d.styled ? ', Profile Plus included' : '') : '') + (d.bulk ? ', team deal $' + (d.bulk / 100).toFixed(0) + ' off each' : '') + (d.local ? ', a local order' : '') + (d.paid ? ', paid by card at checkout' : ''), 'R' + id);
+    this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + d.cname + ' on the website' + (d.item ? ': ' + (d.qty > 1 ? d.qty + ' × ' : '') + this.productName(d.item) : '') + (d.forWhom === 'gift' ? ' (a gift)' : '') + (d.credit ? ', one free with a free card' + (d.credit.with_plus && d.styled ? ', Profile Plus included' : '') : '') + (d.bulk ? ', $' + (d.bulk / 100).toFixed(0) + ' off each (five or more of the same card)' : '') + (d.local ? ', a local order' : '') + (d.paid ? ', paid by card at checkout' : ''), 'R' + id);
     const due = this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id));
     if (!d.founder) this.notifyOwner((d.paid ? 'New paid order ' : 'New order ') + 'R-' + String(id).padStart(4, '0'), d.cname + ': ' + (d.item ? (d.qty > 1 ? d.qty + ' × ' : '') + this.productName(d.item) : d.name) + (d.credit ? ', with a free card' : '') + (d.paid ? ', paid' : ''), '/dev/#open=req:' + id);
     return { id, due, paidByGift };
@@ -477,7 +481,7 @@ export class Store extends DurableObject {
         const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY with_plus ' + (styled ? 'DESC' : 'ASC') + ', id', who.customer) : null;
         // a discount code: checked before the order is saved, so a code that won't work is said plainly instead
         let chk = null, codeSkipped = false;
-        let bulk = founder || !quoted ? 0 : Math.min(bulkOffFor(item, qty), quoted);   // the team deal: off each Card at 5 or more
+        let bulk = founder || !quoted ? 0 : this.sameCardOff(item, qty, quoted);   // five or more of the same card: the Counter Set's price per card
         if (str(body.code, 30) && item) {
           const o = { customer: who.customer || null, email, phone, founder, credit: !!credit };
           const total = lineTotal(item, qty, quoted || 0);
@@ -490,6 +494,8 @@ export class Store extends DurableObject {
         }
         const d = { type, name, payload, cname, phone, email, note, wantsPhoto: !!body.wantsPhoto, sender, item, qty, customer: who.customer || (match && match.id) || null, forWhom: who.forWhom, claimHash: who.customer || match ? null : who.claimHash,
           quoted, cover, founder, styled, shipTo, shipCents, chk, bulk, credit: credit ? { id: credit.id, with_plus: credit.with_plus } : null, local: localAsk ? localAsk.id : null };
+        // Florida tax on a tag, when we're registered: worked out the same way whichever way they pay
+        if (this.taxOn() && !founder && item && !NOT_FREE.has(item)) d.tax = this.storeTotal(d).tax;
         // the online store, switched on: card orders are paid at checkout, and only reach us once they're paid
         if (this.storeNow() && !founder && !localAsk) {
           const t = this.storeTotal(d);
@@ -825,6 +831,7 @@ export class Store extends DurableObject {
           if (typeof f === 'string') return fail(400, f);
           const paidAt = f.paid ? (x.paid ? x.paid_at : now) : null, madeAt = f.status === 'todo' ? null : (x.made_at || now);
           this.sql.exec('UPDATE sales SET product = ?, qty = ?, price = ?, customer = ?, paid = ?, paid_at = ?, method = ?, status = ?, note = ?, made_at = ?, updated_at = ? WHERE id = ?', f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, paidAt, f.method, f.status, f.note, madeAt, now, x.id);
+          this.sql.exec('UPDATE sales SET tax = CASE WHEN price = 0 THEN 0 ELSE MIN(COALESCE(tax, 0), price) END WHERE id = ?', +m[1]);   // given away, or the price changed: the tax part never more than the price
           if (f.status === 'done' && x.status !== 'done') this.sql.exec("UPDATE sales SET delivered_at = COALESCE(delivered_at, ?), delivered_how = COALESCE(delivered_how, 'marked') WHERE id = ?", now, x.id);
           if (f.status !== 'done' && x.status === 'done') this.sql.exec('UPDATE sales SET delivered_at = NULL, delivered_how = NULL WHERE id = ?', x.id);
           if (f.paid && !x.paid) { this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') marked paid', 'S' + x.id); this.later(this.sendReceipt(x.id)); if (x.request_id) this.rewardReferral(x.request_id); }

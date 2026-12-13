@@ -51,8 +51,8 @@ h2 { margin: 0 0 6px; font: 600 28px/1.15 var(--serif); }
 .tile { display: flex; gap: 14px; align-items: flex-start; text-align: left; padding: 16px 16px; min-height: 92px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 18px; background: linear-gradient(170deg, #18171a, #111113); cursor: pointer; transition: transform .22s var(--ease), border-color .25s, box-shadow .3s; }
 .tile:hover { transform: translateY(-2px); border-color: var(--line); box-shadow: 0 16px 36px -22px rgba(207, 169, 83, .5); }
 .tile:active { transform: scale(.98); }
-.tile svg { flex: none; width: 44px; height: 44px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--spring); }
-.tile:hover svg { transform: rotate(-6deg) scale(1.08); }
+.tile .kimg { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: #000; transition: transform .4s var(--spring); }
+.tile:hover .kimg { transform: scale(1.06); }
 .tile b { display: block; font: 600 22px/1.2 var(--serif); }
 .tile .tu { display: block; margin-top: 4px; font-size: 15px; color: var(--mute); }
 .tile[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
@@ -430,9 +430,9 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     var t = function (ts) { return new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }, d = function (ts) { return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
     if (r.why === 'setup') return '<b>You can keep changing it for the rest of today</b>, while you get it just right.';   // a new tag: nothing about money
     if (r.why === 'firstday') return '<b>Change anything you like until ' + esc(t(r.until)) + '</b>, while you get it just right.';
-    if (r.why === 'plus') return '<b>Etchwell Plus:</b> change it whenever you like.';
-    if (r.why === 'freechange') return '<b>This uses your free change</b> for this tag (it\'s yours until ' + esc(d(r.until)) + '). After it, changes are ' + money(r.changePrice) + ', or free with Etchwell Plus.';
-    return '<b>Changes to this tag are ' + money(r.changePrice) + ' now.</b> Send it and we put it on as soon as it\'s paid, by cash or Cash App. With <a href="/plans/">Etchwell Plus</a> you can change every tag you own whenever you like.';
+    if (r.why === 'plus') return '<b>Etchwell Unlimited:</b> change it whenever you like.';
+    if (r.why === 'freechange') return '<b>This uses your free change</b> for this tag (it\'s yours until ' + esc(d(r.until)) + '). After it, changes are ' + money(r.changePrice) + ', or free with Etchwell Unlimited.';
+    return '<b>Changes to this tag are ' + money(r.changePrice) + ' now.</b> Send it and we put it on as soon as it\'s paid, by cash or Cash App. With <a href="/plans/">Etchwell Unlimited</a> you can change every tag you own whenever you like.';
   }
   function ownSave() {
     if (OC.soundOff && F.parse(card().fx).au) setFx('au', '');
@@ -530,13 +530,9 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // A fun tag only gets a look when it shows a surprise message; everything else it does opens straight away.
   var hasLook = function () { var k = KINDS[S.type]; return !!k && (k.themes === true || (k.themes === 'msg' && card().mode === 'msg')); };
   var stepsOf = function () { var st = S.type && !hasLook() ? [0, 1, 3] : [0, 1, 2, 3]; return OWN || TEAM ? st.slice(1) : st; };
-  // A small drawing for each kind of thing, the same style as the products page.
-  var ART = { b: '<rect x="4" y="16" width="36" height="23" rx="2.5"/><path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/>', s: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><circle cx="28" cy="18" r="2.4"/>',
-    r: '<rect x="14" y="9" width="34" height="22" rx="2.5"/><rect x="9" y="15" width="34" height="22" rx="2.5" fill="#141412"/><rect x="4" y="21" width="34" height="22" rx="2.5" fill="#141412"/>', m: '<rect x="4" y="16" width="36" height="23" rx="2.5"/><path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/><circle cx="11" cy="15" r="7.5" fill="#141412"/><path d="M11 11v8M7 15h8"/>',
-    p: '<circle cx="28" cy="11" r="4"/><circle cx="28" cy="31" r="15"/><circle cx="23" cy="26" r="2.2"/><circle cx="33" cy="26" r="2.2"/><circle cx="20" cy="32" r="2"/><circle cx="36" cy="32" r="2"/><path d="M24 38c1-3 7-3 8 0 .6 2-2 3-4 3s-4.6-1-4-3z"/>', f: '<circle cx="28" cy="9" r="4.5"/><rect x="17" y="14" width="22" height="32" rx="11"/><path d="M24 28l4-4 4 4M28 24v10"/>',
-    t: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><path d="M26 16.5h4M28 15v6"/>', g: '<circle cx="28" cy="9" r="4.5"/><path d="M28 46s-15-8.5-15-19a7.5 7.5 0 0 1 15-3 7.5 7.5 0 0 1 15 3c0 10.5-15 19-15 19z"/>',
-    u: '<path d="M8 26V10h16l22 22-16 16z"/><circle cx="16" cy="18" r="2.5"/><path d="M33 23l1.3 3 3.2.3-2.4 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.4-2.1 3.2-.3z"/>' };
-  var art = function (k) { return '<svg viewBox="0 0 56 56" aria-hidden="true">' + (ART[k] || ART.b) + '</svg>'; };
+  // A photo of each kind of thing, the same photos as the products page.
+  var PHOTO = { b: 'card', s: 'flatcard', r: 'counterset', m: 'lifeline', p: 'pettag', f: 'iffound', t: 'tipband', g: 'gift', u: 'fun' };
+  var art = function (k) { return '<img class="kimg" src="/c/img/products/' + (PHOTO[k] || 'card') + '-t.webp" alt="" width="240" height="240" decoding="async">'; };
   // What they are ordering: the products that fit this kind of page, with Hunter's current prices.
   var PRODUCTS = null;
   fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { PRODUCTS = j.products || []; if (S.step === 3) render(); }).catch(function () { PRODUCTS = []; });
@@ -594,23 +590,25 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (!S.code && gift && !S.giftOff && !TEAM && !OWN) { S.code = gift.code; S.codeTried = true; setTimeout(checkCode, 0); }
     if (!S.code) { try { var rf = localStorage.getItem('ew.ref'); if (rf && !S.codeTried) { S.code = rf; S.codeTried = true; setTimeout(checkCode, 0); } } catch (e) { } }
     var mineGift = ME && ME.gifts && ME.gifts.some(function (g) { return g.code === S.code; });
-    return '<div class="codebox">' + (S.codeInfo ? '<p class="sub" style="margin:0"><b>' + (mineGift ? 'Your gift card' : esc(S.code)) + '</b> · ' + (S.codeInfo.skipped ? 'Your team deal saves you more, so this code isn\'t used. Keep it for another order.' : esc(S.codeInfo.label) + (S.codeInfo.off ? ', ' + money(S.codeInfo.off) + ' off this order' : '')) + ' <button class="tx" type="button" data-act="codeoff">Remove</button></p>'
+    return '<div class="codebox">' + (S.codeInfo ? '<p class="sub" style="margin:0"><b>' + (mineGift ? 'Your gift card' : esc(S.code)) + '</b> · ' + (S.codeInfo.skipped ? 'Your card deal saves you more, so this code isn\'t used. Keep it for another order.' : esc(S.codeInfo.label) + (S.codeInfo.off ? ', ' + money(S.codeInfo.off) + ' off this order' : '')) + ' <button class="tx" type="button" data-act="codeoff">Remove</button></p>'
       : '<label for="f-code">Discount or gift code <span class="opt">(optional)</span></label><div class="notifyrow"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="' + esc(S.code || '') + '"><button class="btn line small" type="button" data-act="codeon">Apply</button></div>')
       + (S.codeErr ? '<p class="err" style="margin-top:8px">' + esc(S.codeErr) + '</p>' : '') + '</div>';
   }
   // The team deal on the Card: money off each one at 5 or more. Three-for deals on some things. Every number has a real total.
   var BULK = [[10, 500], [5, 300]];
   function bulkEach(id, n) { if (id !== 'card') return 0; for (var i = 0; i < BULK.length; i++) if (n >= BULK[i][0]) return BULK[i][1]; return 0; }
+  // five or more of the same card in one order: the Counter Set's price per card (the site works it out the same way)
+  function sameEach(n, price) { var cs = (PRODUCTS || []).filter(function (x) { return x.id === 'counterset'; })[0], per = cs ? Math.round(cs.price / 5) : 1500; return n >= 5 ? Math.max(0, price - per) : 0; }
   // With the store on: what they'll pay at checkout, added up the same way the site does
   function storeTotalHtml() {
     var it = itemNow(); if (!STORE() || !it || it.out) return '';
     var few = it.left != null && it.left <= 3 ? '<p class="sub" style="margin:0 0 8px"><b>' + (it.left === 1 ? 'Only 1 left.' : 'Only ' + it.left + ' left.') + '</b></p>' : '';
     var n = parseInt(S.qty, 10) || 1, goods = lineTotal(it.id, n, it.price), rows = [[(n > 1 ? n + ' × ' : '') + it.name, goods]], off = 0;
     var gift = ME && ME.gifts && ME.gifts.filter(function (g) { return g.code === S.code; })[0], code = S.codeInfo && !S.codeInfo.skipped && !gift ? S.codeInfo.off || 0 : 0;
-    var bulk = it.id === 'card' ? Math.min(bulkEach('card', n), it.price) * n : 0;
+    var bulk = it.id === 'card' && !FOUNDER() ? sameEach(n, it.price) * n : 0;
     if (USEFREE()) { rows.push(['Your free card', -it.price]); off += it.price; code = 0; }
     else if (bulk && code > bulk) bulk = 0; else if (bulk) code = 0;
-    if (bulk) { rows.push(['Team deal', -bulk]); off += bulk; }
+    if (bulk) { rows.push(['Five or more of the same card', -bulk]); off += bulk; }
     if (code) { rows.push(['Code ' + S.code, -code]); off += code; }
     var due = Math.max(0, goods - off), ship = due ? shipCents() : 0;
     var taxed = SITE.store.tax && (S.getIt !== 'ship' || String((S.ship || {}).state || '').trim().toUpperCase() === 'FL'), tax = taxed ? Math.round(due * 650 / 10000) : 0;
@@ -628,9 +626,9 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (!it) return '';
     if (it.id !== 'card') return THREE[it.id] && !FOUNDER() ? '<p class="sub" style="margin-top:8px">Three for ' + money(THREE[it.id]) + '.' + (n > 1 ? ' ' + n + ' come to ' + money(lineTotal(it.id, n, it.price)) + '.' : '') + '</p>' : '';
     if (FOUNDER()) return '';
-    var each = Math.min(bulkEach('card', n), it.price);
-    if (each) return '<div class="note deal"><b>Team deal: ' + money(each) + ' off each card.</b> ' + n + ' cards come to ' + money((it.price - each) * n) + (n < BULK[0][0] ? '. At ' + BULK[0][0] + ' or more it\'s ' + money(BULK[0][1]) + ' off each.' : '.') + ' With a code too, you get whichever saves you more.</div>';
-    return n > 1 ? '<p class="sub" style="margin-top:8px">Order ' + BULK[1][0] + ' or more and each card is ' + money(BULK[1][1]) + ' off, or ' + money(BULK[0][1]) + ' off at ' + BULK[0][0] + '.</p>' : '';
+    var each = sameEach(n, it.price);
+    if (each) return '<div class="note deal"><b>Five or more of the same card: ' + money(it.price - each) + ' each.</b> ' + n + ' cards come to ' + money((it.price - each) * n) + ', the Counter Set price. With a code too, you get whichever saves you more.</div>';
+    return n > 1 ? '<p class="sub" style="margin-top:8px">Order 5 or more of the same card and they\'re ' + money(it.price - sameEach(5, it.price)) + ' each, the Counter Set price.</p>' : '';
   }
   function qtyChanged() { var d = panel.querySelector('#dealslot'); if (d) d.innerHTML = dealNote(); if (S.code && S.codeInfo) { clearTimeout(qtyChanged.t); qtyChanged.t = setTimeout(checkCode, 400); } }
   function checkCode() {
@@ -945,6 +943,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + (F.isPlus(card().fx) && !FOUNDER() ? '<div class="note"><b>Profile Plus is included</b>, free with every new tag: ' + esc(F.plusItems(card().fx).join(', ')) + '.</div>' : '')
         + codeBox()
         + '<div id="dealslot">' + dealNote() + '</div>'
+        + (SITE.taxRate && !STORE() && !FOUNDER() ? '<p class="sub" style="margin-top:8px">Florida sales tax (6.5%) is added on top' + (LOCAL ? '' : ', unless it ships out of state') + '.</p>' : '')
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
         + (S.forWhom === 'gift' ? '<p class="sub" style="margin-top:8px">It goes in your account first. When you\'re ready, send them a link from your account and it moves to theirs, with its alerts.</p>' : '')
@@ -957,7 +956,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br>' + (STORE() ? '<b>Paying cash or Cash App?</b> <a href="/local/?item=' + esc((itemNow() || {}).id || '') + '">Ask for a local order</a>: once we say yes, you build it from our link, we bring it to you, and you pay when you get it.' : LOCAL ? '<b>You pay when you get it</b>, cash or Cash App.' : '<b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.') + '</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Team deal:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.local ? '<div class="note" style="text-align:left"><b>We\'ll bring it to ' + esc(S.local.spot) + (S.local.when ? ', ' + esc(S.local.when) : '') + '.</b> ' + (S.due ? 'Pay ' + money(S.due) + ' cash, or Cash App to $' + CASHTAG + ', when you get it.' : 'There\'s nothing to pay.') + '</div>' : S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.local ? 'We\'ll text you when it\'s made and on its way. ' : '') + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it on your phone with you.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Five or more of the same card:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.local ? '<div class="note" style="text-align:left"><b>We\'ll bring it to ' + esc(S.local.spot) + (S.local.when ? ', ' + esc(S.local.when) : '') + '.</b> ' + (S.due ? 'Pay ' + money(S.due) + ' cash, or Cash App to $' + CASHTAG + ', when you get it.' : 'There\'s nothing to pay.') + '</div>' : S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.local ? 'We\'ll text you when it\'s made and on its way. ' : '') + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it on your phone with you.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
           : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }

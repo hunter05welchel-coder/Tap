@@ -6,7 +6,7 @@
 // Also here: customers changing their own pages, within the same rules for everyone:
 //   - setting up a new stock tag is free, and so is every change on the day it was set up (to get it right);
 //   - after that, one free change in the first 30 days, then $5 a change (sent to us as an order);
-//   - Etchwell Plus: change any page, any time;
+//   - Etchwell Unlimited: change any page, any time;
 //   - Profile Plus styles need Profile Plus for that page: paid once, kept for good. It's never part of a plan.
 //   - a stock tag comes with Profile Plus: it's on from the first tap, since the tag was paid for in person.
 //
@@ -23,11 +23,13 @@ const ref = id => 'R-' + String(id).padStart(4, '0');
 
 // a single card in stock says which kind it is (they're all The Card in the shop)
 const CARD_NAME = { b: 'Business card', s: 'Social card', r: 'Shop card' }, CARD_KINDS = ['b', 's'];
+// card-shaped things get the sticker the buyer picks: a spare of one with no sticker yet is kept for online orders
+const BARE_ITEMS = ['card', 'counterset', 'lifeline'];
 export function stockMixin(h) {
   const { isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind } = h;
   return {
     initStock() {
-      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'lost_at INTEGER', "lost_note TEXT NOT NULL DEFAULT ''", 'alias_of TEXT', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
+      for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'lost_at INTEGER', "lost_note TEXT NOT NULL DEFAULT ''", 'alias_of TEXT', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER', 'bare INTEGER']) {
         try { this.sql.exec('ALTER TABLE cards ADD COLUMN ' + col); } catch (e) { /* already there */ }
       }
       // stock tags come with Profile Plus: switch it on for ones already in someone's account, and drop any unpaid
@@ -41,7 +43,7 @@ export function stockMixin(h) {
     stockOut(c) {
       const who = id => (this.row('SELECT name FROM people WHERE id = ?', id) || {}).name || '';
       const cust = c.claimed_by ? this.row('SELECT id, name, email FROM customers WHERE id = ?', c.claimed_by) : null;
-      return { code: c.code, num: c.num, type: c.type, item: c.item || '', itemName: c.item === 'card' && CARD_NAME[c.type] ? CARD_NAME[c.type] : c.item ? this.productName(c.item) : '', state: c.state, name: c.name,
+      return { code: c.code, num: c.num, type: c.type, item: c.item || '', itemName: c.item === 'card' && CARD_NAME[c.type] ? CARD_NAME[c.type] : c.item ? this.productName(c.item) : '', state: c.state, name: c.name, bare: !!c.bare,
         createdAt: c.created_at, createdBy: who(c.created_by), soldAt: c.sold_at || null, soldBy: c.sold_by ? who(c.sold_by) : '', saleId: c.sale_id || null,
         claimedAt: c.claimed_at || null, claimedBy: cust ? { id: cust.id, name: cust.name, email: cust.email } : null, setupAt: c.setup_at || null, aliasOf: c.alias_of || '',
         gift: (g => g ? { amount: g.off_cents, left: g.balance } : null)(this.giftOnTag(c.code)) };
@@ -89,7 +91,9 @@ export function stockMixin(h) {
       const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
       if (!c) return FC(404, 'No tag with that code');
       if (method === 'GET' && !m[2]) return JC(c.state ? { stock: this.stockOut(c) } : { card: { code: c.code, num: c.num, type: c.type, name: c.name, state: '' } });
-      if (method === 'POST' && m[3] === 'written') {   // Tagsmith wrote it onto a tag
+      if (method === 'POST' && m[3] === 'written') {   // Tagsmith wrote it onto a tag (a card-shaped one may be bare: no sticker yet, kept for online orders)
+        const wb = await readJson() || {};
+        if (wb.bare === true && c.state === 'stock' && BARE_ITEMS.includes(c.item)) this.sql.exec('UPDATE cards SET bare = 1 WHERE code = ?', c.code);
         if (c.state === 'stock' && !c.written_at) { this.sql.exec('UPDATE cards SET written_at = ? WHERE code = ?', Date.now(), c.code); this.log(me.id, 'card', 'Wrote stock tag ' + c.num + ' (' + this.productName(c.item) + ')', c.code); this.restocked(c.item); }
         return JC({ stock: this.stockOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
       }
@@ -107,10 +111,13 @@ export function stockMixin(h) {
         if (gift && c.item !== 'card') return FC(400, 'Gift cards go on a Card. Pick a Card from your stock.');
         let price = b.price === undefined ? (prod ? livePrice(prod) : 0) + gift : Number(b.price);
         if (!(Number.isInteger(price) && price >= 0 && price <= 1000000)) return FC(400, 'Enter the price, like 25');
+        const tax = this.taxFor(Math.max(0, price - gift));   // registered with Florida: 6.5% on top of the tag (a gift card's money isn't taxed)
+        price += tax;
         const customer = str(b.customer, 80) || 'Walk-in', now = Date.now(), share = owner ? 100 : this.settings().share;
         this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'done', ?, ?, ?, NULL, '[]', ?, ?, ?, ?)",
           c.num, c.code, gift ? 'giftcard' : c.item || 'card', price, customer, methodPaid ? 1 : 0, methodPaid ? now : null, methodPaid, gift ? 'Gift card: ' + dollars(gift) + ' to spend, then it becomes their card' : 'Stock tag, set up by the customer', me.id, share, now, now, now, clientId);
         const saleId = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        if (tax) this.sql.exec('UPDATE sales SET tax = ? WHERE id = ?', tax, saleId);
         if (gift) this.sql.exec("INSERT INTO codes (code, kind, off_cents, off_pct, balance, uses_max, once, note, created_at, created_by, tag) VALUES (?, 'gift', ?, 0, ?, NULL, 0, ?, ?, ?, ?)",
           this.newGiftCode(), gift, gift, 'Gift card on ' + c.num, now, me.id, c.code);
         this.sql.exec("UPDATE cards SET state = 'sold', sold_at = ?, sold_by = ?, sale_id = ?, written_at = COALESCE(written_at, ?) WHERE code = ?", now, me.id, saleId, now, c.code);

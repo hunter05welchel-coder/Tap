@@ -204,7 +204,7 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   assert.ok(annRow && !('pass' in annRow) && annRow.verified && annRow.tags.length === 1);
   assert.strictEqual((await call('POST', '/api/customers/' + annId + '/plans', { key: owner, body: { kind: 'gold', months: 1 } })).status, 400);
   r = await call('POST', '/api/customers/' + annId + '/plans', { key: owner, body: { kind: 'plus', months: 3 } });
-  const plan = r.data.customer.plans[0]; assert.strictEqual(plan.name, 'Etchwell Plus'); assert.ok(plan.active);
+  const plan = r.data.customer.plans[0]; assert.strictEqual(plan.name, 'Etchwell Unlimited'); assert.ok(plan.active);
   r = await call('POST', '/api/customers/' + annId + '/plans', { key: owner, body: { kind: 'plus', months: 1 } });
   assert.strictEqual(r.data.customer.plans.length, 1, 'more months extend the plan'); assert.ok(r.data.customer.plans[0].ends - plan.ends > 29 * 86400000);
   assert.strictEqual((await call('GET', '/api/account', { cookie: ann3 })).data.plans[0].active, true);
@@ -281,7 +281,7 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   text = await page.innerText('#tag-' + petCard.code);
   assert.match(text, /Biscuit/); assert.match(text, /2\s*taps/); assert.match(text, /shared where they were/);
   assert.strictEqual(await page.getAttribute('#tag-' + petCard.code + ' .where a', 'href'), 'https://www.google.com/maps?q=29.21081,-81.02283');
-  assert.match(await page.innerText('main'), /Etchwell Plus/);
+  assert.match(await page.innerText('main'), /Etchwell Unlimited/);
   // alerts box offers to turn on this phone (headless Chrome has push, but no push service to reach)
   assert.ok(await page.$('[data-act="pushon"], #alerts .hint'));
   assert.ok(await page.isChecked('#emailAlerts'));

@@ -4,7 +4,7 @@ const PHONE = '3866314592';
 const groups = [
   { id: 'cards', title: 'Cards', intro: 'A black card for your wallet. One tap on any phone opens your own page.', items: [
     { name: 'The Card', id: 'card', build: '', price: '$25', unit: 'one card', what: 'Your business or social card. Contact details, every social, and a Save contact button, on a page in the look you choose.',
-      uses: ['Hand it over in place of a paper card that gets thrown away', 'One tap saves you to their contacts', 'All your socials in one place for whoever you meet', 'Team deal: $3 off each card at 5 or more, $5 off each at 10'] },
+      uses: ['Hand it over in place of a paper card that gets thrown away', 'One tap saves you to their contacts', 'All your socials in one place for whoever you meet', 'Five or more of the same card: $15 each, the Counter Set price', 'Team deal, everyone their own card: $3 off each at 5 or more, $5 off each at 10'] },
     { name: 'The Counter Set', id: 'counterset', build: 'r', price: '$75', unit: 'five cards', what: 'Five cards for a shop, salon or cafe, each opening the same page for your customers.',
       uses: ['Customers tap to leave a Google review while they are still happy', 'Menu, price list, Wi-Fi and directions without printing anything', 'One at the till, one on each table'] },
     { name: 'The Lifeline', id: 'lifeline', build: 'm', price: '$15', unit: 'one card', what: 'An emergency card. Allergies, conditions, medication and the people to call, readable in seconds by anyone who taps it.',
@@ -41,33 +41,15 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 // A few words on each tile, so the grid can be read at a glance. The full story is one tap away.
 const SHORT = { card: 'Your page, in your wallet', counterset: 'Five cards for a shop', lifeline: 'Emergency info in one tap', pettag: 'Finders can call you', tipband: 'Tips with one tap', iffound: 'Lost keys find their way home',
   bracelet: 'The Lifeline on your wrist', bizfob: 'Your card on your keys', socialband: 'Share your socials', gift: 'A message, photo and song', fun: 'Your link, a Rickroll or a prank', sticker: 'Reviews, menu or Wi-Fi', stand: 'Made for the counter' };
-// Line drawings of each product, in gold.
-// The cards themselves are plain matte black with nothing printed, so they are drawn blank, with the tap waves beside them.
-const WAVES = '<path d="M44 23.5c2 1.6 2 4.4 0 6M48 20.5c3.6 3 3.6 9 0 12"/>';
-const BLANK = '<rect x="4" y="16" width="36" height="23" rx="2.5"/>';
-const ART = {
-  card: BLANK + WAVES,
-  counterset: '<rect x="14" y="9" width="34" height="22" rx="2.5"/><rect x="9" y="15" width="34" height="22" rx="2.5" fill="#141412"/><rect x="4" y="21" width="34" height="22" rx="2.5" fill="#141412"/>',
-  lifeline: BLANK + WAVES + '<circle cx="11" cy="15" r="7.5" fill="#141412"/><path d="M11 11v8M7 15h8"/>',
-  pettag: '<circle cx="28" cy="11" r="4"/><circle cx="28" cy="31" r="15"/><circle cx="23" cy="26" r="2.2"/><circle cx="33" cy="26" r="2.2"/><circle cx="20" cy="32" r="2"/><circle cx="36" cy="32" r="2"/><path d="M24 38c1-3 7-3 8 0 .6 2-2 3-4 3s-4.6-1-4-3z"/>',
-  tipband: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><path d="M26 16.5h4M28 15v6"/>',
-  iffound: '<circle cx="28" cy="9" r="4.5"/><rect x="17" y="14" width="22" height="32" rx="11"/>' + '<path d="M24 28l4-4 4 4M28 24v10"/>',
-  bracelet: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><path d="M28 15v6M25 18h6"/>',
-  bizfob: '<circle cx="28" cy="9" r="4.5"/><rect x="17" y="14" width="22" height="32" rx="11"/><path d="M23 27h10M23 33h7"/>',
-  socialband: '<ellipse cx="28" cy="30" rx="21" ry="12"/><ellipse cx="28" cy="30" rx="14" ry="6.5"/><rect x="21" y="13" width="14" height="10" rx="3" fill="#141412"/><circle cx="28" cy="18" r="2.4"/>',
-  gift: '<circle cx="28" cy="9" r="4.5"/><path d="M28 46s-15-8.5-15-19a7.5 7.5 0 0 1 15-3 7.5 7.5 0 0 1 15 3c0 10.5-15 19-15 19z"/>',
-  fun: '<path d="M8 26V10h16l22 22-16 16z"/><circle cx="16" cy="18" r="2.5"/><path d="M33 23l1.3 3 3.2.3-2.4 2.1.7 3.1-2.8-1.6-2.8 1.6.7-3.1-2.4-2.1 3.2-.3z"/>',
-  sticker: '<path d="M46 28A18 18 0 1 1 28 10"/><path d="M28 10a18 18 0 0 1 18 18H34a6 6 0 0 1-6-6z"/><path d="M20 28c2 1.6 2 4.4 0 6M16 25c4 3 4 9 0 12"/>',
-  stand: '<path d="M18 45h20l-4-32H22z"/><path d="M10 48h36"/><path d="M26 24c1.8 1.3 1.8 3.7 0 5M23 21c3.4 2.6 3.4 8.4 0 11"/>'
-};
 // The printed sticker that comes on each card-shaped product: its looks show in the product's sheet (c/stickers.js).
 const STICKERS = { card: ['card', 'Every card comes with a sticker in one of these looks.'], counterset: ['shop', 'All five cards come with a sticker in one of these looks.'], lifeline: ['emergency', 'Every Lifeline comes with a sticker in one of these looks.'], fun: ['fun', 'On a card, it comes with a sticker in one of these looks.'] };
 const stickers = id => STICKERS[id] ? `<div class="stkbox"><h3>Sticker looks</h3><p>${STICKERS[id][1]} Tap one to see it up close, then build yours with it.</p><div data-stickers="${STICKERS[id][0]}"></div></div>` : '';
-const svg = (id, size) => `<svg class="art" viewBox="0 0 56 56" width="${size}" height="${size}" aria-hidden="true">${ART[id] || ART.card}</svg>`;
+// a photo of the real thing, on black like the rest of the page (the cards are plain matte black; the sticker they pick goes on top)
+const pic = id => `<img class="art" src="/c/img/products/${id}.webp" alt="" width="480" height="480" loading="lazy" decoding="async">`;
 const link = it => `../build/?${it.build ? 'type=' + it.build + '&amp;' : ''}item=${it.id}`;
 const item = (it, g) => `<article class="item" data-id="${it.id}" data-group="${g.id}">
 <button class="hit" type="button" data-open="${it.id}" aria-label="More about ${esc(it.name)}"></button>
-${svg(it.id, 52)}
+${pic(it.id)}
 <h3>${esc(it.name)}</h3>
 <p class="short">${esc(SHORT[it.id] || '')}</p>
 <p data-rating="${it.id}" hidden></p>
@@ -149,8 +131,8 @@ h1 { margin: 0 0 14px; font: 500 clamp(42px, 11vw, 72px)/1 var(--serif); letter-
 .item { position: relative; display: flex; flex-direction: column; padding: 16px 14px 14px; border-radius: 20px; background: linear-gradient(170deg, #18171a, #111113); border: 1px solid var(--hair); transition: transform .25s var(--ease), border-color .25s, box-shadow .3s; }
 .item:hover { border-color: var(--line); transform: translateY(-3px); box-shadow: 0 18px 40px -24px rgba(207, 169, 83, .45); }
 .item .hit { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; border: 0; background: none; border-radius: 20px; cursor: pointer; }
-.item svg.art { width: 52px; height: 52px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--spring); }
-.item:hover svg.art { transform: rotate(-6deg) scale(1.06); }
+.item img.art { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 14px; background: #000; transition: transform .5s var(--spring); }
+.item:hover img.art { transform: scale(1.04); }
 h3 { margin: 10px 0 2px; font: 600 22px/1.12 var(--serif); overflow-wrap: anywhere; }
 .short { margin: 0; font-size: 14px; line-height: 1.35; color: var(--mute); }
 .price { margin-top: auto; padding-top: 12px; }
@@ -198,7 +180,7 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 .sheet.on { transform: none; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: #3a3730; margin: 2px auto 10px; }
 .sheet .close { position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--hair); background: var(--panel); color: var(--gold-2); font-size: 22px; cursor: pointer; }
-.sheet svg.art { width: 74px; height: 74px; fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; animation: pop .5s .05s var(--spring) both; }
+.sheet img.art { display: block; width: 168px; height: 168px; border-radius: 18px; object-fit: cover; background: #000; animation: pop .5s .05s var(--spring) both; }
 .sheet h2 { margin: 6px 0 2px; font: 600 34px/1.05 var(--serif); }
 .sheet .price { padding-top: 6px; }
 .price s { margin-left: 8px; font-size: 16px; color: var(--mute); }
@@ -262,7 +244,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 <div><dt>Paying</dt><dd data-online="By card online, in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in." data-store="By card when you order, shipped or picked up in Daytona Beach. Apple Pay and Google Pay work too. To pay cash or Cash App, &lt;a href=&quot;/local/&quot;&gt;ask for a local order&lt;/a&gt;: we bring it to you and you pay when you get it.">Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.</dd></div>
 <div><dt>Refunds</dt><dd>Changed your mind before we've made it? You get all of your money back. Once it is made it is yours alone, so it can't be refunded, unless it is faulty.</dd></div>
 <div><dt>Replacements</dt><dd>If it stops working within a year, we replace it free.</dd></div>
-<div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don't count.</dd></div>
+<div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don't count.</dd></div>
 <div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
 <div><dt>Styling your page</dt><dd>Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus comes free with every new tag (for a tag you already have, it's $5 once and stays for good) and adds moving banners filmed for Etchwell, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.</dd></div>
@@ -321,7 +303,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
   var sheet = document.getElementById('sheet'), scrim = document.getElementById('scrim'), inner = document.getElementById('sh-in'), opener = null;
   function open(id) {
     var it = document.querySelector('.item[data-id="' + id + '"]'); if (!it) return;
-    inner.innerHTML = it.querySelector('svg.art').outerHTML + '<h2 id="sh-t">' + it.querySelector('h3').innerHTML + '</h2>' + it.querySelector('.price').outerHTML + it.querySelector('template').innerHTML
+    inner.innerHTML = it.querySelector('.art').outerHTML + '<h2 id="sh-t">' + it.querySelector('h3').innerHTML + '</h2>' + it.querySelector('.price').outerHTML + it.querySelector('template').innerHTML
       + '<a class="btn gold" href="' + it.querySelector('a.order').getAttribute('href') + '">Build yours</a>';
     if (window.EtchwellStickers) EtchwellStickers.mount(inner);
     faqsFor(id).then(function (list) {   // questions written for this product on the dev side

@@ -543,6 +543,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var cell = function (label, x) { return '<div class="gl"><span class="small">' + label + '</span><b>' + money(x.money) + '</b><span class="small">' + x.items + (x.items === 1 ? ' item' : ' items') + '</span></div>'; };
     return '<div class="box glance"><div class="glrow">' + cell('Today', g.today) + cell('This week', g.week) + cell('This month', g.month) + '</div>'
       + '<div class="glmore"><span>' + (g.owed > 0 ? '<b>' + money(g.owed) + '</b> still owed' + (g.owedCount ? ' on ' + g.owedCount + (g.owedCount === 1 ? ' order' : ' orders') : '') : 'Nothing owed') + '</span>'
+      + (g.month.tax ? '<span><b>' + money(g.month.tax) + '</b> of this month is Florida sales tax: set it aside for the state</span>' : '')
       + (g.best && g.best.length ? '<span>Best sellers this month: ' + g.best.map(function (b) { return esc(b.name) + ' ' + b.n; }).join(', ') + '</span>' : '')
       + '<span>Given away free: ' + g.free.month + ' this month' + (g.free.all !== g.free.month ? ', ' + g.free.all + ' in all' : '') + '</span></div></div>';
   }
@@ -610,7 +611,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
-      + (r.bulkOff ? '<div class="small">Team deal: ' + money(r.bulkOff) + ' off each card' + ((r.qty || 1) > 1 ? ', ' + money(r.bulkOff * r.qty) + ' in all' : '') + '</div>' : '')
+      + (r.bulkOff ? '<div class="small">' + (r.team ? 'Team deal: ' : 'Five or more of the same card: ') + money(r.bulkOff) + ' off each card' + ((r.qty || 1) > 1 ? ', ' + money(r.bulkOff * r.qty) + ' in all' : '') + '</div>' : '')
       + claimBanner(r)
       + shipBox(r)
       + (function () { var ms = (S.d.messages || []).filter(function (m) { return m.requestId === r.id; }); return ms.length ? '<h3>QUESTIONS ABOUT THIS ORDER</h3>' + ms.map(function (m) { return threadHtml(m) + '<div class="acts" style="margin:-4px 0 12px"><button class="btn line" type="button" data-open="msg:' + m.id + '">' + (m.doneAt ? 'Open' : 'Answer') + '</button></div>'; }).join('') : ''; })()
@@ -622,7 +623,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '')
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
       + '<div class="small" style="margin-top:8px">' + esc([r.contact.phone, r.contact.email].filter(Boolean).join(' · ')) + '</div></div>'
-      + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Plus covers their changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
+      + (r.account ? '<div class="small">Account: <button class="inl" type="button" data-open="cust:' + r.account.id + '">' + esc(r.account.name + ' (' + r.account.email + ')') + '</button>' + (r.account.plus ? '. Etchwell Unlimited covers their changes.' : '') + '</div>' : '<div class="small">Not signed in when they ordered. It joins their account if they make one on the same phone, or with this email once it\'s checked.</div>')
       + (r.local ? '<div class="note" style="margin-top:12px"><b>Local order.</b> Bring it to ' + esc(r.local.spot) + (r.local.when ? ', ' + esc(r.local.when) : '') + '. They pay cash or Cash App when they get it' + (r.due ? ': ' + money(r.due) : '') + '.</div>' : '')
       + (r.store && r.paid ? '<div class="note" style="margin-top:12px"><b>Paid by card at checkout' + (r.paidSale ? ': ' + money(r.paidSale.price) : '') + '.</b>' + (r.tax ? ' ' + money(r.tax) + ' of it is Florida sales tax.' : '') + ' Make it' + (r.ship ? ' and ship it.' : ' and arrange the pickup.') + '</div>' : '')
       + (owner() && r.paid && r.paidSale && r.paidSale.method === 'online' && r.paidSale.price > 0 && r.status !== 'dismissed' ? '<div class="acts"><button class="btn line bad" type="button" data-refund="' + r.id + '" data-amt="' + money(r.paidSale.price) + '">Refund to their card and call it off</button></div>' : '')
@@ -715,7 +716,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     return rowsHtml(S.d.cards.filter(function (c) { return hit('cards', [c.num, c.name, kindName(c.type), c.updatedBy]); }), cardRow, 'search', 'No cards match.');
   }
   // ---------------------------------------------------------------- Accounts: customers who signed up on etchwelltap.com
-  var PLANS = [['plus', 'Etchwell Plus'], ['shop', 'Shop plan'], ['care', 'Tag care']];
+  var PLANS = [['plus', 'Etchwell Unlimited'], ['shop', 'Shop plan'], ['care', 'Tag care']];
   function custRow(c) {
     var on = c.plans.filter(function (p) { return p.active; });
     return '<button class="row" type="button" data-open="cust:' + c.id + '"' + cur('cust:' + c.id) + '><span class="av">' + esc(initials(c.name)) + '</span>'
@@ -1208,16 +1209,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
         : a.status === 'ok' ? '<div class="small" style="color:var(--gold-2)">Approved: waiting for them to build it.' + (a.email ? ' The link went to their email.' : '') + '</div><div class="acts" style="margin-top:8px">' + (digits ? '<a class="btn line" href="sms:' + esc(digits) + '?&body=' + esc(encodeURIComponent(msg)) + '">' + ic('text') + 'Text them the link</a>' : '') + '<button class="btn line" type="button" data-copylink="' + esc(a.link) + '">Copy the link</button></div>'
         : a.status === 'used' ? '<div class="small">Sent as ' + esc(a.ref) + '.</div>' : '<div class="small">Declined.</div>') + '</div>';
   }
-  function storeSub(x) { return !x ? 'Off' : x.live ? 'On' + (x.tax ? ', with Florida tax' : '') : x.on ? 'On, but card payments are off' : 'Off'; }
+  function storeSub(x) { return (!x ? 'Off' : x.live ? 'On' : x.on ? 'On, but card payments are off' : 'Off') + (x && x.tax ? ', Florida tax on' : ''); }
   function storeBody(x) {
     x = x || { on: false, tax: false, ready: false, stock: [], local: [] };
-    var lv = x.stock || [], have = lv.filter(function (l) { return l.spares || l.held; });
-    return '<p class="small">Off: ordering works as it does now. On: orders are paid by card at checkout and only reach you once paid, shipped or picked up. Cash and Cash App go through local orders you approve. Stock comes from the spares you write in Tagsmith: writing over a spare for an order, or selling one, takes it off by itself, and anything with none left shows sold out.</p>'
+    var lv = x.stock || [], have = lv.filter(function (l) { return l.spares || l.held || l.stickered; });
+    return '<p class="small">Off: ordering works as it does now. On: orders are paid by card at checkout and only reach you once paid, shipped or picked up. Cash and Cash App go through local orders you approve. Stock comes from the spares you write in Tagsmith: writing over a spare for an order, or selling one, takes it off by itself, and anything with none left shows sold out. Cards sold online only come from spares with no sticker yet, so the buyer gets the sticker they picked.</p>'
       + (x.ready ? '' : '<div class="note">Connect card payments first (below).</div>')
       + '<label class="check"><input type="checkbox" id="so-on"' + (x.on ? ' checked' : '') + (x.ready || x.on ? '' : ' disabled') + '><span>Online store on</span></label>'
-      + '<label class="check"><input type="checkbox" id="so-tax"' + (x.tax ? ' checked' : '') + '><span>Add Florida sales tax (6.5%) at checkout, on pickups and orders shipped in Florida. Only once you\'re registered with the state.</span></label>'
+      + '<label class="check"><input type="checkbox" id="so-tax"' + (x.tax ? ' checked' : '') + '><span>I\'m registered to collect Florida sales tax. Adds 6.5% on top of every tag sold here (online, local orders and in person; pickups and Florida shipping), shown separately on receipts as the law asks. Shipping, gift card money, changes and plans aren\'t taxed.</span></label>'
       + '<div class="err" id="so-err" role="alert" hidden></div><div class="acts"><button class="btn line" type="button" data-storesave="1">Save</button></div>'
-      + '<h3>IN STOCK (FROM TAGSMITH)</h3>' + (have.length ? '<ul class="log">' + have.map(function (l) { return '<li><b>' + esc(l.name) + '</b>: ' + l.left + ' you can sell<span>' + l.spares + (l.spares === 1 ? ' spare' : ' spares') + (l.from ? ' (as ' + esc(l.from) + ')' : '') + (l.held ? ', ' + l.held + ' held for orders' : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="small">No spares written yet. In Tagsmith, Write spare cards.</div>')
+      + '<h3>IN STOCK (FROM TAGSMITH)</h3>' + (have.length ? '<ul class="log">' + have.map(function (l) { return '<li><b>' + esc(l.name) + '</b>: ' + l.left + ' you can sell online<span>' + l.spares + (l.stickered != null && (l.stickered || /card|set/i.test(l.name)) ? ' with no sticker yet' : '') + (l.spares === 1 ? ' spare' : ' spares') + (l.from ? ' (as ' + esc(l.from) + ')' : '') + (l.held ? ', ' + l.held + ' held for orders' : '') + (l.stickered ? '; ' + l.stickered + ' with a sticker, for selling in person' : '') + '</span></li>'; }).join('') + '</ul>' : '<div class="small">No spares written yet. In Tagsmith, Write spare cards.</div>')
       + ((x.local || []).length ? '<h3>LOCAL ORDERS</h3>' + x.local.slice(0, 10).map(localAskHtml).join('') : '');
   }
   function settingsView() {
