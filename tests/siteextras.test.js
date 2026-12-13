@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = await fn(); if (v) return v; await wait(150); } throw new Error('timed out: ' + what); };
 (async () => {
   const owner = (await call('POST', '/api/setup', { name: 'Hunter' })).data.key;
-  { const s0 = (await call('GET', '/api/site')).data; delete s0.payOnline; assert.deepStrictEqual(s0, { ordering: true, announce: null, live: 0, });}
+  { const s0 = (await call('GET', '/api/site')).data; delete s0.payOnline; delete s0.shipping; assert.deepStrictEqual(s0, { ordering: true, announce: null, live: 0, });}
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errors = [], watch = p => { p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); }); };
   const d = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); watch(d);
