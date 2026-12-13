@@ -240,6 +240,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
 .plt .tag { top: auto; bottom: 34px; }
 .plusbar { position: relative; margin-top: 22px; padding: 14px 16px; border-radius: 14px; background: linear-gradient(135deg, rgba(240, 220, 160, .14), rgba(207, 169, 83, .08)); border: 1px solid var(--line); font-size: 15.5px; color: var(--mute); animation: rise .35s var(--ease) both; }
 .plusbar b { color: var(--gold-2); font-weight: 600; }
+.plusbar .pbnote { display: inline-block; margin-top: 4px; font-size: 14px; }
 .plusbar .btn { min-height: 40px; margin: 10px 0 0; font-size: 15px; }
 @media (max-width: 899px) {
   .grid.has-pv.pv-first .preview { position: sticky; top: 0; z-index: 5; align-self: start; margin: 0 -22px; padding: 10px 0 14px; background: linear-gradient(var(--bg) 82%, rgba(11, 11, 12, 0)); }
@@ -537,9 +538,14 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     h += '<div class="pane" role="tabpanel" style="--fx1:' + c[0] + ';--fx2:' + c[1] + '">' + paneFor(tab, d, o, c) + '</div>';
     return h + '<div id="plusslot">' + plusBar(o) + '</div>';
   }
+  // What the Plus extras they picked will cost, said the way it really is for them: already on for this tag, free
+  // (their own card, or a free card with Plus), or a price, and on their own tag, that they go live once it's paid.
   function plusBar(o) {
-    var plus = F.plusItems(o);
-    return plus.length ? '<div class="plusbar"><b>✦ Profile Plus, ' + money(plusPrice()) + ' once</b><br>' + esc(plus.join(', ')) + '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button></div>' : '';
+    var plus = F.plusItems(o); if (!plus.length) return '';
+    var r = OWN && OC && OC.rules, why = r ? (r.plusOk ? 'on' : r.freePlus ? 'free' : 'pay') : FOUNDER() ? 'own' : USEFREE() && ME && ME.freePlusCards > 0 ? 'free' : 'pay';
+    var head = { on: '✦ Profile Plus is on for this tag', own: '✦ Profile Plus, free on your own card', free: '✦ Profile Plus, free with the free card we gave you', pay: '✦ Profile Plus, ' + money(plusPrice()) + ' once' }[why];
+    var note = why === 'pay' && r ? '<br><span class="pbnote">You see them here now. On your live page they switch on once Profile Plus is paid.</span>' : why === 'free' && r ? '<br><span class="pbnote">Saving uses the free card for this tag.</span>' : '';
+    return '<div class="plusbar"><b>' + head + '</b><br>' + esc(plus.join(', ')) + note + (why === 'on' || why === 'own' ? '' : '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button>') + '</div>';
   }
   // typing in the status ring box updates the ideas and the Plus note without redrawing the box
   function ringTyped() {
@@ -614,7 +620,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       F.EFFECTS.forEach(function (e) { h += '<button class="opt2" type="button" data-fx="ef" data-v="' + e[0] + '"' + pressed(o.ef === e[0]) + '>' + esc(e[1]) + tag(e[2]) + '</button>'; });
       h += '</div>' + (o.ef ? '<button class="btn line small" type="button" data-act="fxplay" style="margin-top:14px">Play again</button>' : '');
     } else if (tab === 'sound' && OWN && OC && OC.soundOff) {
-      h += '<div class="note" style="margin-top:6px"><b>Sound is off for this tag.</b> Etchwell turned it off, so no intro sound or song plays on it. Ask us if you\'d like it back on.</div>';
+      h += '<div class="note" style="margin-top:6px"><b>Sound is off for this tag.</b> Etchwell turned it off, so no intro sound or song plays on it. Call or text us at 386 631 4592 if you\'d like it back on.</div>';
     } else if (tab === 'sound') {
       var a = F.audioInfo(o.au);
       h += '<p class="hint">Phones won\'t play sound until someone taps, so a page with a sound opens on a Tap to open screen first. That tap starts the sound and your effect.</p><div class="chips"><button class="opt2" type="button" data-fx="au" data-v=""' + pressed(!o.au) + '>No sound</button></div>';

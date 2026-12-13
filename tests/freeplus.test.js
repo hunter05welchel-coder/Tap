@@ -25,6 +25,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.goto(BASE + '/build/?own=' + x.code); await p.waitForSelector('#f-name'); await p.fill('#f-name', 'Ava Welchel'); await p.click('#next');
   await p.click('[data-tab="banner"]'); await p.click('[data-fx="bn"][data-v="m-aurora"]');
   await p.click('[data-tab="avatar"]'); await p.click('[data-fx="fr"][data-v="gold"]');
+  assert.match(await p.innerText('.plusbar'), /Profile Plus, free with the free card we gave you[\s\S]*Saving uses the free card for this tag/);
   await p.click('#next'); await p.waitForFunction(() => /Ready to go live/.test(document.getElementById('panel').innerText));
   assert.match(await p.innerText('#panel'), /You have a free card with Profile Plus from us[\s\S]*Use it here[\s\S]*It uses up that free card[\s\S]*Leave the extras off and keep the free card/);
   assert.ok(await p.isChecked('input[name="pluschoice"][value="free"]'), 'using it is the default');
@@ -40,6 +41,10 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   const d = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); d.on('pageerror', e => errors.push(String(e)));
   await d.goto(BASE + '/dev/'); await d.evaluate(k => localStorage.setItem('ew.key', k), owner); await d.goto(BASE + '/dev/?x#open=cust:' + sid);
   await d.waitForFunction(() => /Free card with Profile Plus, used for Profile Plus on 1-0001/.test(document.body.innerText), null, { timeout: 8000 }).catch(async e => { console.log((await d.innerText('body')).slice(0, 1500)); throw e; });
+  // back in, Plus is on: the bar says so, with no price
+  await p.goto(BASE + '/build/?own=' + x.code); await p.waitForSelector('#f-name'); await p.click('#next'); await p.waitForSelector('.plusbar');
+  assert.match(await p.innerText('.plusbar'), /Profile Plus is on for this tag/); assert.ok(!/\$5/.test(await p.innerText('.plusbar')));
+  assert.strictEqual(await p.locator('.plusbar [data-act="free"]').count(), 0);
   console.log('setup with free plus ok');
 
   // ---- someone who already asked for $5 Plus: using a free one later takes that request away
@@ -65,6 +70,13 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   assert.strictEqual(rules.plusOk, true, 'Plus comes with the free card');
   assert.strictEqual((await call('PUT', '/api/account/cards/' + madeCard.code, { name: 'riley', payload: K.encode('s', { name: 'riley', links: [{ net: 'ig', v: 'riley' }], fx: 'bn:m-rain|fr:gold' }) }, null, sis.cookie)).status, 200, 'she can add Plus extras herself');
   console.log('free plus card order ok');
+  // no free Plus left and none on the tag: the bar gives the price and says the extras wait for it
+  const z = (await call('POST', '/api/stock', { type: 'b', item: 'card' }, owner)).data.stock; await call('POST', '/api/stock/' + z.code + '/written', {}, owner);
+  await call('POST', '/api/stock/' + z.code + '/sell', { method: 'cash' }, owner); await call('POST', '/api/account/setup/' + z.code, {}, null, sis.cookie);
+  await p.goto(BASE + '/build/?own=' + z.code); await p.waitForSelector('#f-name'); await p.fill('#f-name', 'Ava'); await p.click('#next');
+  await p.click('[data-tab="avatar"]'); await p.click('[data-fx="fr"][data-v="gold"]');
+  assert.match(await p.innerText('.plusbar'), /Profile Plus, \$5 once[\s\S]*On your live page they switch on once Profile Plus is paid/);
+  console.log('plus bar says how it is ok');
   assert.deepStrictEqual(errors, []);
   console.log('freeplus ok');
   await b.close();

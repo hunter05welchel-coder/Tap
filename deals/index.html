@@ -52,7 +52,8 @@
     if (PLAN.test(p.id)) return '<a class="btn gold" href="/plans/">See the plan</a>';
     if (p.id === 'plus') return '<a class="btn gold" href="/build/">Add it when you build</a>';
     if (p.id in BUILD) return '<a class="btn gold" href="/build/?' + (BUILD[p.id] ? 'type=' + BUILD[p.id] + '&amp;' : '') + 'item=' + p.id + '">Build yours</a><a class="btn line" href="/shop/#' + ({ card: 'cards', counterset: 'cards', lifeline: 'cards', fun: 'fun', sticker: 'counter', stand: 'counter' }[p.id] || 'tags') + '">More about it</a>';
-    return '<a class="btn line" href="sms:3866314592">Text us to order</a>';
+    if (p.id === 'change') return '<a class="btn gold" href="/account/">Change a tag from your account</a>';
+    return '<a class="btn gold" href="/build/">Build yours</a>';
   }
   function draw(items) {
     var on = items.filter(function (p) { return p.was != null; }).sort(function (a, b) { return (a.until || 9e15) - (b.until || 9e15); });

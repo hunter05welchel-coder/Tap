@@ -167,7 +167,7 @@ export function stockMixin(h) {
       const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
       const mine = c && this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", c.code, me.id);   // a gift they're holding to hand over, too
       if (!c || !mine) return F(404, 'That tag isn\'t in your account.');
-      if (c.off_at) return F(403, 'This tag is switched off. Ask us to switch it back on.');
+      if (c.off_at) return F(403, 'This tag is switched off. Call or text us at 386 631 4592 and we\'ll switch it back on.');
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       const out = x => Object.assign({ code: x.code, num: x.num, type: x.type, item: x.item || '', name: x.name, payload: x.payload, state: x.state, soundOff: !!x.sound_off, rules: this.editRules(x, me.id) },
         x.state === 'claimed' ? { pages: this.rows("SELECT c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? AND o.role IN ('owner', 'gift') AND c.type = ? AND c.state = '' AND c.alias_of IS NULL AND c.off_at IS NULL ORDER BY c.created_at DESC", me.id, x.type) } : {},   // pages of theirs this new tag could open instead
