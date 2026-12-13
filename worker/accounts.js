@@ -534,7 +534,7 @@ export const accountMixin = {
       orders: (this.row('SELECT COUNT(*) AS n FROM requests WHERE customer = ?', c.id) || {}).n,
       credits: this.rows('SELECT * FROM credits WHERE customer = ? ORDER BY id DESC LIMIT 50', c.id).map(x => {
         const r = x.request_id ? this.row('SELECT id, item FROM requests WHERE id = ?', x.request_id) : null;
-        return { id: x.id, note: x.note, plus: !!x.with_plus, createdAt: x.created_at, by: (this.row('SELECT name FROM people WHERE id = ?', x.created_by) || {}).name || '', usedAt: x.used_at, request: r ? { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), itemName: r.item ? this.productName(r.item) : '' } : null };
+        return { id: x.id, note: x.note, plus: !!x.with_plus, createdAt: x.created_at, by: (this.row('SELECT name FROM people WHERE id = ?', x.created_by) || {}).name || '', usedAt: x.used_at, usedOn: x.used_code ? this.row('SELECT code, num, name FROM cards WHERE code = ?', x.used_code) || { code: x.used_code, num: '', name: '' } : null, request: r ? { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), itemName: r.item ? this.productName(r.item) : '' } : null };
       }),
       orderList: this.rows('SELECT id, item, qty, status, created_at, name, card_code FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 100', c.id).map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), item: r.item, itemName: r.item ? this.productName(r.item) : '', qty: r.qty, status: r.status, name: r.name, cardCode: r.card_code || '', createdAt: r.created_at })) });
     if (method === 'GET' && path === '/api/customers') return J({ customers: this.rows('SELECT * FROM customers ORDER BY id DESC LIMIT 1000').map(out) });

@@ -167,6 +167,7 @@ export class Store extends DurableObject {
     this.initAccounts();
     this.initStock();
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
+    try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
   }
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }

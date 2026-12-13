@@ -128,7 +128,7 @@ export function stockMixin(h) {
       const now = Date.now(), plusPlan = !!this.activePlan(customerId, 'plus'), plusOk = !!c.plus_at;
       const change = (this.settings().products.find(p => p.id === 'change') || {}), price = change.price != null ? livePrice(change) : 500;
       const plusProd = this.settings().products.find(p => p.id === 'plus'), plusPrice = plusProd ? livePrice(plusProd) : 500;
-      const start = c.setup_at || c.created_at, base = { plusOk, plusPlan, changePrice: price, plusPrice };
+      const start = c.setup_at || c.created_at, base = { plusOk, plusPlan, changePrice: price, plusPrice, freePlus: !plusOk && customerId ? this.freePlusCards(customerId) > 0 : false };
       if (!c.payload) return Object.assign(base, { free: true, why: 'setup' });
       if (now - start < DAY) return Object.assign(base, { free: true, why: 'firstday', until: start + DAY });
       if (plusPlan) return Object.assign(base, { free: true, why: 'plus' });
@@ -154,7 +154,7 @@ export function stockMixin(h) {
         if (c.sale_id) this.later(this.sendReceipt(c.sale_id));
         return J({ code: c.code, type: c.type, item: c.item || '' });
       }
-      m = /^\/api\/account\/cards\/([A-Z0-9]{10})(\/(photo|request|link|unlink))?$/.exec(path);
+      m = /^\/api\/account\/cards\/([A-Z0-9]{10})(\/(photo|request|link|unlink|plus))?$/.exec(path);
       if (!m) return null;
       const c = this.row('SELECT * FROM cards WHERE code = ?', m[1]);
       const mine = c && this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", c.code, me.id);   // a gift they're holding to hand over, too
@@ -165,6 +165,19 @@ export function stockMixin(h) {
         x.state === 'claimed' ? { pages: this.rows("SELECT c.code, c.num, c.name FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? AND o.role IN ('owner', 'gift') AND c.type = ? AND c.state = '' AND c.alias_of IS NULL AND c.off_at IS NULL ORDER BY c.created_at DESC", me.id, x.type) } : {},   // pages of theirs this new tag could open instead
         x.alias_of ? { opens: this.row('SELECT code, num, name FROM cards WHERE code = ?', x.alias_of) } : {});
       if (method === 'GET' && !m[2]) return J({ card: out(c) });
+      // a free card with Profile Plus that Etchwell gave them, used to switch Profile Plus on for a tag they already have
+      if (method === 'POST' && m[3] === 'plus') {
+        if (c.plus_at) return J({ card: out(c), already: true });
+        const credit = this.row('SELECT * FROM credits WHERE customer = ? AND used_at IS NULL AND with_plus = 1 ORDER BY id LIMIT 1', me.id);
+        if (!credit) return F(409, 'There\'s no free Profile Plus in your account.');
+        const now = Date.now();
+        this.sql.exec('UPDATE credits SET used_at = ?, used_code = ? WHERE id = ?', now, c.code, credit.id);
+        this.sql.exec('UPDATE cards SET plus_at = ? WHERE code = ?', now, c.code);
+        this.sql.exec("UPDATE requests SET status = 'dismissed' WHERE card_code = ? AND item = 'plus' AND status IN ('new', 'doing')", c.code);   // a $5 Profile Plus they asked for earlier isn't needed now
+        this.log(null, 'account', me.name + ' used their free card with Profile Plus on ' + c.num + ' (' + (c.name || this.productName(c.item)) + ')', c.code);
+        this.notifyOwner('Free Profile Plus used', me.name + ' switched on Profile Plus for ' + c.num + ' with their free card', '/dev/#open=card:' + c.code);
+        return J({ card: out(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
+      }
       // several tags, one page: a new stock tag opens a page they already have, instead of a page of its own
       if (method === 'POST' && m[3] === 'link') {
         const b = await readJson() || {}, to = this.row('SELECT * FROM cards WHERE code = ?', str(b.to, 10));

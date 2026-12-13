@@ -376,7 +376,10 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (OC.soundOff && F.parse(card().fx).au) setFx('au', '');
     var r = OC.rules, fx = card().fx || '', extras = F.plusItems(fx), needPlus = extras.length && !r.plusOk;
     var h = '<h2>' + (OC.payload ? 'Save your changes' : 'Ready to go live') + '</h2><div class="note" style="margin-top:6px">' + rulesLine(r) + '</div>';
-    if (needPlus) h += '<div class="note"><b>Your look uses Profile Plus: ' + esc(extras.join(', ')) + '.</b> Profile Plus is ' + money(r.plusPrice) + ', paid once and yours on this tag for good.'
+    if (needPlus && r.freePlus) h += '<div class="note"><b>Your look uses Profile Plus: ' + esc(extras.join(', ')) + '.</b> You have a free card with Profile Plus from us, so this can be free.'
+      + '<label class="check"><input type="radio" name="pluschoice" value="free"' + (S.plusChoice !== 'drop' ? ' checked' : '') + '><span>Use it here. Profile Plus switches on for this tag now, extras included. It uses up that free card.</span></label>'
+      + '<label class="check"><input type="radio" name="pluschoice" value="drop"' + (S.plusChoice === 'drop' ? ' checked' : '') + '><span>Leave the extras off and keep the free card for a new order</span></label></div>';
+    else if (needPlus) h += '<div class="note"><b>Your look uses Profile Plus: ' + esc(extras.join(', ')) + '.</b> Profile Plus is ' + money(r.plusPrice) + ', paid once and yours on this tag for good.'
       + '<label class="check"><input type="radio" name="pluschoice" value="get"' + (S.plusChoice !== 'drop' ? ' checked' : '') + '><span>Get Profile Plus. Your page goes live now without the extras, and we switch them on once it\'s paid.</span></label>'
       + '<label class="check"><input type="radio" name="pluschoice" value="drop"' + (S.plusChoice === 'drop' ? ' checked' : '') + '><span>Leave the extras off</span></label></div>';
     h += '<p class="sub" style="margin-top:16px">Your tag shows what you save here as soon as you save it. Anyone who taps it can see it, so only include what you\'re happy to hand out.</p>';
@@ -388,6 +391,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (x.opens) h += '<h2>Your tag is live</h2><p class="sub">It opens your page for ' + esc(x.opens.name) + ', the same as your other tag. Change that page and both show it.</p>';
     else if (x.live) h += '<h2>' + (x.first ? 'Your tag is live' : 'Saved') + '</h2><p class="sub">' + (x.first ? 'Tap it with your phone to see it. You can change it from your account.' : 'Your tag shows the new version now.') + '</p>';
     else h += '<h2>Change sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(x.ref) + '</div>';
+    if (x.freePlus) h += '<div class="note" style="text-align:left"><b>Profile Plus is on for this tag</b>, with the free card we gave you. Your extras are live.</div>';
     if (x.ref && x.live) h += '<div class="note" style="text-align:left"><b>Profile Plus is on its way (' + esc(x.ref) + ').</b> Pay ' + money(x.price) + ' by cash or Cash App and we switch your extras on.</div>';
     else if (x.ref) h += '<p class="sub">It\'s ' + money(x.price) + '. Pay by cash or Cash App and we put it on your tag straight away. You\'ll see it in your account.</p>';
     if (x.ref && x.price) h += '<div class="paybox"><a class="btn gold" href="' + payLink(x.price) + '" target="_blank" rel="noopener">Pay ' + money(x.price) + ' with Cash App</a><p class="sub">Put ' + esc(x.ref) + ' in the note.</p></div>';
@@ -397,12 +401,15 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   function saveOwn() {
     if (OC.soundOff && F.parse(card().fx).au) setFx('au', '');   // sound is off on this tag: nothing to keep or pay for
     var r = OC.rules, d = card(), name = String(d.name || '').trim(), full = payload(), extras = F.plusItems(d.fx || '').length && !r.plusOk;
+    var useFree = extras && r.freePlus && S.plusChoice !== 'drop';   // their free card with Profile Plus switches Plus on first
+    if (useFree) extras = false;
     var lite = extras ? K.encode(S.type, Object.assign({}, d, { fx: F.free(d.fx) })) : full, wantPlus = extras && S.plusChoice !== 'drop';
     var call = function (method, path, body) { return fetch(path, { method: method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { if (!res.ok) { var e = new Error(j.error || 'That didn\'t save. Try again.'); e.status = res.status; throw e; } return j; }); }); };
     if (saving) return; saving = true; next.disabled = true; next.textContent = 'Saving…'; errMsg = '';
     var first = !OC.payload, done = function (x) { saving = false; next.disabled = false; try { localStorage.removeItem(KEY); } catch (e) { } ownDone = x; S.step = 4; document.querySelector('h1').textContent = x.live ? 'All set' : 'Sent'; document.querySelector('.lede').textContent = ''; render(); window.scrollTo(0, 0); };
-    var step = r.free ? call('PUT', '/api/account/cards/' + OWN, { name: name, payload: lite }).then(function () { return wantPlus ? call('POST', '/api/account/cards/' + OWN + '/request', { kind: 'plus', name: name, payload: full }) : null; }).then(function (q) { done({ live: true, first: first, ref: q && q.ref, price: q && q.price }); })
-      : call('POST', '/api/account/cards/' + OWN + '/request', { kind: wantPlus ? 'plus' : 'change', name: name, payload: wantPlus ? full : lite }).then(function (q) { done({ live: false, ref: q.ref, price: q.price }); });
+    var plusFirst = useFree ? call('POST', '/api/account/cards/' + OWN + '/plus', {}).then(function (j) { OC = j.card; }) : Promise.resolve();
+    var step = r.free ? plusFirst.then(function () { return call('PUT', '/api/account/cards/' + OWN, { name: name, payload: lite }); }).then(function () { return wantPlus ? call('POST', '/api/account/cards/' + OWN + '/request', { kind: 'plus', name: name, payload: full }) : null; }).then(function (q) { done({ live: true, first: first, ref: q && q.ref, price: q && q.price, freePlus: useFree }); })
+      : plusFirst.then(function () { return call('POST', '/api/account/cards/' + OWN + '/request', { kind: wantPlus ? 'plus' : 'change', name: name, payload: wantPlus ? full : lite }); }).then(function (q) { done({ live: false, ref: q.ref, price: q.price }); });
     step.catch(function (e) {
       saving = false; next.disabled = false; errMsg = e.message;
       if (e.status === 402) return fetch('/api/account/cards/' + OWN, { credentials: 'same-origin', cache: 'no-store' }).then(function (x) { return x.json(); }).then(function (j) { if (j.card) OC = j.card; render(); });
