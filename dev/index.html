@@ -254,6 +254,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
 .msgbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-color: var(--line); } .msgbox b { display: block; color: var(--gold-2); }
 .msgbody { white-space: pre-wrap; }
+.ststeps { margin: 6px 0 4px; padding-left: 20px; } .ststeps li { margin: 6px 0; } .ststeps a { white-space: nowrap; }
 .rstars { display: inline-flex; gap: 2px; } .rstars svg { width: 18px; height: 18px; fill: none; stroke: #e7c66d; stroke-width: 1.6; stroke-linejoin: round; } .rstars svg.on { fill: #e7c66d; }
 .row.unread b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--gold); vertical-align: middle; }
 .lowbox { display: block; width: 100%; text-align: left; border-color: rgba(240, 138, 122, .45); color: inherit; font: inherit; cursor: pointer; }
@@ -405,9 +406,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 }), api('GET', '/api/reviews/all').catch(function () { return { reviews: [] }; })];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 }), api('GET', '/api/reviews/all').catch(function () { return { reviews: [] }; }), owner() ? api('GET', '/api/stripe/status').catch(function () { return { connected: false }; }) : Promise.resolve(null)];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [], stripe: r[14] };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -1096,6 +1097,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function acc(id, icon, title, sub, body) {
     return '<div class="acc' + (S.acc[id] ? ' open' : '') + '"><button type="button" data-acc="' + id + '" aria-expanded="' + !!S.acc[id] + '">' + ic(icon) + '<span>' + title + '<br><small>' + sub + '</small></span><span class="chev">' + ic('chev') + '</span></button><div class="acc-b"><div>' + body + '</div></div></div>';
   }
+  // ---- card payments: paste Stripe's secret key once; the server checks it and sets up the rest
+  function stripeSub(x) { return x.fromGithub ? 'On' : !x.connected ? 'Not set up' : x.ready ? 'On' + (x.live ? '' : ' (test mode)') : 'Waiting on Stripe'; }
+  function stripeBody(x) {
+    if (x.fromGithub) return '<p class="small">On. Your Stripe keys are set up through GitHub.</p>';
+    if (!x.connected) return '<p class="small">Let customers pay by card, Apple Pay, Google Pay and Cash App Pay. The money goes to your Stripe account, and card details stay with Stripe. Cash and Cash App to $sadrider07 keep working.</p>'
+      + '<ol class="small ststeps"><li>Make a Stripe account and finish <b>Activate payments</b> (your details and the bank account for payouts). <a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Open Stripe</a></li>'
+      + '<li>Copy your <b>Secret key</b>: on the API keys page, tap <b>Reveal</b> next to it, then copy. <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener">Open API keys</a></li>'
+      + '<li>Paste it here and tap Connect. We set up the rest.</li></ol>'
+      + '<label for="st-key">Secret key</label><input type="password" id="st-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk_live_…">'
+      + '<div class="err" id="st-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="button" data-stripeconnect="1">Connect Stripe</button></div>';
+    var w = x.wallets, wl = w ? [w.apple ? 'Apple Pay' : '', w.google ? 'Google Pay' : '', w.cashapp ? 'Cash App Pay' : ''].filter(Boolean) : [];
+    return '<p class="small"><b>' + esc(x.name || 'Stripe') + '</b> · ' + (x.live ? 'live' : 'test mode, no real money') + ' · key ending ' + esc(x.keyEnd || '') + '</p>'
+      + (x.ready ? '<p class="small">Card payments are on. Customers see “Pay by card” after ordering and in their account' + (wl.length ? ', with ' + esc(wl.join(', ')) + ' too' : '') + '.</p>'
+        : '<div class="box pausebox"><b>Waiting on Stripe</b><span class="small">Stripe is still checking your account. Finish anything it asks for in its dashboard (usually your ID and bank details). Card buttons show by themselves as soon as it’s done, and you’ll get an alert.</span></div>')
+      + (x.hook ? '' : '<p class="small err">Payment messages aren’t set up. Connect again to fix it.</p>')
+      + '<div class="acts"><button class="btn line" type="button" data-stripecheck="1">Check again</button><button class="btn line bad" type="button" data-stripeoff="1">' + (S.stripeOffAsk ? 'Tap again to turn off card payments' : 'Disconnect') + '</button></div>';
+  }
   function settingsView() {
     var st = S.d.settings, sell = st.products.filter(function (p) { return !p.hidden; }).length;
     return '<p class="sub lead">Prices fill in when a sale is recorded and can still be changed on each sale. A new split only applies to sales from now on.</p><form data-form="settings" novalidate>'
@@ -1109,6 +1127,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + acc('lowstock', 'stock', 'Low stock warning', 'At ' + (st.lowStock == null ? 3 : st.lowStock) + ' or fewer', '<p class="small">Today warns you when a kind of stock tag is down to this many.</p><label for="s-low">Warn at</label><input type="text" id="s-low" name="lowstock" inputmode="numeric" value="' + esc(st.lowStock == null ? 3 : st.lowStock) + '" style="max-width:110px">')
       + acc('coversite', 'covers', 'Card stickers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Stickers page opens. Paste the link to its card sticker page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
+      + (owner() && S.d.stripe ? acc('stripe', 'money', 'Card payments', stripeSub(S.d.stripe), stripeBody(S.d.stripe)) : '')
       + acc('backup', 'box', 'Backup', 'Download everything in one file', '<p class="small">Cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">' + ic('down') + 'Download a backup</button></div>');
   }
   function prodRow(p) {
@@ -1424,6 +1443,16 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       return act(api('PUT', '/api/codes-referral', { offCents: rc }), 'Friend links: ' + money(rc) + ' each');
     }
     if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
+    if (d.stripeconnect) {
+      var sk = ($('st-key') || {}).value || ''; b.disabled = true; b.textContent = 'Connecting…';
+      return api('POST', '/api/stripe/connect', { key: sk.trim() }).then(function (j) { S.d.stripe = j; render(); toast(j.ready ? 'Card payments are on' : 'Connected. Waiting on Stripe to finish checking your account'); return load(); }, function (er) { b.disabled = false; b.textContent = 'Connect Stripe'; formErr('st-err', er.message); });
+    }
+    if (d.stripecheck) { b.disabled = true; return api('GET', '/api/stripe/status?refresh=1').then(function (j) { S.d.stripe = j; render(); toast(j.ready ? 'Card payments are on' : 'Still waiting on Stripe'); }, function (er) { b.disabled = false; toast(er.message); }); }
+    if (d.stripeoff) {
+      if (!S.stripeOffAsk) { S.stripeOffAsk = true; render(); setTimeout(function () { S.stripeOffAsk = false; }, 4000); return; }
+      S.stripeOffAsk = false; b.disabled = true;
+      return api('POST', '/api/stripe/disconnect', {}).then(function (j) { S.d.stripe = j; render(); toast('Card payments are off'); }, function (er) { b.disabled = false; toast(er.message); });
+    }
     if (d.soldout) { b.disabled = true; return act(api('PUT', '/api/products/' + d.soldout + '/out', { out: !!d.on }), d.on ? 'Marked sold out' : 'Back in stock'); }
     if (d.revset) { b.disabled = true; return act(api('POST', '/api/reviews/' + d.id, { status: d.revset }), d.revset === 'approved' ? 'On the site now' : 'Not on the site'); }
     if (d.revdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/reviews/' + d.revdel), 'Review deleted').then(function () { closeDetail(); }); }

@@ -137,14 +137,54 @@ export function siteMixin(h) {
     },
     // ---- paying online with Stripe Checkout: Stripe's own page takes the card (or Apple Pay, Google Pay, Cash App Pay);
     // we never see card details. Paid orders are recorded as paid sales, with the receipt; a paid change goes on the tag.
-    payOnline() { return !!this.env.STRIPE_KEY; },
-    async stripe(method, path, params) {
-      const r = await fetch((this.env.STRIPE_API || 'https://api.stripe.com') + path, { method, headers: { authorization: 'Bearer ' + this.env.STRIPE_KEY, 'content-type': 'application/x-www-form-urlencoded', 'stripe-version': '2024-06-20' }, body: params ? new URLSearchParams(params).toString() : undefined });
+    // Stripe's key: a GitHub secret, or pasted once on the dev side (kept on the server, never sent back out)
+    stripeKey() { return this.env.STRIPE_KEY || this.setting('stripeKey', ''); },
+    stripeHook() { return this.env.STRIPE_WEBHOOK || this.setting('stripeWhsec', ''); },
+    payOnline() { return !!this.env.STRIPE_KEY || (!!this.setting('stripeKey', '') && this.setting('stripeReady', false)); },
+    async stripe(method, path, params, key) {
+      const r = await fetch((this.env.STRIPE_API || 'https://api.stripe.com') + path, { method, headers: { authorization: 'Bearer ' + (key || this.stripeKey()), 'content-type': 'application/x-www-form-urlencoded', 'stripe-version': '2024-06-20' }, body: params ? new URLSearchParams(params).toString() : undefined });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error((j.error && j.error.message) || 'Stripe didn\'t answer');
       return j;
     },
     orderPaid(r) { return !!this.row('SELECT 1 AS x FROM sales WHERE request_id = ? AND paid = 1', r.id); },
+    // ---- connecting Stripe from the dev side: check the key, add the webhook, switch on Cash App Pay
+    stripeAccountName(a) { return (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || (a.business_profile && a.business_profile.name) || a.email || 'your Stripe account'; },
+    async stripeStatus(refresh) {
+      if (this.env.STRIPE_KEY) return { connected: true, fromGithub: true, ready: true, live: /^(sk|rk)_live_/.test(this.env.STRIPE_KEY) };
+      const key = this.setting('stripeKey', '');
+      if (!key) return { connected: false };
+      if (refresh) { try { const a = await this.stripe('GET', '/v1/account'); this.putSetting('stripeReady', !!a.charges_enabled); this.putSetting('stripeName', this.stripeAccountName(a)); } catch (e) { } }
+      return { connected: true, ready: this.setting('stripeReady', false), live: /^(sk|rk)_live_/.test(key), name: this.setting('stripeName', ''), keyEnd: key.slice(-4), wallets: this.setting('stripeWallets', null), hook: !!this.setting('stripeWhsec', '') };
+    },
+    async stripeConnect(key) {
+      if (!/^(sk|rk)_(live|test)_[A-Za-z0-9]{16,}$/.test(key)) return { error: 'That doesn\'t look like a Stripe secret key. It starts with sk_live_ and is quite long. Copy the whole thing.' };
+      let a; try { a = await this.stripe('GET', '/v1/account', null, key); } catch (e) { return { error: 'Stripe didn\'t accept that key: ' + e.message }; }
+      const site = (this.env.SITE || 'https://etchwelltap.com').replace(/\/$/, ''), old = this.setting('stripeHookId', '');
+      if (old) { try { await this.stripe('DELETE', '/v1/webhook_endpoints/' + old, null, this.setting('stripeKey', '') || key); } catch (e) { } }
+      let hook;
+      try {
+        hook = await this.stripe('POST', '/v1/webhook_endpoints', { url: site + '/api/stripe', 'enabled_events[0]': 'checkout.session.completed', 'enabled_events[1]': 'checkout.session.async_payment_succeeded', 'enabled_events[2]': 'account.updated', description: 'etchwelltap.com: payments and account status' }, key);
+      } catch (e) { return { error: 'The key works, but Stripe wouldn\'t let it add the payment messages: ' + e.message + ' Use the Secret key (not a restricted one), or ask us.' }; }
+      // Apple Pay and Google Pay are on by default; Cash App Pay is switched on here (it's fine if this account can't have it)
+      let wallets = null;
+      try {
+        const list = await this.stripe('GET', '/v1/payment_method_configurations?limit=20', null, key), def = (list.data || []).find(x => x.is_default && !x.application) || (list.data || [])[0];
+        if (def) {
+          const up = await this.stripe('POST', '/v1/payment_method_configurations/' + def.id, { 'cashapp[display_preference][preference]': 'on', 'apple_pay[display_preference][preference]': 'on', 'google_pay[display_preference][preference]': 'on' }, key);
+          const on = k => !!(up[k] && up[k].display_preference && up[k].display_preference.value === 'on');
+          wallets = { apple: on('apple_pay'), google: on('google_pay'), cashapp: on('cashapp') };
+        }
+      } catch (e) { }
+      this.putSetting('stripeKey', key); this.putSetting('stripeWhsec', hook.secret || ''); this.putSetting('stripeHookId', hook.id || '');
+      this.putSetting('stripeReady', !!a.charges_enabled); this.putSetting('stripeName', this.stripeAccountName(a)); this.putSetting('stripeWallets', wallets);
+      return { ok: true };
+    },
+    async stripeDisconnect() {
+      const id = this.setting('stripeHookId', '');
+      if (id) { try { await this.stripe('DELETE', '/v1/webhook_endpoints/' + id); } catch (e) { } }
+      for (const k of ['stripeKey', 'stripeWhsec', 'stripeHookId', 'stripeReady', 'stripeName', 'stripeWallets']) this.sql.exec('DELETE FROM settings WHERE k = ?', k);
+    },
     async teamCheckout(t) {
       const due = this.teamDue(t), ref = this.teamRef(t.id), site = this.env.SITE || 'https://etchwelltap.com', n = (this.row("SELECT COUNT(*) AS n FROM requests WHERE team = ? AND status != 'dismissed'", t.id) || {}).n;
       if (!due) return { why: 'This team order is paid already. Thank you.' };
@@ -227,8 +267,8 @@ export function siteMixin(h) {
     },
     async stripeSigned(request, raw) {
       const head = request.headers.get('stripe-signature') || '', t = (/(?:^|,)t=(\d+)/.exec(head) || [])[1], sigs = [...head.matchAll(/(?:^|,)v1=([0-9a-f]{64})/g)].map(m => m[1]);
-      if (!t || !sigs.length || !this.env.STRIPE_WEBHOOK || Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
-      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(this.env.STRIPE_WEBHOOK), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      if (!t || !sigs.length || !this.stripeHook() || Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(this.stripeHook()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
       const mac = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + raw)))].map(b => b.toString(16).padStart(2, '0')).join('');
       return sigs.some(s => s.length === mac.length && [...s].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ mac.charCodeAt(i)), 0) === 0);
     },
@@ -323,6 +363,11 @@ export function siteMixin(h) {
         if (!(await this.stripeSigned(request, raw))) return F(400, 'Not signed');
         let ev; try { ev = JSON.parse(raw); } catch { return F(400, 'Bad body'); }
         if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') this.recordPayment(ev.data && ev.data.object);
+        if (ev.type === 'account.updated' && ev.data && ev.data.object && this.setting('stripeKey', '')) {   // Stripe finished (or paused) checking the account
+          const ready = !!ev.data.object.charges_enabled, was = this.setting('stripeReady', false);
+          this.putSetting('stripeReady', ready);
+          if (ready && !was) this.notifyOwner('Card payments are on', 'Stripe finished checking your account. The site now offers paying by card.', '/dev/#go=settings');
+        }
         return J({ received: true });
       }
       if (method === 'POST' && path === '/api/presence') {
@@ -551,6 +596,22 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- card payments: the owner connects Stripe by pasting its secret key once
+      if (path === '/api/stripe/status' && method === 'GET') { if (!owner) return F(403, 'Only the owner can see this'); return J(await this.stripeStatus(url.searchParams.get('refresh') === '1')); }
+      if (path === '/api/stripe/connect' && method === 'POST') {
+        if (!owner) return F(403, 'Only the owner can connect Stripe');
+        if (this.env.STRIPE_KEY) return F(400, 'Stripe is already set up through GitHub.');
+        if (this.limited('stripeconnect', 10, 3600000)) return F(429, 'A few tries already. Wait a bit and try again.');
+        const b = await readJson() || {}, r = await this.stripeConnect(String(b.key || '').trim());
+        if (r.error) return F(400, r.error);
+        this.log(me.id, 'settings', 'Connected Stripe for card payments');
+        return J(await this.stripeStatus());
+      }
+      if (path === '/api/stripe/disconnect' && method === 'POST') {
+        if (!owner) return F(403, 'Only the owner can disconnect Stripe');
+        await this.stripeDisconnect(); this.log(me.id, 'settings', 'Disconnected Stripe: card payments are off');
+        return J(await this.stripeStatus());
+      }
       // ---- reviews: the team can read them; the owner approves, hides, replies or deletes
       if (method === 'GET' && path === '/api/reviews/all') return J({ reviews: this.rows('SELECT * FROM reviews ORDER BY updated_at DESC LIMIT 500').map(x => this.reviewOut(x, true)) });
       m = /^\/api\/reviews\/(\d+)$/.exec(path);

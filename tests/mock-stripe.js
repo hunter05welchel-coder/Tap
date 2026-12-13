@@ -3,10 +3,11 @@
 // node tests/mock-stripe.js [site] [webhook secret]
 const http = require('http'), crypto = require('crypto'), qs = require('querystring');
 const SITE = process.argv[2] || 'http://127.0.0.1:8787', SECRET = process.argv[3] || 'whsec_local', PORT = 8797;
-const sessions = {}, calls = []; let n = 0;
+const sessions = {}, calls = [], hooks = {}; let n = 0, charges = true;
+const pmc = { id: 'pmc_default', is_default: true, application: null, apple_pay: { display_preference: { preference: 'on', value: 'on' } }, google_pay: { display_preference: { preference: 'on', value: 'on' } }, cashapp: { display_preference: { preference: 'off', value: 'off' } } };
 const send = (res, code, body, type) => { res.writeHead(code, { 'content-type': type || 'application/json' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 async function webhook(s, opts) {
-  const body = JSON.stringify({ id: 'evt_' + s.id, type: 'checkout.session.completed', data: { object: s } }), t = Math.floor(Date.now() / 1000);
+  const body = JSON.stringify({ id: 'evt_' + (s.id || Date.now()), type: (opts && opts.type) || 'checkout.session.completed', data: { object: s } }), t = Math.floor(Date.now() / 1000);
   const sig = opts && opts.badSig ? 'v1=' + '0'.repeat(64) : 'v1=' + crypto.createHmac('sha256', SECRET).update(t + '.' + body).digest('hex');
   const r = await fetch(SITE + '/api/stripe', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': 't=' + t + ',' + sig }, body });
   return r.status;
@@ -18,6 +19,27 @@ http.createServer((req, res) => {
       if (!/^Bearer sk_test_/.test(auth)) return send(res, 401, { error: { message: 'Invalid API Key provided' } });
       calls.push({ method: req.method, path: u.pathname, form: qs.parse(raw) });
     }
+    if (req.method === 'GET' && u.pathname === '/v1/account') {
+      if (!/^Bearer sk_test_[A-Za-z0-9]{16,}$/.test(auth) || /bad/.test(auth)) return send(res, 401, { error: { message: 'Invalid API Key provided' } });
+      return send(res, 200, { id: 'acct_1', object: 'account', email: 'hunter@example.com', charges_enabled: charges, settings: { dashboard: { display_name: 'Etchwell' } } });
+    }
+    if (req.method === 'POST' && u.pathname === '/v1/webhook_endpoints') {
+      const f = qs.parse(raw), id = 'we_' + (++n);
+      hooks[id] = { id, url: f.url, enabled_events: [f['enabled_events[0]'], f['enabled_events[1]'], f['enabled_events[2]']].filter(Boolean), secret: SECRET };
+      return send(res, 200, hooks[id]);
+    }
+    let w = /^\/v1\/webhook_endpoints\/(\w+)$/.exec(u.pathname);
+    if (req.method === 'DELETE' && w) { const had = !!hooks[w[1]]; delete hooks[w[1]]; return had ? send(res, 200, { id: w[1], deleted: true }) : send(res, 404, { error: { message: 'No such webhook endpoint' } }); }
+    if (req.method === 'GET' && u.pathname === '/v1/payment_method_configurations') return send(res, 200, { object: 'list', data: [pmc] });
+    if (req.method === 'POST' && u.pathname === '/v1/payment_method_configurations/' + pmc.id) {
+      const f = qs.parse(raw);
+      for (const k of ['apple_pay', 'google_pay', 'cashapp']) { const v = f[k + '[display_preference][preference]']; if (v) pmc[k].display_preference = { preference: v, value: v }; }
+      return send(res, 200, pmc);
+    }
+    if (u.pathname === '/test/hooks') return send(res, 200, Object.values(hooks));
+    if (u.pathname === '/test/pmc') return send(res, 200, pmc);
+    if (u.pathname === '/test/account') { charges = u.searchParams.get('charges') === '1'; return send(res, 200, { hook: await webhook({ id: 'acct_1', object: 'account', charges_enabled: charges }, { type: 'account.updated' }) }); }
+    if (u.pathname === '/test/charges') { charges = u.searchParams.get('on') === '1'; return send(res, 200, { charges }); }
     if (req.method === 'POST' && u.pathname === '/v1/checkout/sessions') {
       const f = qs.parse(raw), id = 'cs_test_' + (++n) + 'abcdef';
       if (f['line_items[0][price_data][currency]'] !== 'usd' || !(+f['line_items[0][price_data][unit_amount]'] > 0)) return send(res, 400, { error: { message: 'bad line item' } });
