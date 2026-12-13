@@ -28,12 +28,13 @@ const KEY = 'sk_test_' + 'Ab3dE6gH9jK2mN5pQ8sT1vW4';
     assert.match(await p.innerText('.acc:has([data-acc="stripe"])'), /Activate payments[\s\S]*Secret key[\s\S]*Paste it here and tap Connect/);
     // wrong keys say why
     await p.fill('#st-key', 'pk_live_123'); await p.click('[data-stripeconnect]'); await p.waitForSelector('#st-err:not([hidden])');
-    assert.match(await p.innerText('#st-err'), /doesn't look like a Stripe secret key/);
+    assert.match(await p.innerText('#st-err'), /That's the Publishable key/);
+    await p.fill('#st-key', 'hello'); await p.click('[data-stripeconnect]'); await p.waitForFunction(() => /doesn't look like a Stripe secret key/.test(document.getElementById('st-err').textContent));
     await p.fill('#st-key', 'sk_test_bad4567890123456789012'); await p.click('[data-stripeconnect]');
     await p.waitForFunction(() => /didn't accept that key/.test(document.getElementById('st-err').textContent));
     // a good key on an account Stripe is still checking: connected, but no card buttons yet
     await fetch(STRIPE + '/test/charges?on=0');
-    await p.fill('#st-key', KEY); await p.click('[data-stripeconnect]');
+    await p.fill('#st-key', ' Secret key \u200B' + KEY.slice(0, 12) + '\n' + KEY.slice(12) + ' \u00A0'); await p.click('[data-stripeconnect]');   // pasted with spaces, a line break and hidden characters
     await p.waitForFunction(() => /Waiting on Stripe/.test(document.getElementById('toast').textContent + (document.querySelector('.acc:has([data-acc="stripe"])') || {}).innerText));
     await p.waitForSelector('[data-stripecheck]');
     assert.match(await p.innerText('.acc:has([data-acc="stripe"])'), /Etchwell · test mode, no real money · key ending 1vW4[\s\S]*Waiting on Stripe/);

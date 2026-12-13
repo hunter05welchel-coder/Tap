@@ -210,7 +210,11 @@ export function siteMixin(h) {
       return { connected: true, ready: this.setting('stripeReady', false), live: /^(sk|rk)_live_/.test(key), name: this.setting('stripeName', ''), keyEnd: key.slice(-4), wallets: this.setting('stripeWallets', null), hook: !!this.setting('stripeWhsec', '') };
     },
     async stripeConnect(key) {
-      if (!/^(sk|rk)_(live|test)_[A-Za-z0-9]{16,}$/.test(key)) return { error: 'That doesn\'t look like a Stripe secret key. It starts with sk_live_ and is quite long. Copy the whole thing.' };
+      // a paste can carry spaces, line breaks or invisible characters, or a word or two around the key: keep just the key.
+      // Stripe itself says whether it's good.
+      const clean = String(key || '').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g, ''), found = /(?:sk|rk)_[A-Za-z0-9_]{16,}/.exec(clean);
+      if (!found) return { error: /pk_(live|test)_/.test(clean) ? 'That\'s the Publishable key. Copy the Secret key instead: it starts with sk_live_.' : /whsec_/.test(clean) ? 'That\'s a webhook signing secret. Copy the Secret key from API keys instead: it starts with sk_live_.' : 'That doesn\'t look like a Stripe secret key. It starts with sk_live_ and is quite long. Copy the whole thing.' };
+      key = found[0];
       let a; try { a = await this.stripe('GET', '/v1/account', null, key); } catch (e) { return { error: 'Stripe didn\'t accept that key: ' + e.message }; }
       const site = (this.env.SITE || 'https://etchwelltap.com').replace(/\/$/, ''), old = this.setting('stripeHookId', '');
       if (old) { try { await this.stripe('DELETE', '/v1/webhook_endpoints/' + old, null, this.setting('stripeKey', '') || key); } catch (e) { } }
