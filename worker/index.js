@@ -49,11 +49,12 @@ function onSale(p, now) { return Number.isInteger(p.sale) && p.sale < p.price &&
 function livePrice(p, now) { return onSale(p, now) ? p.sale : p.price; }
 const dollars = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 // Printed covers for card-shaped products (c/covers.js has the same ids, names and defaults).
-const COVER_GROUPS = { card: ['onyx', 'ivory', 'slate', 'aurora'], shop: ['counter', 'cafe', 'neonsign'], emergency: ['alert', 'hivis', 'discreet'], fun: ['holo', 'donttap', 'synth'] };
-const COVER_NAMES = { founder: 'Founder', onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', aurora: 'Aurora', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
-const COVER_DEFAULT = { b: 'onyx', s: 'aurora', r: 'counter', m: 'alert', u: 'holo' }, COVER_TYPE = { b: 'card', s: 'card', r: 'shop', m: 'emergency', u: 'fun' }, CARDS_PER = { card: 1, counterset: 5, lifeline: 1 };
+const COVER_GROUPS = { card: ['onyx', 'ivory', 'slate', 'sunset'], shop: ['counter', 'cafe', 'neonsign'], emergency: ['alert', 'hivis', 'discreet'], fun: ['holo', 'donttap', 'synth'] };
+const COVER_NAMES = { founder: 'Founder', onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', sunset: 'Sunset', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
+const COVER_DEFAULT = { b: 'onyx', s: 'sunset', r: 'counter', m: 'alert', u: 'holo' }, COVER_TYPE = { b: 'card', s: 'card', r: 'shop', m: 'emergency', u: 'fun' }, CARDS_PER = { card: 1, counterset: 5, lifeline: 1 };
 const COVER_STATUS = ['', 'ordered', 'arrived', 'on'];
 function coverFor(type, item, on, wanted, founder) {
+  if (wanted === 'aurora') wanted = 'sunset';   // the old name for Sunset, in links and saved orders from before
   const g = !(type in COVER_TYPE) ? null : item === 'fun' ? (on === 'card' ? 'fun' : null) : CARDS_PER[item] ? COVER_TYPE[type] : null;
   if (!g) return null;
   if (founder && g === 'card' && (wanted === 'founder' || !wanted)) return 'founder';   // the owner's own design, offered to nobody else
@@ -183,6 +184,7 @@ export class Store extends DurableObject {
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN client_id TEXT'); } catch (e) { /* already there: Tagsmith's own id for a sale, so a retry on bad signal can't record it twice */ }
     for (const col of ['code TEXT', 'code_off INTEGER']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: a discount code on the order */ }
     try { this.sql.exec('ALTER TABLE requests ADD COLUMN team INTEGER'); } catch (e) { /* already there: one card of a team order */ }
+    this.sql.exec("UPDATE activity SET text = REPLACE(text, 'Aurora', 'Sunset') WHERE kind = 'cover' AND text LIKE '%Aurora%'");
     for (const col of ['paid_claim_at INTEGER', 'paid_claim_method TEXT']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: the customer says they paid */ }
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN pay_id TEXT'); } catch (e) { /* already there: the payment this sale came from, so it's never counted twice */ }
     for (const col of ['ship_to TEXT', 'ship_cents INTEGER', 'shipped_at INTEGER', 'carrier TEXT', 'tracking TEXT']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: shipping */ }
@@ -190,6 +192,7 @@ export class Store extends DurableObject {
     // every morning: the owner's summary, and review asks a few days after delivery
     ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(nextMorning(Date.now())); });
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    this.sql.exec("UPDATE requests SET cover = 'sunset' WHERE cover = 'aurora'");   // the Aurora sticker is called Sunset now
     this.initAccounts();
     this.initStock();
     this.initSite();

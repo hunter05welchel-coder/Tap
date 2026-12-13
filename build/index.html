@@ -395,8 +395,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // What saving costs right now, in plain words.
   function rulesLine(r) {
     var t = function (ts) { return new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }); }, d = function (ts) { return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-    if (r.why === 'setup') return '<b>Setting it up is free</b>, and so is every change for the rest of today.';
-    if (r.why === 'firstday') return '<b>Changes are free until ' + esc(t(r.until)) + '</b>, while you get it just right.';
+    if (r.why === 'setup') return '<b>You can keep changing it for the rest of today</b>, while you get it just right.';   // a new tag: nothing about money
+    if (r.why === 'firstday') return '<b>Change anything you like until ' + esc(t(r.until)) + '</b>, while you get it just right.';
     if (r.why === 'plus') return '<b>Etchwell Plus:</b> change it whenever you like.';
     if (r.why === 'freechange') return '<b>This uses your free change</b> for this tag (it\'s yours until ' + esc(d(r.until)) + '). After it, changes are ' + money(r.changePrice) + ', or free with Etchwell Plus.';
     return '<b>Changes to this tag are ' + money(r.changePrice) + ' now.</b> Send it and we put it on as soon as it\'s paid, by cash or Cash App. With <a href="/plans/">Etchwell Plus</a> you can change every tag you own whenever you like.';
@@ -643,7 +643,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   function lookStep() {
     var d = card(), o = F.parse(d.fx), tab = S.tab || 'packs', c = tint(o, d);
     var used = { theme: !!d.theme && d.theme !== '0', layout: !!(o.ly || o.ph || o.bt || o.lg), banner: !!(o.bn || o.cv), avatar: !!(o.fr || o.sr || o.cf), name: !!(o.nf || o.nw || o.ne || o.np || o.st), effect: !!o.ef, sound: !!o.au };
-    var h = '<h2>Style your page</h2><p class="sub">Start from a pack or pick each part yourself. Most of this is free. Anything tagged <i class="tag">Plus</i> is ' + money(plusPrice()) + ' once, however many you use.</p>';
+    var h = '<h2>Style your page</h2><p class="sub">Start from a pack or pick each part yourself. ' + (OWN && OC && OC.rules && OC.rules.plusOk ? 'Profile Plus is on for this tag, so every style here is yours, <i class="tag">Plus</i> ones included.' : 'Most of this is free. Anything tagged <i class="tag">Plus</i> is ' + money(plusPrice()) + ' once, however many you use.') + '</p>';
     h += '<div class="tabs" role="tablist" aria-label="Style">' + TABS.map(function (t) { return '<button class="tab" type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + (used[t[0]] ? '<span class="dot" title="Picked"></span>' : '') + '</button>'; }).join('') + '</div>';
     h += '<div class="pane" role="tabpanel" style="--fx1:' + c[0] + ';--fx2:' + c[1] + '">' + paneFor(tab, d, o, c) + '</div>';
     return h + '<div id="plusslot">' + plusBar(o) + '</div>';

@@ -46,9 +46,9 @@ const order = (o) => call('POST', '/api/requests', Object.assign({ name: 'Test',
   assert.strictEqual((await call('POST', '/api/requests/' + biz.id + '/cover', { status: 'lost' }, owner)).status, 400);
   // a cover can be swapped within its set before it's ordered, never for another type's cover
   assert.strictEqual((await call('POST', '/api/requests/' + social.id + '/cover', { status: '', cover: 'alert' }, owner)).status, 400);
-  r = await call('POST', '/api/requests/' + social.id + '/cover', { status: '', cover: 'aurora' }, owner); assert.strictEqual(r.data.request.cover, 'aurora');
+  r = await call('POST', '/api/requests/' + social.id + '/cover', { status: '', cover: 'sunset' }, owner); assert.strictEqual(r.data.request.cover, 'sunset');
   const log = (await call('GET', '/api/activity', null, owner)).data.activity.map(a => a.text).join('\n');
-  assert.match(log, /Ordered 11 stickers for \$22/); assert.match(log, /Put the sticker on for R-0001/); assert.match(log, /Changed the sticker for R-0002 to Aurora/);
+  assert.match(log, /Ordered 11 stickers for \$22/); assert.match(log, /Put the sticker on for R-0001/); assert.match(log, /Changed the sticker for R-0002 to Sunset/);
   // the sticker shop link: Vinyl Disorder until the owner sets another; only web links
   let st = (await call('GET', '/api/settings', null, owner)).data;
   assert.strictEqual(st.coverSite, 'https://vinyldisorder.com/products/custom-credit-card-covers');
@@ -57,7 +57,7 @@ const order = (o) => call('POST', '/api/requests', Object.assign({ name: 'Test',
   assert.strictEqual((await call('PUT', '/api/settings', Object.assign({}, save, { coverSite: 'vinyldisorder.com/pages/card-covers' }), owner)).status, 200);
   assert.strictEqual((await call('GET', '/api/settings', null, dana)).data.coverSite, 'https://vinyldisorder.com/pages/card-covers');
   // every print file is there, at card size and 600 dpi
-  for (const id of ['onyx', 'ivory', 'slate', 'aurora', 'counter', 'cafe', 'neonsign', 'alert', 'hivis', 'discreet', 'holo', 'donttap', 'synth']) {
+  for (const id of ['onyx', 'ivory', 'slate', 'sunset', 'counter', 'cafe', 'neonsign', 'alert', 'hivis', 'discreet', 'holo', 'donttap', 'synth']) {
     const png = Buffer.from(await (await fetch(BASE + '/c/covers/print/' + id + '.png')).arrayBuffer());
     assert.strictEqual(png.toString('ascii', 1, 4), 'PNG', id); assert.deepStrictEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [2022, 1276], id + ' size');
     assert.strictEqual((await fetch(BASE + '/c/covers/' + id + '.webp')).status, 200, id + ' preview');

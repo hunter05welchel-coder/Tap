@@ -43,10 +43,15 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.waitForSelector('[data-upbox="img"] img.upimg');
   await p.screenshot({ path: '/tmp/wr/stock-details.png' });
   await p.click('#next');   // to the look
-  // pick a Plus effect so Profile Plus comes up at the end
+  await p.waitForFunction(() => /Style your page/.test(document.getElementById('panel').innerText));
+  const lookText = await p.innerText('#panel');
+  assert.match(lookText, /Profile Plus is on for this tag/, 'a stock tag comes with Profile Plus');
+  assert.ok(!/\$\d|paid|Cash App/i.test(lookText), 'nothing about paying on a stock tag: ' + lookText.slice(0, 200));
   await p.click('#next');   // to save
   await p.waitForFunction(() => /Ready to go live/.test(document.getElementById('panel').innerText));
-  assert.match(await p.innerText('#panel'), /Setting it up is free/);
+  const saveFirst = await p.innerText('#panel');
+  assert.match(saveFirst, /You can keep changing it for the rest of today/);
+  assert.ok(!/\$\d|paid|Cash App|free/i.test(saveFirst.replace(/Your card.s page is public[^\n]*/, '')), 'nothing about paying when setting it up: ' + saveFirst);
   assert.strictEqual(await p.textContent('#next'), 'Save and go live');
   await p.screenshot({ path: '/tmp/wr/stock-save.png' });
   await p.click('#next'); await p.waitForFunction(() => /Your tag is live/.test(document.getElementById('panel').innerText));
@@ -57,7 +62,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await other.goto(BASE + '/c/?k=' + pet.code); await other.waitForFunction(() => /Biscuit/.test(document.body.innerText));
   console.log('first tap and setup ok');
 
-  // ---- her account: Edit page; Profile Plus styles go through Profile Plus
+  // ---- her account: Edit page; Profile Plus styles are hers too (it came with the tag)
   await p.goto(BASE + '/account/'); await p.waitForSelector('#tag-' + pet.code);
   assert.match(await p.innerText('#tag-' + pet.code), /Edit page/);
   await Promise.all([p.waitForNavigation(), p.click('#tag-' + pet.code + ' a[href="/build/?own=' + pet.code + '"]')]);
@@ -71,22 +76,13 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next');
   const saveText = await p.innerText('#panel');
   if (plusFx) {
-    assert.match(saveText, /Your look uses Profile Plus/);
-    assert.match(saveText, /Changes are free until/);
+    assert.ok(!/Your look uses Profile Plus|\$\d|paid|Cash App/i.test(saveText.replace(/Your card.s page is public[^\n]*/, '')), 'no Profile Plus price on a stock tag: ' + saveText);
+    assert.match(saveText, /Change anything you like until/);
     await p.click('#next'); await p.waitForFunction(() => /Saved/.test(document.getElementById('panel').innerText));
-    assert.match(await p.innerText('#panel'), /Profile Plus is on its way \(R-\d+\)/);
     card = (await call('GET', '/api/card/' + pet.code)).data;
-    assert.ok(/Very_good_boy|Very good boy|Very%20good%20boy/.test(card.payload)); assert.ok(!/fireflies/.test(card.payload), 'the extras wait for Profile Plus');
-    // the dev side puts it on in one tap once it's paid
-    const dp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(dp);
-    await dp.goto(BASE + '/dev/'); await dp.evaluate(k => localStorage.setItem('ew.key', k), owner);
-    const req = (await call('GET', '/api/requests', null, owner)).data.requests[0];
-    await dp.goto(BASE + '/dev/#open=req:' + req.id); await dp.reload();
-    await dp.waitForSelector('[data-apply="' + req.id + '"]'); assert.match(await dp.innerText('#detail'), /Profile Plus for their page/);
-    await dp.click('[data-apply="' + req.id + '"]');
-    await dp.waitForFunction(() => !document.querySelector('[data-apply]'));
-    assert.ok(/fireflies/.test((await call('GET', '/api/card/' + pet.code)).data.payload), 'extras on now');
-    console.log('profile plus ok');
+    assert.ok(/Very_good_boy|Very good boy|Very%20good%20boy/.test(card.payload)); assert.ok(/fireflies/.test(card.payload), 'the extras are live straight away');
+    assert.ok(!(await call('GET', '/api/requests', null, owner)).data.requests.some(x => x.item === 'plus'), 'no Profile Plus order');
+    console.log('profile plus included ok');
   } else console.log('(no Plus effect button found: skipped the Profile Plus step)');
 
   // ---- the dev side: Stock view, sell one, see who set what up

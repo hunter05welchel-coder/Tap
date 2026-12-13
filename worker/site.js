@@ -47,6 +47,7 @@ export function siteMixin(h) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer INTEGER NOT NULL, type TEXT NOT NULL, item TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL, sent_at INTEGER, cancelled_at INTEGER)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS team_slots (token TEXT PRIMARY KEY, team INTEGER NOT NULL, sort INTEGER NOT NULL, label TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL DEFAULT \'\', cover TEXT NOT NULL DEFAULT \'\', filled_at INTEGER, updated_at INTEGER, request_id INTEGER)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS team_slots_team ON team_slots (team, sort)');
+      this.sql.exec("UPDATE team_slots SET cover = 'sunset' WHERE cover = 'aurora'");   // the Aurora sticker is called Sunset now
       try { this.sql.exec('ALTER TABLE teams ADD COLUMN paid_claim_at INTEGER'); } catch (e) { /* already there: the buyer says they paid */ }
       // reviews: one per account, written once they have a tag; shown on the site only after the owner approves it
       this.sql.exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL UNIQUE, code TEXT, product TEXT NOT NULL DEFAULT \'\', stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'new\', reply TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, approved_at INTEGER)');

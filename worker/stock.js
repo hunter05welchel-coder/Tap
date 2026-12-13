@@ -8,6 +8,7 @@
 //   - after that, one free change in the first 30 days, then $5 a change (sent to us as an order);
 //   - Etchwell Plus: change any page, any time;
 //   - Profile Plus styles need Profile Plus for that page: paid once, kept for good. It's never part of a plan.
+//   - a stock tag comes with Profile Plus: it's on from the first tap, since the tag was paid for in person.
 //
 // Added to the Store (index.js) as methods. A card's state: '' (a normal card), 'stock' (written, asleep),
 // 'sold' (waiting for its first tap), 'claimed' (in someone's account, not set up yet).
@@ -28,6 +29,13 @@ export function stockMixin(h) {
     initStock() {
       for (const col of ["state TEXT NOT NULL DEFAULT ''", 'item TEXT', 'sold_at INTEGER', 'sold_by INTEGER', 'sale_id INTEGER', 'claimed_by INTEGER', 'claimed_at INTEGER', 'written_at INTEGER', 'sound_off INTEGER', 'lost_at INTEGER', "lost_note TEXT NOT NULL DEFAULT ''", 'alias_of TEXT', 'setup_at INTEGER', 'free_change_at INTEGER', 'plus_at INTEGER']) {
         try { this.sql.exec('ALTER TABLE cards ADD COLUMN ' + col); } catch (e) { /* already there */ }
+      }
+      // stock tags come with Profile Plus: switch it on for ones already in someone's account, and drop any unpaid
+      // Profile Plus they were asked to pay for (a paid one stays as it is, for us to sort out by hand)
+      const had = this.rows("SELECT code FROM cards WHERE plus_at IS NULL AND claimed_at IS NOT NULL");
+      if (had.length) {
+        this.sql.exec("UPDATE cards SET plus_at = claimed_at WHERE plus_at IS NULL AND claimed_at IS NOT NULL");
+        for (const x of had) this.sql.exec("UPDATE requests SET status = 'dismissed' WHERE card_code = ? AND item = 'plus' AND status IN ('new', 'doing') AND id NOT IN (SELECT request_id FROM sales WHERE paid = 1 AND request_id IS NOT NULL)", x.code);
       }
     },
     stockOut(c) {
@@ -162,7 +170,7 @@ export function stockMixin(h) {
         if (c.state === 'stock') return F(409, 'This tag hasn\'t been sold yet. Ask whoever sold it to you to finish the sale, then tap it again.');
         if (c.state !== 'sold') return F(409, 'This tag is already set up for someone else.');
         const now = Date.now();
-        this.sql.exec("UPDATE cards SET state = 'claimed', claimed_by = ?, claimed_at = ? WHERE code = ? AND state = 'sold'", me.id, now, c.code);
+        this.sql.exec("UPDATE cards SET state = 'claimed', claimed_by = ?, claimed_at = ?, plus_at = COALESCE(plus_at, ?) WHERE code = ? AND state = 'sold'", me.id, now, now, c.code);   // Profile Plus comes with it
         this.linkCard(c.code, me.id, 'owner');
         if (c.sale_id) this.sql.exec("UPDATE sales SET customer = ?, updated_at = ? WHERE id = ? AND customer = 'Walk-in'", me.name, now, c.sale_id);
         this.log(null, 'account', me.name + ' claimed stock tag ' + c.num + ' (' + this.productName(c.item) + ') and is setting it up', c.code);
@@ -201,6 +209,11 @@ export function stockMixin(h) {
         if (!to || to.code === c.code || to.state || to.alias_of || to.type !== c.type || !this.row("SELECT 1 AS x FROM owners WHERE code = ? AND customer = ? AND role IN ('owner', 'gift')", to.code, me.id)) return F(400, 'Pick one of your own pages of the same kind.');
         const now = Date.now();
         this.sql.exec("UPDATE cards SET alias_of = ?, name = ?, state = '', setup_at = ?, updated_at = ?, updated_by = 0 WHERE code = ?", to.code, to.name, now, now, c.code);
+        if (c.plus_at && !to.plus_at) {   // the Profile Plus that came with this tag goes to the page it opens
+          this.sql.exec('UPDATE cards SET plus_at = ? WHERE code = ?', now, to.code);
+          this.sql.exec('UPDATE cards SET plus_at = NULL WHERE code = ?', c.code);
+          this.sql.exec("UPDATE requests SET status = 'dismissed' WHERE card_code = ? AND item = 'plus' AND status IN ('new', 'doing') AND id NOT IN (SELECT request_id FROM sales WHERE paid = 1 AND request_id IS NOT NULL)", to.code);
+        }
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, 0, ?)', c.code, now, 'setup');
         this.log(null, 'card', me.name + ' set up ' + c.num + ' to open the same page as ' + to.num + ' (' + to.name + ')', c.code);
         this.notifyOwner('Stock tag set up', me.name + ' set up ' + c.num + ' to open ' + to.num + ' (' + to.name + ')', '/dev/#open=card:' + to.code);

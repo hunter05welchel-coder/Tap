@@ -16,7 +16,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
 
   // ---- products page: the sheet for each card-shaped product shows its set; nothing for a pet tag
   await p.goto(BASE + '/shop/');
-  const sets = { card: ['Onyx', 'Ivory', 'Slate', 'Aurora'], counterset: ['Counter', 'Café', 'Neon sign'], lifeline: ['Alert red', 'High-vis', 'Discreet'], fun: ['Holographic', 'Do not tap', 'Synthwave'] };
+  const sets = { card: ['Onyx', 'Ivory', 'Slate', 'Sunset'], counterset: ['Counter', 'Café', 'Neon sign'], lifeline: ['Alert red', 'High-vis', 'Discreet'], fun: ['Holographic', 'Do not tap', 'Synthwave'] };
   for (const [id, want] of Object.entries(sets)) {
     await p.click('[data-open="' + id + '"]'); await p.waitForSelector('#sheet.on .stk .stk-c');
     assert.deepStrictEqual(await names(), want, id);
@@ -67,9 +67,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('.stkhome [data-stk-tab="card"]'); await p.click('.stkhome [data-stk="ivory"]'); await viewerOn();
   assert.match(await p.innerText('.stk-v .stk-acts'), /Build a business card with Ivory[\s\S]*Build a social card with Ivory/);
   await p.click('.stk-v [data-stk-close].stk-x'); await viewerOff();
-  await p.click('.stkhome [data-stk="aurora"]'); await viewerOn();
-  await Promise.all([p.waitForURL(/type=s&item=card&cover=aurora/), p.click('.stk-v .stk-go:nth-child(2)')]);
-  await p.waitForSelector('#panel .stk'); assert.strictEqual(await p.getAttribute('#panel [data-stk="aurora"]', 'aria-pressed'), 'true');
+  await p.click('.stkhome [data-stk="sunset"]'); await viewerOn();
+  await Promise.all([p.waitForURL(/type=s&item=card&cover=sunset/), p.click('.stk-v .stk-go:nth-child(2)')]);
+  await p.waitForSelector('#panel .stk'); assert.strictEqual(await p.getAttribute('#panel [data-stk="sunset"]', 'aria-pressed'), 'true');
   assert.match(await p.innerText('#panel h2'), /Social card/);
   console.log('homepage ok');
   assert.deepStrictEqual(errors, []);

@@ -74,7 +74,7 @@ if (require.main === module) (async () => {
   assert.ok(!(await call('GET', '/api/card/' + biz.code, null, null, lee.cookie)).data.mine);
   assert.strictEqual((await call('GET', '/api/account/cards/' + biz.code, null, null, lee.cookie)).status, 404);
   let mine = (await call('GET', '/api/account/cards/' + biz.code, null, null, kim.cookie)).data.card;
-  assert.deepStrictEqual([mine.type, mine.payload, mine.rules.why, mine.rules.free, mine.rules.plusOk], ['b', '', 'setup', true, false]);
+  assert.deepStrictEqual([mine.type, mine.payload, mine.rules.why, mine.rules.free, mine.rules.plusOk], ['b', '', 'setup', true, true], 'a stock tag comes with Profile Plus');
   assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.find(x => x.num === biz.num).customer, 'Kim', 'a name typed at the sale is kept');
   // a half-set-up tag never gets stuck: taken out of the account, it waits for a first tap again; put in another account, it's theirs to finish
   const spare2 = (await call('POST', '/api/stock', { type: 'p', item: 'pettag' }, owner)).data.stock;
@@ -95,31 +95,23 @@ if (require.main === module) (async () => {
   assert.strictEqual((await call('GET', '/api/card/' + spare3.code)).data.blank, 'sold');
   console.log('claiming ok');
 
-  // ---- setting it up: her details go live; Plus styles need Profile Plus; her own photo
+  // ---- setting it up: her details go live, Plus styles included (it came with Profile Plus); her own photo
   const plain = K.encode('b', { name: 'Kim Park', title: 'Florist', phone: '555 010 4000', links: [], theme: 'c2' });
   const fancy = K.encode('b', { name: 'Kim Park', title: 'Florist', phone: '555 010 4000', links: [], theme: 'c2', fx: 'ef:dust|np:marble' });
   assert.ok(FL.isPlus('ef:dust|np:marble'));
   assert.strictEqual((await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: '' }, null, kim.cookie)).status, 400, 'empty details are refused');
   assert.strictEqual((await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: K.encode('p', { name: 'Rex' }) }, null, kim.cookie)).status, 400, 'the kind is fixed');
   r = await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: fancy }, null, kim.cookie);
-  assert.deepStrictEqual([r.status, r.data.need], [402, 'plus']);
-  r = await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: plain }, null, kim.cookie);
   assert.deepStrictEqual([r.status, r.data.was, r.data.card.state, r.data.card.rules.why], [200, 'setup', '', 'firstday']);
-  r = await call('GET', '/api/card/' + biz.code); assert.strictEqual(r.data.payload, plain);
+  r = await call('GET', '/api/card/' + biz.code); assert.strictEqual(r.data.payload, fancy, 'Plus styles live straight away, nothing to pay');
+  assert.ok(!(await call('GET', '/api/requests', null, owner)).data.requests.some(x => x.item === 'plus'), 'no Profile Plus order for a stock tag');
   assert.ok((await call('GET', '/api/cards', null, owner)).data.cards.some(c => c.code === biz.code), 'a normal card now');
   assert.ok((await call('GET', '/api/stock', null, owner)).data.setUp.some(c => c.code === biz.code), 'listed as set up by the customer');
   // changes on the first day are free
   const plain2 = plain.replace('Florist', 'Head florist');
   r = await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: plain2 }, null, kim.cookie); assert.strictEqual(r.data.was, 'firstday');
-  // Profile Plus for this page: an order with the styles attached; once it's paid the team puts it on in one tap
-  r = await call('POST', '/api/account/cards/' + biz.code + '/request', { kind: 'plus', name: 'Kim Park', payload: fancy }, null, kim.cookie);
-  assert.deepStrictEqual([r.status, r.data.price], [201, 500]);
-  let q = (await call('GET', '/api/requests', null, owner)).data.requests[0];
-  assert.deepStrictEqual([q.item, q.toApply, q.payload, q.account.name], ['plus', true, fancy, 'Kim Park']);
-  r = await call('POST', '/api/requests/' + q.id + '/apply', {}, dana); assert.strictEqual(r.data.request.status, 'done');
-  assert.strictEqual((await call('GET', '/api/card/' + biz.code)).data.payload, fancy);
-  assert.strictEqual((await call('POST', '/api/requests/' + q.id + '/apply', {}, dana)).status, 400, 'only once');
-  mine = (await call('GET', '/api/account/cards/' + biz.code, null, null, kim.cookie)).data.card; assert.strictEqual(mine.rules.plusOk, true, 'Plus styles are hers on this page now');
+  r = await call('PUT', '/api/account/cards/' + biz.code, { name: 'Kim Park', payload: fancy }, null, kim.cookie); assert.strictEqual(r.data.was, 'firstday');
+  let q;
   // her photo
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   let ph = await fetch(BASE + '/api/account/cards/' + biz.code + '/photo', { method: 'POST', headers: { 'content-type': 'image/png', cookie: kim.cookie }, body: png });
@@ -155,7 +147,18 @@ if (require.main === module) (async () => {
   const made = (await call('POST', '/api/cards', { type: 'p', name: 'Rex', payload: '~p~Rex~' }, owner)).data.card;
   const leeId = (await call('GET', '/api/account/me', null, null, lee.cookie)).data.me.id;
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: leeId, role: 'owner' }, owner);
-  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.strictEqual(mine.rules.why, 'firstday');
+  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.deepStrictEqual([mine.rules.why, mine.rules.plusOk], ['firstday', false]);
+  // Profile Plus for a page that doesn't have it: an order with the styles attached; once it's paid the team puts it on in one tap
+  const rexFancy = K.encode('p', { name: 'Rex', fx: 'ef:dust|np:marble' });
+  r = await call('PUT', '/api/account/cards/' + made.code, { name: 'Rex', payload: rexFancy }, null, lee.cookie); assert.deepStrictEqual([r.status, r.data.need], [402, 'plus']);
+  r = await call('POST', '/api/account/cards/' + made.code + '/request', { kind: 'plus', name: 'Rex', payload: rexFancy }, null, lee.cookie);
+  assert.deepStrictEqual([r.status, r.data.price], [201, 500]);
+  q = (await call('GET', '/api/requests', null, owner)).data.requests[0];
+  assert.deepStrictEqual([q.item, q.toApply, q.payload, q.account.name], ['plus', true, rexFancy, 'Lee Ray']);
+  r = await call('POST', '/api/requests/' + q.id + '/apply', {}, dana); assert.strictEqual(r.data.request.status, 'done');
+  assert.strictEqual((await call('GET', '/api/card/' + made.code)).data.payload, rexFancy);
+  assert.strictEqual((await call('POST', '/api/requests/' + q.id + '/apply', {}, dana)).status, 400, 'only once');
+  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.strictEqual(mine.rules.plusOk, true, 'Plus styles are his on this page now');
   // a shared tag can't be changed by the person it's shared with
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: (await call('GET', '/api/account/me', null, null, kim.cookie)).data.me.id, role: 'shared' }, owner);
   assert.strictEqual((await call('GET', '/api/account/cards/' + made.code, null, null, kim.cookie)).status, 404);
