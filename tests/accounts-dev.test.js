@@ -3,6 +3,7 @@
 const assert = require('assert');
 const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://127.0.0.1:8787';
+const S = require('./stock.test.js');   // its call() also takes a cookie
 async function call(method, path, body, key, ip) {
   const h = { 'content-type': 'application/json' }; if (key) h.authorization = 'Bearer ' + key; if (ip) h['cf-connecting-ip'] = ip;
   const r = await fetch(BASE + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
@@ -87,6 +88,19 @@ async function call(method, path, body, key, ip) {
   // from the card's side, the email box suggests accounts
   await p.click('[data-view="cards"]'); await p.click('[data-open="card:' + biscuit.code + '"]');
   assert.deepStrictEqual(await p.$$eval('#own-emails option', o => o.map(x => x.value).sort()), ['ann@example.com', 'kim@example.com']);
+  // an order and the tag made from it point at each other, so it's clear they're the same card
+  {
+    const rv = await S.call('POST', '/api/account/signup', { name: 'Riley Welchel', email: 'riley@example.com', password: 'riley-welchel-26' }, null, null, '10.8.8.8');
+    const rq = (await S.call('POST', '/api/requests', { type: 's', name: 'riley', payload: S.K.encode('s', { name: 'riley', links: [{ net: 'ig', v: 'riley' }] }), item: 'card', contact: { name: 'Riley', email: 'riley@example.com' } }, null, rv.cookie, '10.8.8.8')).data;
+    const made = (await S.call('POST', '/api/cards', { type: 's', name: 'riley', payload: S.K.encode('s', { name: 'riley', links: [{ net: 'ig', v: 'riley' }] }) }, owner)).data.card;
+    const rid = (await S.call('GET', '/api/requests', null, owner)).data.requests.find(r => r.name === 'riley').id;
+    await S.call('POST', '/api/requests/' + rid, { status: 'done', cardCode: made.code }, owner);
+    const cid = (await S.call('GET', '/api/account/me', null, null, rv.cookie)).data.me.id;
+    await p.evaluate(id => { location.hash = 'open=cust:' + id; }, cid);
+    await p.waitForFunction(n => document.body.innerText.includes(n + ' · Theirs · made from R-'), made.num);
+    await p.waitForFunction(n => new RegExp('Done · its tag is ' + n).test(document.body.innerText), made.num);
+    assert.match(await p.innerText('#detail'), /What they asked for and paid for\. Once made, the card itself is under Tags\./);
+  }
   await browser.close();
   assert.deepStrictEqual(errors, [], 'no page errors');
   console.log('account fixing pages ok');
