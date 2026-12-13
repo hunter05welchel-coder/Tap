@@ -219,6 +219,7 @@ export const accountMixin = {
       this.sql.exec('INSERT INTO taplog (code, at) VALUES (?, ?)', code, now);
       this.sql.exec('DELETE FROM taplog WHERE code = ? AND id NOT IN (SELECT id FROM taplog WHERE code = ? ORDER BY id DESC LIMIT 200)', code, code);
     }
+    this.deliveredByTap(code, viewer);
     const watched = !!ALERT_TYPES[card.type] && !!this.row('SELECT 1 AS x FROM owners WHERE code = ?', code);
     if (watched && !own && !this.limited('alert:' + code, 1, 3 * 60000)) {
       const name = card.name || 'your tag';

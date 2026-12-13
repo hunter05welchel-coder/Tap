@@ -59,6 +59,13 @@ function coverFor(type, item, on, wanted, founder) {
   if (founder && g === 'card' && (wanted === 'founder' || !wanted)) return 'founder';   // the owner's own design, offered to nobody else
   return COVER_GROUPS[g].includes(wanted) ? wanted : COVER_GROUPS[g].includes(COVER_DEFAULT[type]) ? COVER_DEFAULT[type] : COVER_GROUPS[g][0];
 }
+// The next 8am in Daytona Beach (New York time, daylight saving included), for the morning job.
+function nextMorning(now) {
+  const hourNY = t => Number(new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false })) % 24;
+  let t = Math.ceil((now + 60000) / 3600000) * 3600000;
+  for (let i = 0; i < 30 && hourNY(t) !== 8; i++) t += 3600000;
+  return t + 2 * 60000;   // a couple of minutes past, so it never runs twice in one hour
+}
 // Things a free card can't be: changes, Profile Plus and plans
 const NOT_FREE = new Set(['change', 'plus', 'plusyear', 'plusmonth', 'shopyear', 'shopmonth', 'careyear', 'caremonth']);
 const DEFAULT_COVER_SITE = 'https://vinyldisorder.com/products/custom-credit-card-covers';
@@ -178,10 +185,15 @@ export class Store extends DurableObject {
     try { this.sql.exec('ALTER TABLE requests ADD COLUMN team INTEGER'); } catch (e) { /* already there: one card of a team order */ }
     for (const col of ['paid_claim_at INTEGER', 'paid_claim_method TEXT']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: the customer says they paid */ }
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN pay_id TEXT'); } catch (e) { /* already there: the payment this sale came from, so it's never counted twice */ }
+    for (const col of ['ship_to TEXT', 'ship_cents INTEGER', 'shipped_at INTEGER', 'carrier TEXT', 'tracking TEXT']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: shipping */ }
+    for (const col of ['delivered_at INTEGER', 'delivered_how TEXT']) try { this.sql.exec('ALTER TABLE sales ADD COLUMN ' + col); } catch (e) { /* already there: when (and how) it reached the customer */ }
+    // every morning: the owner's summary, and review asks a few days after delivery
+    ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(nextMorning(Date.now())); });
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
     this.initStock();
     this.initSite();
+    try { this.sql.exec('ALTER TABLE customers ADD COLUMN review_asked_at INTEGER'); } catch (e) { /* already there: asked once for a review */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
     // cards already made from a free card with Profile Plus get their Plus (it used to need Plus extras in the order)
@@ -233,6 +245,47 @@ export class Store extends DurableObject {
     const due = r.price - (r.credit_off || 0) + plus - (r.code_off || 0);
     return due > 0 ? due : null;
   }
+  async alarm() {
+    try { await this.daily(Date.now()); } finally { await this.ctx.storage.setAlarm(nextMorning(Date.now())); }
+  }
+  // The morning job: review asks a few days after delivery, then the owner's summary (only if there's something in it).
+  async daily(now) {
+    const DAYMS = 86400000, asked = [];
+    for (const x of this.rows("SELECT s.id, s.card_code, s.delivered_at FROM sales s WHERE s.status = 'done' AND s.delivered_at IS NOT NULL AND s.delivered_at < ? AND s.delivered_at > ? AND s.card_code IS NOT NULL", now - 3 * DAYMS, now - 21 * DAYMS)) {
+      const c = this.row("SELECT c.* FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role IN ('owner', 'gift') ORDER BY o.role = 'owner' DESC LIMIT 1", x.card_code);
+      if (!c || c.review_asked_at || c.id === this.ownerAccount() || this.row('SELECT 1 AS y FROM reviews WHERE customer = ?', c.id) || asked.includes(c.id)) continue;
+      this.sql.exec('UPDATE customers SET review_asked_at = ? WHERE id = ?', now, c.id); asked.push(c.id);
+      await this.tell(c, 'How\'s your Etchwell tag?', 'If you have a minute, tell other people what it\'s like. A sentence or two is plenty, and it helps a small shop a lot.', '/account/#review');
+    }
+    const s = this.morningSummary();
+    if (s) this.notifyOwner(s.title, s.body, '/dev/');
+    return { asked: asked.length, summary: s };
+  }
+  morningSummary() {
+    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), parts = [];
+    const make = (this.row("SELECT COUNT(*) AS n FROM requests WHERE status IN ('new', 'doing') AND item NOT IN ('change', 'plus')") || {}).n;
+    const changes = (this.row("SELECT COUNT(*) AS n FROM requests WHERE status IN ('new', 'doing') AND item IN ('change', 'plus')") || {}).n;
+    const unpaid = this.row('SELECT COUNT(*) AS n, COALESCE(SUM(price), 0) AS c FROM sales WHERE paid = 0') || {};
+    const claims = this.pendingClaims().length, msgs = (this.row('SELECT COUNT(*) AS n FROM messages WHERE done_at IS NULL') || {}).n;
+    const reviews = (this.row("SELECT COUNT(*) AS n FROM reviews WHERE status = 'new'") || {}).n, ship = (this.row("SELECT COUNT(*) AS n FROM requests WHERE ship_to IS NOT NULL AND status = 'done' AND shipped_at IS NULL") || {}).n || 0;
+    if (claims) parts.push(claims + (claims === 1 ? ' payment' : ' payments') + ' to check');
+    if (make) parts.push(make + (make === 1 ? ' order' : ' orders') + ' to make');
+    if (ship) parts.push(ship + ' to ship');
+    if (changes) parts.push(changes + (changes === 1 ? ' change' : ' changes') + ' waiting');
+    if (unpaid.n) parts.push(unpaid.n + ' unpaid (' + money(unpaid.c) + ')');
+    if (msgs) parts.push(msgs + (msgs === 1 ? ' message' : ' messages') + ' to answer');
+    if (reviews) parts.push(reviews + (reviews === 1 ? ' review' : ' reviews') + ' to read');
+    if (!parts.length) return null;
+    return { title: 'Good morning: ' + parts[0], body: parts.join(' · ') + '.' };
+  }
+  // The first tap of a made tag, by anyone but you and not right after you wrote it: it's with the customer now.
+  deliveredByTap(code, viewer) {
+    const x = this.row("SELECT * FROM sales WHERE card_code = ? AND status = 'made' ORDER BY id DESC", code);
+    if (!x || (viewer && viewer.id === this.ownerAccount()) || Date.now() - (x.made_at || 0) < 30 * 60000) return;
+    const now = Date.now();
+    this.sql.exec("UPDATE sales SET status = 'done', delivered_at = ?, delivered_how = 'tap', updated_at = ? WHERE id = ?", now, now, x.id);
+    this.log(null, 'sale', 'Order ' + x.num + ' (' + x.customer + ') delivered: its first tap', 'S' + x.id);
+  }
   // A sale recorded before its tag was made gets the tag once it's written: its number, and made.
   saleGetsCard(requestId, code) {
     const x = this.row('SELECT * FROM sales WHERE request_id = ? ORDER BY id DESC', requestId), card = this.row('SELECT code, num FROM cards WHERE code = ?', code);
@@ -264,9 +317,13 @@ export class Store extends DurableObject {
     try {
       // ---- public: anyone who taps a card
       if (method === 'GET' && path === '/api/health') return json({ ok: true, ready: !!this.row('SELECT id FROM people LIMIT 1') });
+      if (this.env.TEST_CLOCK === '1' && method === 'POST' && path === '/api/test/daily') {   // local tests only: run the morning job as if it were N days from now
+        body = await readJson() || {}; return json(await this.daily(Date.now() + Math.round(Number(body.days || 0) * 86400000)));
+      }
       if (this.env.TEST_CLOCK === '1' && method === 'POST' && path === '/api/test/age') {   // local tests only: make a card older
         body = await readJson(); const d = Math.round(Number(body.days) * 86400000);
-        this.sql.exec('UPDATE cards SET created_at = created_at - ?, setup_at = setup_at - ? WHERE code = ?', d, d, String(body.code));
+        if (body.sale) this.sql.exec('UPDATE sales SET made_at = made_at - ?, delivered_at = delivered_at - ? WHERE id = ?', d, d, Number(body.sale));
+        else this.sql.exec('UPDATE cards SET created_at = created_at - ?, setup_at = setup_at - ? WHERE code = ?', d, d, String(body.code));
         return json({ ok: true });
       }
       let m = /^\/api\/card\/(.*)$/.exec(path);
@@ -284,7 +341,8 @@ export class Store extends DurableObject {
           const viewer = c.state === 'claimed' ? await this.customer(request) : null;
           return json({ blank: c.state, type: c.type, item: c.item || '', itemName: c.item ? this.productName(c.item) : '', mine: !!viewer && viewer.id === c.claimed_by });
         }
-        const tap = await this.tapped(request, m[1], c);   // counted for the owner, and a lost alert for pet and if-found tags
+        // counted for the owner, and a lost alert for pet and if-found tags; Tagsmith opening a card (with your key) isn't a tap
+        const tap = (await this.whoIs(request)) ? { found: false } : await this.tapped(request, m[1], c);
         const save = await this.saveState(request, m[1], c.type);
         return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}, c.lost_at ? { lost: { note: c.lost_note } } : {}));
       }
@@ -703,6 +761,8 @@ export class Store extends DurableObject {
           if (typeof f === 'string') return fail(400, f);
           const paidAt = f.paid ? (x.paid ? x.paid_at : now) : null, madeAt = f.status === 'todo' ? null : (x.made_at || now);
           this.sql.exec('UPDATE sales SET product = ?, qty = ?, price = ?, customer = ?, paid = ?, paid_at = ?, method = ?, status = ?, note = ?, made_at = ?, updated_at = ? WHERE id = ?', f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, paidAt, f.method, f.status, f.note, madeAt, now, x.id);
+          if (f.status === 'done' && x.status !== 'done') this.sql.exec("UPDATE sales SET delivered_at = COALESCE(delivered_at, ?), delivered_how = COALESCE(delivered_how, 'marked') WHERE id = ?", now, x.id);
+          if (f.status !== 'done' && x.status === 'done') this.sql.exec('UPDATE sales SET delivered_at = NULL, delivered_how = NULL WHERE id = ?', x.id);
           if (f.paid && !x.paid) { this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') marked paid', 'S' + x.id); this.later(this.sendReceipt(x.id)); if (x.request_id) this.rewardReferral(x.request_id); }
           else if (f.status !== x.status) this.log(me.id, 'sale', 'Order ' + x.num + ' (' + f.customer + ') is now ' + { todo: 'to make', made: 'made', done: 'delivered' }[f.status], 'S' + x.id);
           else this.log(me.id, 'sale', 'Updated order ' + x.num + ' (' + f.customer + ')', 'S' + x.id);
