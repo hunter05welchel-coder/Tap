@@ -29,6 +29,8 @@ const KEY = 'sk_test_' + 'Ab3dE6gH9jK2mN5pQ8sT1vW4';
     // wrong keys say why
     await p.fill('#st-key', 'pk_live_123'); await p.click('[data-stripeconnect]'); await p.waitForSelector('#st-err:not([hidden])');
     assert.match(await p.innerText('#st-err'), /That's the Publishable key/);
+    await p.fill('#st-key', 'sk_live_...wXyZ'); await p.click('[data-stripeconnect]'); await p.waitForFunction(() => /hidden version of the key/.test(document.getElementById('st-err').textContent));
+    assert.strictEqual(await p.getAttribute('#st-key', 'type'), 'text', 'what you paste stays readable');
     await p.fill('#st-key', 'hello'); await p.click('[data-stripeconnect]'); await p.waitForFunction(() => /doesn't look like a Stripe secret key/.test(document.getElementById('st-err').textContent));
     await p.fill('#st-key', 'sk_test_bad4567890123456789012'); await p.click('[data-stripeconnect]');
     await p.waitForFunction(() => /didn't accept that key/.test(document.getElementById('st-err').textContent));

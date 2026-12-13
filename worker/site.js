@@ -213,7 +213,7 @@ export function siteMixin(h) {
       // a paste can carry spaces, line breaks or invisible characters, or a word or two around the key: keep just the key.
       // Stripe itself says whether it's good.
       const clean = String(key || '').replace(/[\s\u00A0\u200B-\u200D\u2060\uFEFF]/g, ''), found = /(?:sk|rk)_[A-Za-z0-9_]{16,}/.exec(clean);
-      if (!found) return { error: /pk_(live|test)_/.test(clean) ? 'That\'s the Publishable key. Copy the Secret key instead: it starts with sk_live_.' : /whsec_/.test(clean) ? 'That\'s a webhook signing secret. Copy the Secret key from API keys instead: it starts with sk_live_.' : 'That doesn\'t look like a Stripe secret key. It starts with sk_live_ and is quite long. Copy the whole thing.' };
+      if (!found) return { error: /(sk|rk)_(live|test)_[^A-Za-z0-9]*(\.\.\.|…|•|\*)/.test(clean) || /(sk|rk)_(live|test)_.{0,12}$/.test(clean) ? 'That\'s the hidden version of the key (Stripe shows the middle as dots). Stripe only shows the whole secret key once: on API keys, tap Create secret key, then copy it straight away.' : /pk_(live|test)_/.test(clean) ? 'That\'s the Publishable key. Copy the Secret key instead: it starts with sk_live_.' : /whsec_/.test(clean) ? 'That\'s a webhook signing secret. Copy the Secret key from API keys instead: it starts with sk_live_.' : 'That doesn\'t look like a Stripe secret key. It starts with sk_live_ and is quite long. Copy the whole thing.' };
       key = found[0];
       let a; try { a = await this.stripe('GET', '/v1/account', null, key); } catch (e) { return { error: 'Stripe didn\'t accept that key: ' + e.message }; }
       const site = (this.env.SITE || 'https://etchwelltap.com').replace(/\/$/, ''), old = this.setting('stripeHookId', '');

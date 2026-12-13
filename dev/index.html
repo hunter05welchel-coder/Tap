@@ -1185,7 +1185,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<ol class="small ststeps"><li>Make a Stripe account and finish <b>Activate payments</b> (your details and the bank account for payouts). <a href="https://dashboard.stripe.com/register" target="_blank" rel="noopener">Open Stripe</a></li>'
       + '<li>Copy your <b>Secret key</b>: on the API keys page, tap <b>Reveal</b> next to it, then copy. <a href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener">Open API keys</a></li>'
       + '<li>Paste it here and tap Connect. We set up the rest.</li></ol>'
-      + '<label for="st-key">Secret key</label><input type="password" id="st-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk_live_…">'
+      + '<label for="st-key">Secret key</label><input type="text" id="st-key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" data-lpignore="true" placeholder="sk_live_…">'
       + '<div class="err" id="st-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="button" data-stripeconnect="1">Connect Stripe</button></div>';
     var w = x.wallets, wl = w ? [w.apple ? 'Apple Pay' : '', w.google ? 'Google Pay' : '', w.cashapp ? 'Cash App Pay' : ''].filter(Boolean) : [];
     return '<p class="small"><b>' + esc(x.name || 'Stripe') + '</b> · ' + (x.live ? 'live' : 'test mode, no real money') + ' · key ending ' + esc(x.keyEnd || '') + '</p>'
