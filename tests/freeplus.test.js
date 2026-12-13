@@ -53,6 +53,18 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   assert.strictEqual((await call('POST', '/api/account/cards/' + y.code + '/plus', {}, null, sis.cookie)).status, 200);
   assert.strictEqual((await call('GET', '/api/requests', null, owner)).data.requests.find(r => r.ref === q.data.ref).status, 'dismissed');
   console.log('earlier $5 request taken away ok');
+  // ---- a free card with Profile Plus used on an order with no extras picked: the card made from it still has Plus
+  assert.strictEqual((await call('POST', '/api/customers/' + sid + '/credits', { note: 'Third', plus: true }, owner)).status, 200);
+  const plain = K.encode('s', { name: 'riley', links: [{ net: 'ig', v: 'riley' }] });
+  const o = await call('POST', '/api/requests', { type: 's', name: 'riley', payload: plain, item: 'card', useCredit: true, contact: { name: 'Ava', email: 'ava@example.com' } }, null, sis.cookie, '10.9.0.1');
+  assert.strictEqual(o.status, 201, JSON.stringify(o.data));
+  const madeCard = (await call('POST', '/api/cards', { type: 's', name: 'riley', payload: plain }, owner)).data.card;
+  const oid = (await call('GET', '/api/requests', null, owner)).data.requests.find(r => r.ref === o.data.ref).id;
+  await call('POST', '/api/requests/' + oid, { status: 'done', cardCode: madeCard.code }, owner);
+  const rules = (await call('GET', '/api/account/cards/' + madeCard.code, null, null, sis.cookie)).data.card.rules;
+  assert.strictEqual(rules.plusOk, true, 'Plus comes with the free card');
+  assert.strictEqual((await call('PUT', '/api/account/cards/' + madeCard.code, { name: 'riley', payload: K.encode('s', { name: 'riley', links: [{ net: 'ig', v: 'riley' }], fx: 'bn:m-rain|fr:gold' }) }, null, sis.cookie)).status, 200, 'she can add Plus extras herself');
+  console.log('free plus card order ok');
   assert.deepStrictEqual(errors, []);
   console.log('freeplus ok');
   await b.close();

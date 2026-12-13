@@ -168,6 +168,8 @@ export class Store extends DurableObject {
     this.initStock();
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
+    // cards already made from a free card with Profile Plus get their Plus (it used to need Plus extras in the order)
+    try { this.sql.exec("UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE plus_at IS NULL AND code IN (SELECT r.card_code FROM requests r JOIN credits x ON x.id = r.credit WHERE x.with_plus = 1 AND r.card_code IS NOT NULL AND r.item <> 'change')", Date.now()); } catch (e) { }
   }
 
   rows(query, ...args) { return this.sql.exec(query, ...args).toArray(); }
@@ -490,7 +492,8 @@ export class Store extends DurableObject {
           else this.sql.exec('UPDATE requests SET credit = NULL WHERE id = ?', r.id);
         }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
-        if (code && r.item !== 'change' && isPlus(r.type, r.payload)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // the tag joins the account it was ordered from
+        const plusCredit = r.credit && (this.row('SELECT with_plus FROM credits WHERE id = ?', r.credit) || {}).with_plus;   // a free card with Profile Plus: that card has Plus even if they picked no extras yet
+        if (code && r.item !== 'change' && (isPlus(r.type, r.payload) || plusCredit)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // the tag joins the account it was ordered from
         if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
