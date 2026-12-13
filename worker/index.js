@@ -176,6 +176,8 @@ export class Store extends DurableObject {
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN client_id TEXT'); } catch (e) { /* already there: Tagsmith's own id for a sale, so a retry on bad signal can't record it twice */ }
     for (const col of ['code TEXT', 'code_off INTEGER']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: a discount code on the order */ }
     try { this.sql.exec('ALTER TABLE requests ADD COLUMN team INTEGER'); } catch (e) { /* already there: one card of a team order */ }
+    for (const col of ['paid_claim_at INTEGER', 'paid_claim_method TEXT']) try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there: the customer says they paid */ }
+    try { this.sql.exec('ALTER TABLE sales ADD COLUMN pay_id TEXT'); } catch (e) { /* already there: the payment this sale came from, so it's never counted twice */ }
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
     this.initStock();
@@ -231,11 +233,21 @@ export class Store extends DurableObject {
     const due = r.price - (r.credit_off || 0) + plus - (r.code_off || 0);
     return due > 0 ? due : null;
   }
+  // A sale recorded before its tag was made gets the tag once it's written: its number, and made.
+  saleGetsCard(requestId, code) {
+    const x = this.row('SELECT * FROM sales WHERE request_id = ? ORDER BY id DESC', requestId), card = this.row('SELECT code, num FROM cards WHERE code = ?', code);
+    if (!x || !card || (x.card_code && x.card_code !== code)) return;
+    const now = Date.now();
+    this.sql.exec("UPDATE sales SET card_code = ?, num = ?, status = CASE WHEN status = 'todo' THEN 'made' ELSE status END, made_at = COALESCE(made_at, ?), updated_at = ? WHERE id = ?", code, card.num, now, now, x.id);
+  }
   requestOut(r) {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
       account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0, code: r.code || '', codeOff: r.code_off || 0, freePlus: !!r.credit_plus, toApply: ['change', 'plus'].includes(r.item) && !!r.card_code && r.price != null && r.status !== 'done' && !!this.row('SELECT code FROM cards WHERE code = ?', r.card_code),
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null,
+      paidClaim: r.paid_claim_at ? { at: r.paid_claim_at, method: r.paid_claim_method || 'cashapp' } : null,
+      due: this.orderDue(r),
+      paid: this.orderPaid(r), paidSale: (x => x ? { price: x.price, method: x.method || '' } : null)(this.row('SELECT price, method FROM sales WHERE request_id = ? AND paid = 1 ORDER BY id DESC', r.id)),
       team: r.team ? (t => t ? { id: t.id, ref: this.teamRef(t.id), name: t.name, size: (this.row("SELECT COUNT(*) AS n FROM requests WHERE team = ? AND status != 'dismissed'", t.id) || {}).n } : null)(this.row('SELECT id, name FROM teams WHERE id = ?', r.team)) : null };
   }
 
@@ -532,6 +544,7 @@ export class Store extends DurableObject {
           else this.sql.exec('UPDATE requests SET credit = NULL WHERE id = ?', r.id);
         }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
+        if (code && r.item !== 'change' && r.item !== 'plus') this.saleGetsCard(r.id, code);   // paid before it was made (online, or confirmed): that sale now has its tag
         const plusCredit = r.credit && (this.row('SELECT with_plus FROM credits WHERE id = ?', r.credit) || {}).with_plus;   // a free card with Profile Plus: that card has Plus even if they picked no extras yet
         if (code && r.item !== 'change' && (isPlus(r.type, r.payload) || plusCredit)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // the tag joins the account it was ordered from
         if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
@@ -663,6 +676,15 @@ export class Store extends DurableObject {
         if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
         const share = owner ? 100 : this.settings().share;
         const reqId = Number.isInteger(body.requestId) && this.row('SELECT id FROM requests WHERE id = ?', body.requestId) ? body.requestId : null;
+        // The order already has a sale (paid online, or a payment confirmed before it was made): this is the same sale, not a second one.
+        const had = reqId && this.row('SELECT * FROM sales WHERE request_id = ? ORDER BY id DESC', reqId);
+        if (had && (!had.card_code || (card && had.card_code === card.code))) {
+          if (card) this.saleGetsCard(reqId, card.code);
+          if (f.paid && !had.paid) this.sql.exec('UPDATE sales SET paid = 1, paid_at = ?, method = ?, price = CASE WHEN price > 0 THEN price ELSE ? END, updated_at = ? WHERE id = ?', now, f.method, f.price, now, had.id);
+          const y = this.row('SELECT * FROM sales WHERE id = ?', had.id);
+          if (y.paid && !had.paid) { this.later(this.sendReceipt(y.id)); this.rewardReferral(reqId); }
+          return json({ sale: this.saleOut(y), linked: true });
+        }
         this.sql.exec('INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           num, card ? card.code : null, f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, f.paid ? now : null, f.method, f.status, f.note, me.id, share, reqId, '[]', now, f.status === 'todo' ? null : now, now, clientId);
         const x = this.row('SELECT * FROM sales WHERE id = last_insert_rowid()');

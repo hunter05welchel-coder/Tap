@@ -517,8 +517,18 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // Paying: by card on Stripe's page when it's switched on, or Cash App with the amount filled in.
   function payBox(ref, cents, also) {
     var cash = '<a class="btn ' + (SITE.payOnline ? 'line' : 'gold') + '" href="' + payLink(cents) + '" target="_blank" rel="noopener">Pay ' + money(cents) + ' with Cash App</a>';
+    if ((S.claimed || {})[ref]) return '<div class="paybox"><p class="sub" role="status"><b>Thanks.</b> We\'re checking your payment for ' + esc(ref) + ' and will let you know once it\'s confirmed.</p></div>';
+    var told = '<button class="btn quiet small" type="button" data-act="ipaid" data-ref="' + esc(ref) + '">I\'ve paid by Cash App</button>';
     return '<div class="paybox">' + (SITE.payOnline ? '<button class="btn gold" type="button" data-act="paycard" data-ref="' + esc(ref) + '">Pay ' + money(cents) + ' by card</button><p class="sub">Card, Apple Pay, Google Pay or Cash App Pay, on Stripe\'s secure page.</p>' + cash + '<p class="sub">With Cash App, put ' + esc(ref) + ' in the note.' + also + '</p>'
-      : cash + '<p class="sub">Put ' + esc(ref) + ' in the note.' + also + '</p>') + '</div>';
+      : cash + '<p class="sub">Put ' + esc(ref) + ' in the note.' + also + '</p>') + told + '</div>';
+  }
+  // "I've paid": tells us to check Cash App; it only counts as paid once we've confirmed it
+  function iPaid(ref, btn) {
+    var claims = []; try { claims = JSON.parse(localStorage.getItem('ew.claims') || '[]'); } catch (e) { }
+    btn.disabled = true;
+    fetch('/api/paid-claim', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ ref: ref, claims: claims }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t go through. Try again.'); }); })
+      .then(function () { S.claimed = S.claimed || {}; S.claimed[ref] = Date.now(); save(); render(); }, function (e) { btn.disabled = false; errMsg = e.message; render(); });
   }
   function payCard(ref, btn) {
     var claims = []; try { claims = JSON.parse(localStorage.getItem('ew.claims') || '[]'); } catch (e) { }
@@ -937,6 +947,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (b.dataset.song) { var sg = songCache[b.dataset.song]; setFx('au', 'a.' + b.dataset.song); stopTest(); render(); if (sg) refocus('#songpick .btn.gold'); return; }
     if (b.dataset.play) { playTest(b); return; }
     if (b.dataset.act === 'paycard') return payCard(b.dataset.ref, b);
+    if (b.dataset.act === 'ipaid') return iPaid(b.dataset.ref, b);
     if (b.dataset.act === 'codeon') { S.code = ((document.getElementById('f-code') || {}).value || '').trim().toUpperCase(); if (!S.code) { S.codeErr = 'Type the code first.'; return render(); } b.disabled = true; return checkCode(); }
     if (b.dataset.act === 'codeoff') { if (S.code === (function () { try { return localStorage.getItem('ew.ref'); } catch (e) { return ''; } })()) try { localStorage.removeItem('ew.ref'); } catch (e) { } S.code = ''; S.codeInfo = null; S.codeErr = ''; save(); return render(); }
     if (b.dataset.act === 'notifyback') {

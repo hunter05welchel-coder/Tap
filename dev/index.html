@@ -254,6 +254,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
 .msgbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-color: var(--line); } .msgbox b { display: block; color: var(--gold-2); }
 .msgbody { white-space: pre-wrap; }
+.claimpop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: end center; padding: 16px; background: rgba(5, 5, 6, .72); backdrop-filter: blur(6px); animation: cpIn .25s ease both; }
+.claimpop .cp-in { width: min(100%, 460px); padding: 20px 18px 16px; border: 1px solid rgba(231, 198, 109, .45); border-radius: 18px; background: #17150f; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.claimpop h2 { margin: 0 0 8px; font-size: 22px; }
+.claimpop p { margin: 0 0 8px; }
+.claimpop .acts { margin-top: 12px; }
+@media (min-width: 700px) { .claimpop { place-items: center; } }
+@keyframes cpIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .claimpop { animation: none; } }
 .ststeps { margin: 6px 0 4px; padding-left: 20px; } .ststeps li { margin: 6px 0; } .ststeps a { white-space: nowrap; }
 .rstars { display: inline-flex; gap: 2px; } .rstars svg { width: 18px; height: 18px; fill: none; stroke: #e7c66d; stroke-width: 1.6; stroke-linejoin: round; } .rstars svg.on { fill: #e7c66d; }
 .row.unread b::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--gold); vertical-align: middle; }
@@ -406,9 +414,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   }
   window.addEventListener('hashchange', applyHash);
   function load() {
-    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 }), api('GET', '/api/reviews/all').catch(function () { return { reviews: [] }; }), owner() ? api('GET', '/api/stripe/status').catch(function () { return { connected: false }; }) : Promise.resolve(null)];
+    var calls = [api('GET', '/api/requests'), api('GET', '/api/sales'), api('GET', '/api/cards'), api('GET', '/api/money'), api('GET', '/api/activity'), api('GET', '/api/settings'), owner() ? api('GET', '/api/people') : Promise.resolve({ people: [] }), api('GET', '/api/customers').catch(function () { return { customers: [] }; }), api('GET', '/api/stock').catch(function () { return { stock: [], setUp: [] }; }), api('GET', '/api/live').catch(function () { return { count: 0, pages: [], waiting: 0 }; }), api('GET', '/api/faqs').catch(function () { return { faqs: [] }; }), api('GET', '/api/messages').catch(function () { return { messages: [] }; }), owner() ? api('GET', '/api/codes').catch(function () { return { codes: [], referralOff: 500 }; }) : Promise.resolve({ codes: [], referralOff: 500 }), api('GET', '/api/reviews/all').catch(function () { return { reviews: [] }; }), owner() ? api('GET', '/api/stripe/status').catch(function () { return { connected: false }; }) : Promise.resolve(null), api('GET', '/api/paid-claims').catch(function () { return { claims: [] }; })];
     return Promise.all(calls).then(function (r) {
-      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [], stripe: r[14] };
+      S.d = { requests: r[0].requests, sales: r[1].sales, cards: r[2].cards, money: r[3], activity: r[4].activity, settings: r[5], people: r[6].people, customers: r[7].customers || [], stock: r[8].stock || [], setUp: r[8].setUp || [], live: r[9], faqs: r[10].faqs || [], messages: r[11].messages || [], codes: r[12].codes || [], referralOff: r[12].referralOff || 500, reviews: r[13].reviews || [], stripe: r[14], claims: r[15].claims || [] };
       S.err = ''; render(); applyHash();
       if (S.pendingOpen) { var po = S.pendingOpen; S.pendingOpen = null; openDetail(po); }
     }).catch(fail);
@@ -472,6 +480,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     v.innerHTML = '<div class="vt">' + esc(find(VIEWS_ALL.map(function (x) { return { k: x[0], n: x[1] }; }), 'k', S.view).n) + '</div>' + (S.err ? '<div class="err" role="alert">' + esc(S.err) + '</div>' : '') + VIEWS[S.view]();
     if (!S.anim) $('main').scrollTop = scrollKeep;
     renderDetail();
+    claimPop();
     requestAnimationFrame(placeInd);
     if (S.anim) countUp();
     S.anim = false;
@@ -533,6 +542,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (S.d.settings.ordering === false) html = '<div class="box pausebox"><b>Ordering is paused</b><span class="small">People can build cards but can\'t send them.' + (S.d.live.waiting ? ' ' + S.d.live.waiting + (S.d.live.waiting === 1 ? ' person is' : ' people are') + ' waiting for an email when it opens.' : '') + '</span>' + (owner() ? '<div class="acts"><button class="btn gold" type="button" data-ordering="on">Open ordering</button></div>' : '') + '</div>' + html;
     var unread = (S.d.messages || []).filter(function (x) { return !x.doneAt; });
     if (unread.length) html += '<button class="box msgbox" type="button" data-goto="inbox:"><b>' + unread.length + (unread.length === 1 ? ' message' : ' messages') + ' to answer</b><span class="small">' + esc(unread.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + ' · from the Contact page</span></button>';
+    var cl = S.d.claims || [];
+    if (cl.length) html += '<button class="box msgbox paycheck" type="button" data-claimshow="1"><b>' + cl.length + (cl.length === 1 ? ' payment' : ' payments') + ' to check</b><span class="small">' + esc(cl.slice(0, 2).map(function (x) { return x.text; }).join('. ')) + '. Tap to confirm or deny.</span></button>';
     var newRevs = (S.d.reviews || []).filter(function (x) { return x.status === 'new'; });
     if (newRevs.length) html += '<button class="box msgbox" type="button" data-goto="reviews:"><b>' + newRevs.length + (newRevs.length === 1 ? ' review' : ' reviews') + ' to read</b><span class="small">' + esc(newRevs.slice(0, 3).map(function (x) { return x.name + ' (' + x.stars + ' stars)'; }).join(', ')) + '. Approve them to put them on the site.</span></button>';
     html += liveBox();
@@ -571,6 +582,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
+      + claimBanner(r)
       + (r.team ? '<div class="small">Part of team order <b>' + esc(r.team.ref) + '</b> for ' + esc(r.team.name) + ': ' + r.team.size + (r.team.size === 1 ? ' card' : ' cards') + ', paid together. <button class="inl" type="button" data-teamreqs="' + esc(r.team.ref) + '">See them all</button></div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
@@ -893,6 +905,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (x.repliedAt ? '<h3>YOUR REPLY · ' + esc(ago(x.repliedAt).toUpperCase()) + '</h3><div class="box msgbody">' + esc(x.reply) + '</div>' : '')
       + (x.email ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
       + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-msgdone="' + x.id + '" data-on="' + (x.doneAt ? '' : '1') + '">' + (x.doneAt ? 'Move back to To answer' : 'Mark as answered') + '</button></div>';
+  }
+  // ---------------------------------------------------------------- "I paid": a customer says they sent it; you confirm or deny
+  function claimKey(x) { return x.kind + ':' + x.id; }
+  function claimPop() {
+    var el = $('claimpop'), list = (S.d.claims || []).filter(function (x) { return !(S.claimLater || {})[claimKey(x)]; }), x = list[0];
+    if (!owner() || !x) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'claimpop'; el.className = 'claimpop'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'cp-t'); document.body.appendChild(el); }
+    if (el.dataset.key === claimKey(x)) return;
+    el.dataset.key = claimKey(x);
+    el.innerHTML = '<div class="cp-in"><h2 id="cp-t">Did this payment come through?</h2><p><b>' + esc(x.text) + '</b>, ' + esc(ago(x.at)) + '.</p><p class="small">' + esc(x.what) + '. Look in ' + (x.method === 'cash' ? 'your cash' : 'Cash App for ' + money(x.amount) + ' with ' + x.ref + ' in the note') + ' before you confirm. Nothing counts as paid until you do.</p>'
+      + '<div class="acts"><button class="btn gold" type="button" data-claimyes="' + claimKey(x) + '">Yes, it came through</button><button class="btn line" type="button" data-claimno="' + claimKey(x) + '">No, not yet</button><button class="btn quiet" type="button" data-claimlater="' + claimKey(x) + '">Decide later</button></div>'
+      + (list.length > 1 ? '<p class="small">' + (list.length - 1) + ' more after this.</p>' : '') + '</div>';
+    var f = el.querySelector('[data-claimyes]'); if (f) f.focus({ preventScroll: true });
+  }
+  function claimBanner(r) {
+    if (!r.paidClaim || r.paid) return '';
+    return '<div class="box pausebox"><b>' + esc(r.contact.name) + ' says they paid ' + (r.due ? money(r.due) + ' ' : '') + (r.paidClaim.method === 'cash' ? 'in cash' : 'by Cash App') + '</b><span class="small">' + esc(ago(r.paidClaim.at)) + '. Check before you confirm.</span>'
+      + (owner() ? '<div class="acts" style="margin-top:10px"><button class="btn gold" type="button" data-claimyes="order:' + r.id + '">Yes, it came through</button><button class="btn line" type="button" data-claimno="order:' + r.id + '">No, not yet</button></div>' : '') + '</div>';
   }
   // ---------------------------------------------------------------- Reviews: written by customers, on the site once approved
   var RSTAR = '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.3L12 17.1l-5.7 3.1 1.2-6.3-4.7-4.4 6.4-.8z"/>';
@@ -1454,6 +1484,13 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       return api('POST', '/api/stripe/disconnect', {}).then(function (j) { S.d.stripe = j; render(); toast('Card payments are off'); }, function (er) { b.disabled = false; toast(er.message); });
     }
     if (d.soldout) { b.disabled = true; return act(api('PUT', '/api/products/' + d.soldout + '/out', { out: !!d.on }), d.on ? 'Marked sold out' : 'Back in stock'); }
+    if (d.claimyes || d.claimno) {
+      var ck = (d.claimyes || d.claimno).split(':'), yes = !!d.claimyes; b.disabled = true;
+      var pop = $('claimpop'); if (pop) pop.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+      return act(api('POST', '/api/paid-claims/' + ck[0] + '/' + ck[1] + '/' + (yes ? 'confirm' : 'deny'), {}), yes ? 'Marked paid. Receipt sent' : 'Told them it hasn\'t come through yet').then(function () { var pp = $('claimpop'); if (pp) pp.dataset.key = ''; });
+    }
+    if (d.claimlater) { (S.claimLater = S.claimLater || {})[d.claimlater] = 1; var p2 = $('claimpop'); if (p2) p2.remove(); claimPop(); return; }
+    if (d.claimshow) { S.claimLater = {}; claimPop(); return; }
     if (d.revset) { b.disabled = true; return act(api('POST', '/api/reviews/' + d.id, { status: d.revset }), d.revset === 'approved' ? 'On the site now' : 'Not on the site'); }
     if (d.revdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/reviews/' + d.revdel), 'Review deleted').then(function () { closeDetail(); }); }
     if (d.faqdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/faqs/' + d.faqdel), 'Question deleted').then(function () { closeDetail(); }); }

@@ -525,7 +525,7 @@ export const accountMixin = {
     const orders = this.rows('SELECT * FROM requests WHERE customer = ? ORDER BY id DESC LIMIT 60', me.id).map(r => {
       const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
-      return { ref: 'R-' + String(r.id).padStart(4, '0'), team: r.team ? this.teamRef(r.team) : '', type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
+      return { ref: 'R-' + String(r.id).padStart(4, '0'), team: r.team ? this.teamRef(r.team) : '', claimed: !!r.paid_claim_at, type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
         logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '' };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));

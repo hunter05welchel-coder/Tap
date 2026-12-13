@@ -43,6 +43,7 @@ export function siteMixin(h) {
       this.sql.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer INTEGER NOT NULL, type TEXT NOT NULL, item TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT \'\', status TEXT NOT NULL DEFAULT \'open\', created_at INTEGER NOT NULL, sent_at INTEGER, cancelled_at INTEGER)');
       this.sql.exec('CREATE TABLE IF NOT EXISTS team_slots (token TEXT PRIMARY KEY, team INTEGER NOT NULL, sort INTEGER NOT NULL, label TEXT NOT NULL DEFAULT \'\', name TEXT NOT NULL DEFAULT \'\', payload TEXT NOT NULL DEFAULT \'\', cover TEXT NOT NULL DEFAULT \'\', filled_at INTEGER, updated_at INTEGER, request_id INTEGER)');
       this.sql.exec('CREATE INDEX IF NOT EXISTS team_slots_team ON team_slots (team, sort)');
+      try { this.sql.exec('ALTER TABLE teams ADD COLUMN paid_claim_at INTEGER'); } catch (e) { /* already there: the buyer says they paid */ }
       // reviews: one per account, written once they have a tag; shown on the site only after the owner approves it
       this.sql.exec('CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, customer INTEGER NOT NULL UNIQUE, code TEXT, product TEXT NOT NULL DEFAULT \'\', stars INTEGER NOT NULL, text TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT \'new\', reply TEXT NOT NULL DEFAULT \'\', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, approved_at INTEGER)');
       // the Q&A starts with what the site already says; edit it all on the dev side
@@ -215,38 +216,93 @@ export function siteMixin(h) {
       const slots = this.rows('SELECT * FROM team_slots WHERE team = ? ORDER BY sort', t.id), reqs = this.rows('SELECT * FROM requests WHERE team = ?', t.id);
       const paid = reqs.length > 0 && reqs.every(r => r.status === 'dismissed' || this.orderPaid(r)), prod = this.settings().products.find(p => p.id === t.item);
       const o = { id: t.id, ref: this.teamRef(t.id), type: t.type, item: t.item, itemName: this.teamItemName(t), price: prod ? prod.now : null, out: !!(prod && prod.out), name: t.name, status: t.status, createdAt: t.created_at, sentAt: t.sent_at,
-        filled: slots.filter(x => x.filled_at).length, size: slots.length, due: t.status === 'sent' ? this.teamDue(t) : null, paid: t.status === 'sent' && paid };
+        filled: slots.filter(x => x.filled_at).length, size: slots.length, due: t.status === 'sent' ? this.teamDue(t) : null, paid: t.status === 'sent' && paid, claimed: !!t.paid_claim_at };
       if (forBuyer) o.slots = slots.map(x => ({ token: x.token, label: x.label, name: x.name, filled: !!x.filled_at, updatedAt: x.updated_at, ref: x.request_id ? 'R-' + String(x.request_id).padStart(4, '0') : '' }));
       return o;
     },
     newSlotToken() { let t; do { t = h.randomCode(12).replace(/[^A-Za-z0-9]/g, 'x'); } while (this.row('SELECT 1 AS x FROM team_slots WHERE token = ?', t)); return t; },
     // ---- a paid sale for one order, recorded once (Stripe's id plus the order: the same payment never counts twice)
-    paidSale(r, amount, cid, note) {
-      const had = this.row('SELECT * FROM sales WHERE client_id = ?', cid);
+    paidSale(r, amount, cid, note, method) {
+      const how = method || 'online', had = this.row('SELECT * FROM sales WHERE client_id = ? OR pay_id = ?', cid, cid);
       if (had) return { x: had, fresh: false };
+      // already logged as not paid yet (made in Tagsmith before they paid): that sale is now paid, not a second one
+      const owed = this.row('SELECT * FROM sales WHERE request_id = ? AND paid = 0 ORDER BY id DESC', r.id);
+      if (owed) {
+        this.sql.exec('UPDATE sales SET paid = 1, paid_at = ?, method = ?, price = ?, pay_id = ?, note = ?, updated_at = ? WHERE id = ?', Date.now(), how, amount, cid, note, Date.now(), owed.id);
+        return { x: this.row('SELECT * FROM sales WHERE id = ?', owed.id), fresh: true };
+      }
       const now = Date.now(), card = r.card_code ? this.row('SELECT code, num FROM cards WHERE code = ?', r.card_code) : null, ownerId = (this.row("SELECT id FROM people WHERE role = 'owner' ORDER BY id LIMIT 1") || {}).id || 0;
       let num = card && card.num;
       if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
       const change = ['change', 'plus'].includes(r.item);
-      this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'online', ?, ?, ?, 100, ?, '[]', ?, ?, ?, ?)",
-        num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, amount, r.contact_name || 'Customer', now, change || card ? 'done' : 'todo', note, ownerId, r.id, now, change || card ? now : null, now, cid);
+      this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 100, ?, '[]', ?, ?, ?, ?)",
+        num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, amount, r.contact_name || 'Customer', now, how, change || card ? 'done' : 'todo', note, ownerId, r.id, now, change || card ? now : null, now, cid);
+      this.sql.exec('UPDATE sales SET pay_id = ? WHERE client_id = ?', cid, cid);
       return { x: this.row('SELECT * FROM sales WHERE client_id = ?', cid), fresh: true };
     },
     // A whole team order paid in one go: a paid sale for each card, one alert and one receipt.
-    recordTeamPayment(s, t) {
-      const reqs = this.rows("SELECT * FROM requests WHERE team = ? AND status != 'dismissed' ORDER BY id", t.id), ref = this.teamRef(t.id), total = s.amount_total || 0;
+    recordTeamPayment(s, t) { return this.recordTeamPaid(t, s.amount_total || 0, 'stripe-' + s.id, 'online'); },
+    recordTeamPaid(t, total, cidBase, method) {
+      const reqs = this.rows("SELECT * FROM requests WHERE team = ? AND status != 'dismissed' ORDER BY id", t.id), ref = this.teamRef(t.id), how = { online: 'by card online', cashapp: 'by Cash App', cash: 'in cash' }[method] || '';
       let left = total, n = 0;
       reqs.forEach((r, i) => {
+        if (this.orderPaid(r)) return;
         const due = this.orderDue(r) || 0, amt = i === reqs.length - 1 ? Math.max(0, left) : Math.min(due, left);
         left -= amt;
-        if (this.paidSale(r, amt, 'stripe-' + s.id + '-' + r.id, 'Paid online with Stripe, team order ' + ref).fresh) { n++; this.sql.exec('UPDATE sales SET receipt_at = ? WHERE client_id = ?', Date.now(), 'stripe-' + s.id + '-' + r.id); }
+        const got = this.paidSale(r, amt, cidBase + '-' + r.id, (method === 'online' ? 'Paid online with Stripe' : 'Paid ' + how) + ', team order ' + ref, method);
+        if (got.fresh) { n++; this.sql.exec('UPDATE sales SET receipt_at = ? WHERE id = ?', Date.now(), got.x.id); }
       });
       if (!n) return null;
       const buyer = this.row('SELECT * FROM customers WHERE id = ?', t.buyer), money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
-      this.log(null, 'sale', (buyer ? buyer.name : 'A customer') + ' paid team order ' + ref + ' online: ' + money(total) + ' for ' + reqs.length + ' cards', ref);
-      this.notifyOwner('Paid online: ' + ref, (buyer ? buyer.name : 'A customer') + ' paid ' + money(total) + ' for ' + reqs.length + ' × ' + this.teamItemName(t) + ' (' + t.name + '). Make them when you\'re ready.', '/dev/#open=req:' + (reqs[0] || {}).id);
-      if (buyer && buyer.email && this.mailOn()) this.later(this.mail(buyer.email, 'Your Etchwell receipt: ' + ref, 'Thanks for your order.\n\n' + reqs.map(r => this.teamItemName(t) + ' for ' + r.name).join('\n') + '\n\nPaid ' + money(total) + ' by card online on ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) + '\nTeam order ' + ref + ' (' + t.name + ')\n\nIf a tag stops working within a year, we replace it free.\n\nEtchwell'));
+      this.log(null, 'sale', (buyer ? buyer.name : 'A customer') + ' paid team order ' + ref + ' ' + how + ': ' + money(total) + ' for ' + reqs.length + ' cards', ref);
+      if (method === 'online') this.notifyOwner('Paid online: ' + ref, (buyer ? buyer.name : 'A customer') + ' paid ' + money(total) + ' for ' + reqs.length + ' × ' + this.teamItemName(t) + ' (' + t.name + '). Make them when you\'re ready.', '/dev/#open=req:' + (reqs[0] || {}).id);
+      if (buyer && buyer.email && this.mailOn()) this.later(this.mail(buyer.email, 'Your Etchwell receipt: ' + ref, 'Thanks for your order.\n\n' + reqs.map(r => this.teamItemName(t) + ' for ' + r.name).join('\n') + '\n\nPaid ' + money(total) + ' ' + how + ' on ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) + '\nTeam order ' + ref + ' (' + t.name + ')\n\nIf a tag stops working within a year, we replace it free.\n\nEtchwell'));
       return true;
+    },
+    // ---- "I paid": a customer says they sent it by Cash App; nothing counts as paid until the owner confirms
+    async claimTarget(request, ref, claims) {
+      const who = await this.customer(request), tm = /^T-(\d{1,8})$/.exec(ref), rm = /^R-(\d{1,8})$/.exec(ref);
+      if (tm) { const t = this.row("SELECT * FROM teams WHERE id = ? AND status = 'sent'", Number(tm[1])); return t && who && t.buyer === who.id ? { kind: 'team', t } : null; }
+      const r = rm && this.row('SELECT * FROM requests WHERE id = ?', Number(rm[1]));
+      if (!r || r.team) return null;
+      if (who && r.customer === who.id) return { kind: 'order', r };
+      if (r.claim) for (const c of (claims || []).slice(0, 20)) if (await sha256(String(c)) === r.claim) return { kind: 'order', r };
+      return null;
+    },
+    pendingClaims() {
+      const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+      const orders = this.rows("SELECT * FROM requests WHERE paid_claim_at IS NOT NULL AND status != 'dismissed' ORDER BY paid_claim_at").filter(r => !this.orderPaid(r)).map(r => ({ kind: 'order', id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), who: r.contact_name, what: r.item === 'change' ? 'A change to ' + r.name : r.item === 'plus' ? 'Profile Plus' : (r.qty > 1 ? r.qty + ' × ' : '') + (r.item ? this.productName(r.item) : 'Their order'), amount: this.orderDue(r) || 0, method: r.paid_claim_method || 'cashapp', at: r.paid_claim_at }));
+      const teams = this.rows("SELECT * FROM teams WHERE paid_claim_at IS NOT NULL AND status = 'sent' ORDER BY paid_claim_at").filter(t => this.teamDue(t) > 0).map(t => ({ kind: 'team', id: t.id, ref: this.teamRef(t.id), who: (this.row('SELECT name FROM customers WHERE id = ?', t.buyer) || {}).name || 'The buyer', what: 'Team order for ' + t.name, amount: this.teamDue(t), method: 'cashapp', at: t.paid_claim_at }));
+      return orders.concat(teams).map(x => Object.assign(x, { text: x.who + ' says they paid ' + money(x.amount) + ' for ' + x.ref + ' by ' + (x.method === 'cash' ? 'cash' : 'Cash App') }));
+    },
+    claimDecide(kind, id, yes, me) {
+      const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), now = Date.now();
+      if (kind === 'team') {
+        const t = this.row('SELECT * FROM teams WHERE id = ?', id); if (!t || !t.paid_claim_at) return 'There\'s no payment waiting to be checked on that order.';
+        const due = this.teamDue(t), buyer = this.row('SELECT * FROM customers WHERE id = ?', t.buyer);
+        this.sql.exec('UPDATE teams SET paid_claim_at = NULL WHERE id = ?', t.id);
+        if (yes) { this.recordTeamPaid(t, due, 'claim-' + t.paid_claim_at, 'cashapp'); this.log(me.id, 'sale', 'Confirmed ' + money(due) + ' by Cash App for team order ' + this.teamRef(t.id), this.teamRef(t.id)); if (buyer) this.notifyCustomer(buyer.id, 'Payment received', 'Thanks, we got your ' + money(due) + ' for ' + this.teamRef(t.id) + ' (' + t.name + ').', '/account/#teams'); }
+        else { this.log(me.id, 'sale', 'Hadn\'t received the payment for team order ' + this.teamRef(t.id) + ' yet', this.teamRef(t.id)); if (buyer) this.notifyCustomer(buyer.id, 'We haven\'t seen your payment yet', 'We couldn\'t find your ' + money(due) + ' for ' + this.teamRef(t.id) + ' yet. If you sent it, check it went to $sadrider07 with ' + this.teamRef(t.id) + ' in the note, then tap I\'ve paid again.', '/account/#teams'); }
+        return null;
+      }
+      const r = this.row('SELECT * FROM requests WHERE id = ?', id); if (!r || !r.paid_claim_at) return 'There\'s no payment waiting to be checked on that order.';
+      const ref = 'R-' + String(r.id).padStart(4, '0'), due = this.orderDue(r) || 0, method = r.paid_claim_method || 'cashapp';
+      this.sql.exec('UPDATE requests SET paid_claim_at = NULL, paid_claim_method = NULL WHERE id = ?', r.id);
+      const tell = (title, body) => { if (r.customer) this.notifyCustomer(r.customer, title, body, '/account/'); else if (r.contact_email && this.mailOn()) this.later(this.mail(r.contact_email, title, body + '\n\nEtchwell')); };
+      if (!yes) {
+        this.log(me.id, 'sale', 'Hadn\'t received the payment for ' + ref + ' yet', 'R' + r.id);
+        tell('We haven\'t seen your payment yet', 'We couldn\'t find your ' + money(due) + ' for ' + ref + ' yet. If you sent it, check it went to $sadrider07 with ' + ref + ' in the note, then tap I\'ve paid again.');
+        return null;
+      }
+      const got = this.paidSale(r, due, 'claim-' + r.id + '-' + r.paid_claim_at, method === 'cash' ? 'Paid in cash' : 'Paid by Cash App', method);
+      if (got.fresh) {
+        this.log(me.id, 'sale', 'Confirmed ' + money(due) + (method === 'cash' ? ' in cash' : ' by Cash App') + ' for ' + ref + ' (' + (r.contact_name || 'customer') + ')', 'S' + got.x.id);
+        if (['change', 'plus'].includes(r.item) && r.card_code && r.status !== 'done') { const c = this.row('SELECT * FROM cards WHERE code = ?', r.card_code); if (c) this.applyChange(r, c, me.id); }   // paid: their change goes on now
+        this.later(this.sendReceipt(got.x.id));
+        this.rewardReferral(r.id);
+      }
+      tell('Payment received', 'Thanks, we got your ' + money(due) + ' for ' + ref + '.' + (['change', 'plus'].includes(r.item) ? ' It\'s on your tag now.' : ''));
+      return null;
     },
     // A paid Checkout session: recorded once, however many times Stripe or the customer's browser tells us.
     recordPayment(s) {
@@ -341,6 +397,29 @@ export function siteMixin(h) {
         if (r && !mine && r.claim) for (const c of claims) if (await sha256(c) === r.claim) { mine = true; break; }
         if (!r || !mine) return F(404, 'We couldn\'t find that order in your account or on this phone.');
         try { const c = await this.checkout(r); return c.url ? J({ url: c.url }) : F(400, c.why); } catch (e) { return F(502, 'Card payments aren\'t answering right now. Try again in a minute, or pay by cash or Cash App.'); }
+      }
+      // "I paid": the customer says they sent it; the owner is asked to confirm before anything counts as paid
+      if (method === 'POST' && path === '/api/paid-claim') {
+        const b = await readJson() || {}, ref = str(b.ref, 12), how = b.method === 'cash' ? 'cash' : 'cashapp';
+        if (this.limited('paidclaim:' + await this.ipKey(request), 10, 3600000)) return F(429, 'You\'ve told us a few times already. We\'ll check and let you know.');
+        const x = await this.claimTarget(request, ref, Array.isArray(b.claims) ? b.claims : []);
+        if (!x) return F(404, 'We couldn\'t find that order in your account or on this phone.');
+        const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+        if (x.kind === 'team') {
+          const due = this.teamDue(x.t); if (!due) return F(400, 'This order is paid already. Thank you.');
+          if (!x.t.paid_claim_at) { this.sql.exec('UPDATE teams SET paid_claim_at = ? WHERE id = ?', Date.now(), x.t.id); this.notifyOwner('Check Cash App: ' + this.teamRef(x.t.id), ((this.row('SELECT name FROM customers WHERE id = ?', x.t.buyer) || {}).name || 'A customer') + ' says they paid ' + money(due) + ' for ' + this.teamRef(x.t.id) + '. Confirm it or say it hasn\'t come through.', '/dev/#go=today'); }
+          return J({ ok: true, waiting: true });
+        }
+        const r = x.r, due = this.orderDue(r);
+        if (r.status === 'dismissed') return F(400, 'This order was cancelled.');
+        if (this.orderPaid(r)) return F(400, 'This order is paid already. Thank you.');
+        if (!due) return F(400, r.qty > 1 ? 'We\'ll confirm the total with you first.' : 'There\'s nothing to pay on this order.');
+        if (!r.paid_claim_at) {
+          this.sql.exec('UPDATE requests SET paid_claim_at = ?, paid_claim_method = ? WHERE id = ?', Date.now(), how, r.id);
+          this.notifyOwner('Check ' + (how === 'cash' ? 'your cash' : 'Cash App') + ': R-' + String(r.id).padStart(4, '0'), (r.contact_name || 'A customer') + ' says they paid ' + money(due) + ' for R-' + String(r.id).padStart(4, '0') + (how === 'cash' ? ' in cash' : ' by Cash App') + '. Confirm it or say it hasn\'t come through.', '/dev/#open=req:' + r.id);
+          this.log(null, 'sale', (r.contact_name || 'A customer') + ' says they paid ' + money(due) + ' for R-' + String(r.id).padStart(4, '0') + '. Waiting for you to confirm.', 'R' + r.id);
+        }
+        return J({ ok: true, waiting: true });
       }
       // back from Stripe's page: paid? (asks Stripe too, so it shows even before Stripe's own message arrives)
       if (method === 'GET' && path === '/api/pay/status' && /^T-\d{1,8}$/.test(str(url.searchParams.get('ref'), 12))) {
@@ -596,6 +675,14 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- payments customers say they've sent: the owner confirms or denies each one
+      if (method === 'GET' && path === '/api/paid-claims') return J({ claims: this.pendingClaims() });
+      m = /^\/api\/paid-claims\/(order|team)\/(\d+)\/(confirm|deny)$/.exec(path);
+      if (m && method === 'POST') {
+        if (!owner) return F(403, 'Only the owner can confirm payments');
+        const why = this.claimDecide(m[1], Number(m[2]), m[3] === 'confirm', me);
+        return why ? F(409, why) : J({ ok: true, claims: this.pendingClaims() });
+      }
       // ---- card payments: the owner connects Stripe by pasting its secret key once
       if (path === '/api/stripe/status' && method === 'GET') { if (!owner) return F(403, 'Only the owner can see this'); return J(await this.stripeStatus(url.searchParams.get('refresh') === '1')); }
       if (path === '/api/stripe/connect' && method === 'POST') {
