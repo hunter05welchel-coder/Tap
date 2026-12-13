@@ -11,7 +11,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   const sid = (await call('GET', '/api/account/me', null, null, sis.cookie)).data.me.id;
   assert.strictEqual((await call('POST', '/api/customers/' + sid + '/credits', { note: 'Sister', plus: true }, owner)).status, 200);
   // a card we made the usual way, in her account
-  const own = async (type, name, payload) => { const c = (await call('POST', '/api/cards', { type, name, payload }, owner)).data.card; await call('POST', '/api/cards/' + c.code + '/owner', { customer: sid, role: 'owner' }, owner); return c; };
+  // tags made before every new tag came with Profile Plus (the ones a free card with Plus was for)
+  const own = async (type, name, payload) => { const c = (await call('POST', '/api/cards', { type, name, payload }, owner)).data.card; await call('POST', '/api/test/age', { code: c.code, days: 0, noPlus: true }); await call('POST', '/api/cards/' + c.code + '/owner', { customer: sid, role: 'owner' }, owner); return c; };
   // a stock tag comes with Profile Plus: her free one stays unused
   const st = (await call('POST', '/api/stock', { type: 'b', item: 'card' }, owner)).data.stock; await call('POST', '/api/stock/' + st.code + '/written', {}, owner);
   await call('POST', '/api/stock/' + st.code + '/sell', { method: 'cash', price: 0 }, owner);

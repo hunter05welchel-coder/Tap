@@ -11,20 +11,21 @@ const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-
 // what each kind can be ordered as (the same list as build/kinds.js)
 const KIND_ITEMS = { b: ['card', 'bizfob', 'sticker', 'stand'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
 const REVIEW_CARD = { b: 'Business card', s: 'Social card', r: 'Shop card' };
-const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
+export const PAY_CASH = 'Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
+export const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
 const FAQ_START = [
-  ['Ordering and paying', 'How do I pay?', 'Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.'],
+  ['Ordering and paying', 'How do I pay?', PAY_CASH],
   ['Ordering and paying', 'Can I get a refund?', 'Changed your mind before we\'ve made it? You get all of your money back. Once it\'s made it\'s yours alone, so it can\'t be refunded, unless it\'s faulty.'],
   ['Ordering and paying', 'I bought one in person. How do I set it up?', 'Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.'],
   ['Your tag', 'What if it stops working?', 'If it stops working within a year, we replace it free.'],
   ['Your tag', 'Can I change my details later?', 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don\'t count.'],
   ['Your tag', 'Who can see my page?', 'Anyone you tap or share the link with can see what\'s on your page, so only include what you\'re happy to hand out.'],
   ['Your tag', 'Which phones does it work with?', 'iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.'],
-  ['Looks', 'What\'s free, and what\'s Profile Plus?', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.'],
+  ['Looks', 'What\'s free, and what\'s Profile Plus?', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus comes free with every new tag (for a tag you already have, it\'s $5 once and stays for good) and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.'],
   ['Looks', 'What\'s the sticker on my card?', 'Every card comes with a matte vinyl sticker in a look made for what it does. You pick it when you order, or keep ours. See them all on the products page.', 'card'],
   ['Plans', 'What happens when a plan ends?', 'Nothing stops working. Your tags keep opening their pages, and changes go back to the normal price.'],
   ['Plans', 'Can I stop paying monthly?', 'Yes. Just don\'t pay the next month. There\'s nothing to cancel.'],
-  ['Plans', 'Does a plan include Profile Plus?', 'No. Profile Plus is $5 once per tag and stays on that tag for good, with or without a plan.'],
+  ['Plans', 'Does a plan include Profile Plus?', 'It doesn\'t need to: every new tag comes with Profile Plus. For an older tag without it, it\'s $5 once and stays on that tag for good, with or without a plan.'],
   ['Plans', 'Does Tag care cover every tag I own?', 'No, it\'s per tag, so you only pay for the ones you want covered.']
 ];
 
@@ -66,6 +67,9 @@ export function siteMixin(h) {
         if (!this.row('SELECT 1 AS x FROM faqs WHERE q = ?', q)) this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 'Ordering and paying', q, a, '', sort, now, now);
         this.putSetting(key, true);
       }
+      // Profile Plus became free on every new tag: the starting answers about it say so (only if they haven't been edited)
+      for (const [q, was, now] of [['What\'s free, and what\'s Profile Plus?', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.', FAQ_START.find(x => x[1] === 'What\'s free, and what\'s Profile Plus?')[2]], ['Does a plan include Profile Plus?', 'No. Profile Plus is $5 once per tag and stays on that tag for good, with or without a plan.', FAQ_START.find(x => x[1] === 'Does a plan include Profile Plus?')[2]]])
+        this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', now, Date.now(), q, was);
       // once card payments are switched on, the starting "How do I pay?" answer says so (only if it hasn't been edited)
       if (this.payOnline() && !this.setting('faqPayCard', false)) {
         this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', PAY_CARD, Date.now(), 'How do I pay?', FAQ_START[0][2]);
@@ -296,6 +300,29 @@ export function siteMixin(h) {
       return { x: this.row('SELECT * FROM sales WHERE client_id = ?', cid), fresh: true };
     },
     // A whole team order paid in one go: a paid sale for each card, one alert and one receipt.
+    // A team order going out: each filled-in card becomes its own order (with the team deal, and Florida tax when
+    // it was paid at checkout with the tax on). Cards nobody filled in aren't on it.
+    sendTeamOrders(t, note, opts) {
+      const prod = this.settings().products.find(x => x.id === t.item) || { now: 0 }, slots = this.rows('SELECT * FROM team_slots WHERE team = ? AND filled_at IS NOT NULL ORDER BY sort', t.id);
+      const c = this.row('SELECT * FROM customers WHERE id = ?', t.buyer), now = Date.now(), ref = this.teamRef(t.id), ids = [], bulk = Math.min(h.bulkOffFor(t.item, slots.length), prod.now || 0);
+      slots.forEach((x, i) => {
+        const on = t.type === 'u' ? ((/^~u~[^~]*~([^~]*)/.exec(x.payload) || [])[1] || '') : '';
+        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free, team) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, \'new\', ?, 1, ?, \'gift\', NULL, ?, ?, 0, ?)',
+          t.type, x.name, x.payload, c.name, c.phone || '', c.email || '', 'Team order ' + ref + ' (' + t.name + '), card ' + (i + 1) + ' of ' + slots.length + (x.label && x.label !== x.name ? ', for ' + x.label : '') + (note ? '\n' + note : ''), now + i, 'team-' + t.id, t.item, t.buyer, prod.now, h.coverFor(t.type, t.item, on, x.cover, false), t.id);
+        const rid = (this.row('SELECT last_insert_rowid() AS id') || {}).id; ids.push(rid);
+        this.sql.exec('UPDATE team_slots SET request_id = ? WHERE token = ?', rid, x.token);
+        if (bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', bulk, rid);   // the team deal on each card
+      });
+      this.sql.exec("UPDATE teams SET status = 'sent', sent_at = ?, note = ? WHERE id = ?", now, note, t.id);
+      this.sql.exec('DELETE FROM team_slots WHERE team = ? AND filled_at IS NULL', t.id);   // people who never filled theirs in aren't on the order
+      this.log(null, 'request', 'New team order ' + ref + ' from ' + c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name, 'R' + ids[0]);
+      this.notifyOwner('New team order ' + ref, c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name + '. Each card is its own order, ' + ids.map(i => 'R-' + String(i).padStart(4, '0')).slice(0, 3).join(', ') + (ids.length > 3 ? ' and more' : '') + '.', '/dev/#open=req:' + ids[0]);
+      if (opts && opts.store) for (const rid of ids) {
+        const r = this.row('SELECT * FROM requests WHERE id = ?', rid), due = this.orderDue(r) || 0;
+        this.sql.exec('UPDATE requests SET store = 1, tax_cents = ? WHERE id = ?', opts.tax ? Math.round(due * 650 / 10000) : null, rid);
+      }
+      return ids;
+    },
     recordTeamPayment(s, t) { return this.recordTeamPaid(t, s.amount_total || 0, 'stripe-' + s.id, 'online'); },
     recordTeamPaid(t, total, cidBase, method) {
       const reqs = this.rows("SELECT * FROM requests WHERE team = ? AND status != 'dismissed' ORDER BY id", t.id), ref = this.teamRef(t.id), how = { online: 'by card online', cashapp: 'by Cash App', cash: 'in cash' }[method] || '';
@@ -362,6 +389,7 @@ export function siteMixin(h) {
     // A paid Checkout session: recorded once, however many times Stripe or the customer's browser tells us.
     recordPayment(s) {
       if (!s || s.payment_status !== 'paid') return null;
+      if ((s.metadata || {}).checkout) return this.completeCheckout(s);   // a store checkout: the order is made now that it's paid
       if ((s.metadata || {}).team) { const t = this.row('SELECT * FROM teams WHERE id = ?', Number(s.metadata.team)); return t ? this.recordTeamPayment(s, t) : null; }
       const r = this.row('SELECT * FROM requests WHERE id = ?', Number((s.metadata || {}).request || s.client_reference_id));
       if (!r) return null;
@@ -444,7 +472,7 @@ export function siteMixin(h) {
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       if (method === 'GET' && path === '/api/site') {
         const live = this.liveNow().count;
-        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline(), shipping: this.shippingNow() });
+        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline(), shipping: this.shippingNow(), store: this.storeNow() ? { tax: this.taxNow(), taxRate: 6.5 } : null });
       }
       // ---- paying online: start a Stripe Checkout for an order (theirs: by account, or the claim this browser holds)
       if (method === 'POST' && path === '/api/pay') {
@@ -516,6 +544,8 @@ export function siteMixin(h) {
       if (method === 'POST' && path === '/api/presence') {
         const b = await readJson() || {}, id = str(b.id, 40), page = str(b.page, 80);
         if (!/^[a-z0-9]{8,40}$/.test(id) || !/^\/[a-z0-9/_.-]*$/i.test(page)) return J({ ok: false });
+        const viewer = await this.customer(request);
+        if (viewer && viewer.id === this.ownerAccount()) return J({ ok: true });   // the owner, signed in to his own account: not a visitor
         const live = this.live || (this.live = new Map());
         if (live.size < 5000 || live.has(id)) live.set(id, { page, at: Date.now() });
         return J({ ok: true });
@@ -547,7 +577,6 @@ export function siteMixin(h) {
         const b = await readJson() || {}, name = str(b.name, h.MAX_NAME), payload = String(b.payload || ''), cover = str(b.cover, 20).replace(/[^a-z]/g, '');
         if (!name) return F(400, 'Fill in the name for the card.');
         if (!payload || payload.length > h.MAX_PAYLOAD) return F(400, 'Your answers are too long. Please shorten them.');
-        if (h.isPlus(t.type, payload)) return J({ error: 'Profile Plus looks aren\'t part of team orders. Pick a look without the Plus tag.', plus: true }, 400);
         const now = Date.now(), first_fill = !slot.filled_at;
         this.sql.exec('UPDATE team_slots SET name = ?, payload = ?, cover = ?, filled_at = COALESCE(filled_at, ?), updated_at = ? WHERE token = ?', name, payload, cover, now, now, slot.token);
         if (first_fill) {
@@ -603,19 +632,18 @@ export function siteMixin(h) {
           if (!prod) return F(400, 'That product isn\'t on offer any more. Contact us and we\'ll sort it out.');
           if (prod.out) return J({ error: prod.name + ' is sold out right now. Everyone\'s cards are saved; send it when it\'s back.', soldOut: true }, 409);
           if (!slots.length) return F(400, 'Nobody has filled in their card yet. Share the links first.');
-          const c = this.row('SELECT * FROM customers WHERE id = ?', who.id), now = Date.now(), ref = this.teamRef(t.id), ids = [], bulk = Math.min(h.bulkOffFor(t.item, slots.length), prod.now || 0);
-          slots.forEach((x, i) => {
-            const on = t.type === 'u' ? ((/^~u~[^~]*~([^~]*)/.exec(x.payload) || [])[1] || '') : '';
-            this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free, team) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, \'new\', ?, 1, ?, \'gift\', NULL, ?, ?, 0, ?)',
-              t.type, x.name, x.payload, c.name, c.phone || '', c.email || '', 'Team order ' + ref + ' (' + t.name + '), card ' + (i + 1) + ' of ' + slots.length + (x.label && x.label !== x.name ? ', for ' + x.label : '') + (note ? '\n' + note : ''), now + i, 'team-' + t.id, t.item, who.id, prod.now, h.coverFor(t.type, t.item, on, x.cover, false), t.id);
-            const rid = (this.row('SELECT last_insert_rowid() AS id') || {}).id; ids.push(rid);
-            this.sql.exec('UPDATE team_slots SET request_id = ? WHERE token = ?', rid, x.token);
-            if (bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', bulk, rid);   // the team deal on each card
-          });
-          this.sql.exec("UPDATE teams SET status = 'sent', sent_at = ?, note = ? WHERE id = ?", now, note, t.id);
-          this.sql.exec('DELETE FROM team_slots WHERE team = ? AND filled_at IS NULL', t.id);   // people who never filled theirs in aren't on the order
-          this.log(null, 'request', 'New team order ' + ref + ' from ' + c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name, 'R' + ids[0]);
-          this.notifyOwner('New team order ' + ref, c.name + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' for ' + t.name + '. Each card is its own order, ' + ids.map(i => 'R-' + String(i).padStart(4, '0')).slice(0, 3).join(', ') + (ids.length > 3 ? ' and more' : '') + '.', '/dev/#open=req:' + ids[0]);
+          // with the store on, the team pays first: the orders go out once it's paid
+          if (this.storeNow()) {
+            const units = slots.length * this.perOf(t.item), left = this.stockable(t.item) ? this.leftFor(t.item) : null;
+            if (left != null && left * this.perOf(t.item) < units) return J({ error: left ? 'We only have ' + left + ' in stock right now, and your team has ' + slots.length + '. Everyone\'s cards are saved; send it when we\'ve made more.' : prod.name + ' is sold out right now. Everyone\'s cards are saved; send it when it\'s back.', soldOut: !left }, 409);
+            const tt = this.teamTotal(t, slots), buyer = this.row('SELECT * FROM customers WHERE id = ?', who.id) || {};
+            if (tt.total > 0) {
+              const ck = await this.startCheckout('team', { note, buyer: who.id }, tt, buyer.email, this.teamRef(t.id) + ': ' + slots.length + ' × ' + this.teamItemName(t) + ' (' + t.name + ')', { team: t.id, units: this.stockable(t.item) ? { [this.poolOf(t.item)]: units } : {} });
+              if (ck.error) return F(502, ck.error);
+              return J({ checkout: ck.url });
+            }
+          }
+          this.sendTeamOrders(t, note, {});
           return back();
         }
         return F(404, 'Not found');
@@ -777,7 +805,8 @@ export function siteMixin(h) {
       // ---- the inbox: messages from the contact form
       // ---- money at a glance: what sold today, this week and this month, what customers still owe, best sellers and
       // cards given away. The owner sees everyone's sales; someone on the team sees their own.
-      if (method === 'GET' && path === '/api/glance') return J({ glance: this.glance(owner ? null : me.id, Date.now()) });
+      // money at a glance (everyone sees their own; the owner sees the shop's), and for the owner the dev buttons' counts
+      if (method === 'GET' && path === '/api/glance') return J(Object.assign(owner ? this.dockGlance(Number(url.searchParams.get('since')) || (Date.now() - 86400000)) : {}, { glance: this.glance(owner ? null : me.id, Date.now()) }));
       // ---- everything waiting on you, in one list (Tagsmith's Today; the dev side builds the same from its own data)
       if (method === 'GET' && path === '/api/today') {
         const ship = this.rows("SELECT * FROM requests WHERE ship_to IS NOT NULL AND status = 'done' AND shipped_at IS NULL ORDER BY id").map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), name: r.name, who: r.contact_name, to: JSON.parse(r.ship_to), cents: r.ship_cents || 0 }));

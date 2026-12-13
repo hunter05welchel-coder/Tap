@@ -54,7 +54,8 @@ export function stockMixin(h) {
       if (method === 'GET' && path === '/api/stock') {
         return JC({
           stock: this.rows("SELECT * FROM cards WHERE state <> '' AND (state <> 'stock' OR written_at IS NOT NULL) ORDER BY created_at DESC LIMIT 1000").map(c => this.stockOut(c)),   // a number Tagsmith is holding for the next tag isn't stock yet
-          setUp: this.rows("SELECT * FROM cards WHERE state = '' AND setup_at > ? ORDER BY setup_at DESC LIMIT 200", Date.now() - 30 * DAY).map(c => this.stockOut(c))
+          setUp: this.rows("SELECT * FROM cards WHERE state = '' AND setup_at > ? ORDER BY setup_at DESC LIMIT 200", Date.now() - 30 * DAY).map(c => this.stockOut(c)),
+          levels: this.stockLevels(), store: this.storeNow()
         });
       }
       // a new stock tag, made the moment Tagsmith is about to write it
@@ -89,7 +90,7 @@ export function stockMixin(h) {
       if (!c) return FC(404, 'No tag with that code');
       if (method === 'GET' && !m[2]) return JC(c.state ? { stock: this.stockOut(c) } : { card: { code: c.code, num: c.num, type: c.type, name: c.name, state: '' } });
       if (method === 'POST' && m[3] === 'written') {   // Tagsmith wrote it onto a tag
-        if (c.state === 'stock' && !c.written_at) { this.sql.exec('UPDATE cards SET written_at = ? WHERE code = ?', Date.now(), c.code); this.log(me.id, 'card', 'Wrote stock tag ' + c.num + ' (' + this.productName(c.item) + ')', c.code); }
+        if (c.state === 'stock' && !c.written_at) { this.sql.exec('UPDATE cards SET written_at = ? WHERE code = ?', Date.now(), c.code); this.log(me.id, 'card', 'Wrote stock tag ' + c.num + ' (' + this.productName(c.item) + ')', c.code); this.restocked(c.item); }
         return JC({ stock: this.stockOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
       }
       if (method === 'POST' && m[3] === 'sell') {

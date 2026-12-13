@@ -21,7 +21,7 @@ const PAYWORDS = /\$\d+ (?:with|by) Cash App|Pay \$|not paid|paid by|I've paid|C
   o = await call('POST', '/api/requests', biz('Two', { qty: 2 }), null, null, '10.80.1.3');
   assert.deepStrictEqual([o.data.bulkOff, o.data.due], [undefined, 5000], 'no deal under 5, and a total for several Cards');
   o = await call('POST', '/api/requests', Object.assign(biz('Stickers', { qty: 3 }), { item: 'sticker' }), null, null, '10.80.1.4');
-  assert.strictEqual(o.data.due, undefined, 'several of anything else: we confirm the total');
+  assert.strictEqual(o.data.due, 2500, 'several of anything else: a real total (three stickers for $25)');
   await call('POST', '/api/codes', { kind: 'promo', code: 'SAVE5', offCents: 500 }, owner);
   await call('POST', '/api/codes', { kind: 'promo', code: 'HALF', offPct: 50 }, owner);
   let chk = await call('GET', '/api/codes/SAVE5?item=card&qty=5');

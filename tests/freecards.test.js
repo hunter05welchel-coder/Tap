@@ -85,6 +85,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // Etchwell Plus is a plan for changes, never for Profile Plus
   await call('POST', '/api/customers/' + kimId + '/plans', { kind: 'plus', months: 1 }, owner);
   const plain = (await call('POST', '/api/cards', { type: 'p', name: 'Pip', payload: '~p~Pip~' }, owner)).data.card;
+  assert.strictEqual((await call('GET', '/api/cards', null, owner)).data.cards.some(c => c.code === plain.code), true);
+  await call('POST', '/api/test/age', { code: plain.code, days: 0, noPlus: true });   // a tag from before every new tag came with Profile Plus
   await call('POST', '/api/cards/' + plain.code + '/owner', { customer: kimId, role: 'owner' }, owner);
   assert.strictEqual((await call('GET', '/api/account/cards/' + plain.code, null, null, null, kim.cookie)).data.card.rules.plusOk, false);
   r = await call('PUT', '/api/account/cards/' + plain.code, { name: 'Pip', payload: '~p~Pip~~~~~~~~~~ef:fireflies' }, null, null, kim.cookie);
@@ -133,12 +135,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await p.fill('#gc-note', 'Happy birthday'); await p.click('[data-form="givecredit"] [type=submit]');
   await p.waitForFunction(() => /Free card, not used yet[\s\S]*Happy birthday/.test(document.getElementById('detail').innerText));
   await p.locator('[data-form="givecredit"]').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/wr/free-dev.png' });
-  // with Profile Plus
-  await p.click('[data-form="givecredit"] [name=plus][value="1"]');
-  await p.waitForFunction(() => /Free card with Profile Plus, not used yet/.test(document.getElementById('detail').innerText));
-  const withP = (await call('GET', '/api/customers', null, owner)).data.customers.find(c => c.id === kimId).credits.find(x => x.plus && !x.usedAt);
-  assert.ok(withP, 'given with Profile Plus');
-  await call('POST', '/api/customers/' + kimId + '/credits', { remove: withP.id }, owner);
+  // one kind of free card: every new tag comes with Profile Plus, so there's no separate "with Plus" one
+  assert.strictEqual(await p.locator('[data-form="givecredit"] [name=plus][value="1"]').count(), 0);
+  assert.match(await p.locator('[data-form="givecredit"]').innerText(), /with Profile Plus like every new tag/);
   // a teammate sees the list but can't give or delete
   const tp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage(); watch(tp);
   await tp.goto(BASE + '/dev/'); await tp.evaluate(k => localStorage.setItem('ew.key', k), dana); await tp.goto(BASE + '/dev/#open=cust:' + kimId); await tp.reload();

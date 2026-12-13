@@ -178,7 +178,7 @@ const apple = http.createServer((req, res) => {
   const inPv = async (sel, test, what) => { for (let i = 0; i < 40; i++) { if (test(await p.frameLocator('#pv').locator(sel).count().catch(() => 0))) return; await p.waitForTimeout(100); } assert.fail(what + ' in the preview'); };
   await p.click('[data-pack="afterhours"]'); await p.waitForTimeout(300);
   assert.match(await pvHash(), /~n0~.*bn:m-rain\|fr:neon\|cf:neon\|nf:neon\|ne:flicker\|ef:fireworks\|au:s\.j-synthwave$/);
-  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, \$5 once[\s\S]*Rainy night moving banner, Neon pulse frame, Neon tube card frame, Neon flicker name, Fireworks effect, Synthwave jingle/);
+  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, free with every new tag[\s\S]*Rainy night moving banner, Neon pulse frame, Neon tube card frame, Neon flicker name, Fireworks effect, Synthwave jingle/);
   await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /m-rain|fr:neon|fireworks|flicker|au:/);
   await p.click('[data-tab="banner"]'); assert.strictEqual(await p.locator('.sw .mv').count(), F.MOVING.length); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 1);
   await p.click('[data-tab="layout"]'); await p.click('[data-fx="ly"][data-v="poster"]'); await inPv('.poster img', n => n === 1, 'a sample photo on the poster');
@@ -207,7 +207,7 @@ const apple = http.createServer((req, res) => {
   await p.fill('#f-songlink', 'not a link'); await p.click('[data-act="songlink"]'); assert.match(await p.locator('.err').innerText(), /doesn't look right/);
   assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
   await p.click('#next');
-  assert.match(await p.locator('#panel').innerText(), new RegExp('Profile Plus · \\$5, once for this page: ' + plusNow));
+  assert.match(await p.locator('#panel').innerText(), new RegExp('Profile Plus is included, free with every new tag: ' + plusNow));
   await p.fill('#f-cname', 'Mia'); await p.fill('#f-cphone', '386 555 0123'); await p.click('#next'); await p.waitForSelector('.done');
   const reqs = (await (await fetch(BASE + '/api/requests', { headers: { authorization: 'Bearer ' + owner } })).json()).requests;
   assert.strictEqual(reqs.length, 1); assert.strictEqual(reqs[0].plus, true);

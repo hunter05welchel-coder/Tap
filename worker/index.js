@@ -6,7 +6,8 @@ import { DurableObject } from 'cloudflare:workers';
 import '../c/flair.js';   // profile styles: the same lists and rules the card page uses
 import { accountMixin } from './accounts.js';   // customer accounts, tap stats and lost alerts
 import { stockMixin } from './stock.js';
-import { siteMixin } from './site.js';   // the website's extras run from the dev side: ordering switch, announcement, Q&A, codes, Stripe...   // stock tags set up by the customer, and customers changing their own pages
+import { siteMixin } from './site.js';
+import { storeMixin, lineTotal } from './store.js';   // the online store: card checkout, Florida tax, stock from Tagsmith, local orders   // the website's extras run from the dev side: ordering switch, announcement, Q&A, codes, Stripe...   // stock tags set up by the customer, and customers changing their own pages
 const FLAIR = globalThis.EtchwellFlair;
 
 const CORS = {
@@ -200,6 +201,7 @@ export class Store extends DurableObject {
     this.initAccounts();
     this.initStock();
     this.initSite();
+    this.initStore();
     try { this.sql.exec('ALTER TABLE customers ADD COLUMN review_asked_at INTEGER'); } catch (e) { /* already there: asked once for a review */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
@@ -245,13 +247,46 @@ export class Store extends DurableObject {
     return person;
   }
 
-  // What an order costs them, when it's one item and we can say exactly (more than one may get a deal we confirm by text).
+  // What an order costs them: any number of anything, with three-for deals, the team deal, a free card, a code,
+  // shipping and (store orders) Florida tax. Profile Plus is free on every new tag, so it's only paid for on its own.
   orderDue(r) {
     const qty = r ? r.qty || 1 : 1;
-    if (!r || r.free || r.price == null || r.status === 'dismissed' || (qty !== 1 && r.item !== 'card')) return null;   // several of anything but the Card: we confirm the total (deals like three for $25)
-    const plusProd = this.settings().products.find(p => p.id === 'plus'), plus = !['change', 'plus'].includes(r.item) && isPlus(r.type, r.payload) && !r.credit_plus ? (plusProd ? plusProd.now : 500) : 0;
-    const due = (r.price - (r.bulk_off || 0)) * qty - (r.credit_off || 0) + plus - (r.code_off || 0) + (r.ship_cents || 0);
+    if (!r || r.free || r.price == null || r.status === 'dismissed') return null;
+    const due = lineTotal(r.item, qty, r.price) - (r.bulk_off || 0) * qty - (r.credit_off || 0) - (r.code_off || 0) + (r.ship_cents || 0) + (r.tax_cents || 0);
     return due > 0 ? due : null;
+  }
+  // The owner's glance, for the dev buttons on the public site: what needs him, and today's takings
+  dockGlance(since) {
+    return {
+      newRequests: (this.row("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'") || {}).n,
+      coversToOrder: (this.row("SELECT COUNT(*) AS n FROM requests WHERE cover IS NOT NULL AND cover_status = '' AND status <> 'dismissed'") || {}).n,
+      takenToday: (this.row('SELECT COALESCE(SUM(price), 0) AS n FROM sales WHERE paid = 1 AND paid_at >= ?', since) || {}).n,
+      onSale: this.settings().products.filter(p => p.onSale && !p.hidden).length
+    };
+  }
+  // A new order, from what's been checked: saved, with its code, free card, team deal and shipping. Used for orders sent
+  // the usual way and for store orders once their checkout is paid (d.paid).
+  placeOrder(d) {
+    const now = Date.now();
+    this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', d.type, d.name, d.payload, d.cname, d.phone, d.email, d.note, d.wantsPhoto ? 1 : 0, now, d.sender, 'new', d.item, d.qty, d.customer, d.forWhom, d.claimHash, d.quoted, d.cover, d.founder ? 1 : 0);
+    const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+    if (d.shipTo) this.sql.exec('UPDATE requests SET ship_to = ?, ship_cents = ? WHERE id = ?', d.shipTo, d.shipCents, id);
+    if (d.chk) this.useCode(d.chk, id, { customer: d.customer, email: d.email, phone: d.phone });
+    if (d.bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', d.bulk, id);
+    if (d.tax) this.sql.exec('UPDATE requests SET tax_cents = ? WHERE id = ?', d.tax, id);
+    if (d.local) this.sql.exec('UPDATE requests SET local = ? WHERE id = ?', d.local, id);
+    if (d.store) this.sql.exec('UPDATE requests SET store = 1 WHERE id = ?', id);
+    const paidByGift = !d.paid && !!(d.chk && d.chk.kind === 'gift' && !d.founder && d.quoted && (d.qty === 1 || d.item === 'card') && !this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id)));
+    if (paidByGift) this.paidSale(this.row('SELECT * FROM requests WHERE id = ?', id), 0, 'gift-' + id, 'Paid with a gift card (' + d.chk.code + ')', 'gift');
+    if (d.credit) {
+      this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', now, id, d.credit.id);
+      this.sql.exec('UPDATE requests SET credit = ?, credit_off = ?, credit_plus = ? WHERE id = ?', d.credit.id, d.quoted, d.credit.with_plus && d.styled ? 1 : 0, id);
+    }
+    if (d.cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
+    this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + d.cname + ' on the website' + (d.item ? ': ' + (d.qty > 1 ? d.qty + ' × ' : '') + this.productName(d.item) : '') + (d.forWhom === 'gift' ? ' (a gift)' : '') + (d.credit ? ', one free with a free card' + (d.credit.with_plus && d.styled ? ', Profile Plus included' : '') : '') + (d.bulk ? ', team deal $' + (d.bulk / 100).toFixed(0) + ' off each' : '') + (d.local ? ', a local order' : '') + (d.paid ? ', paid by card at checkout' : ''), 'R' + id);
+    const due = this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id));
+    if (!d.founder) this.notifyOwner((d.paid ? 'New paid order ' : 'New order ') + 'R-' + String(id).padStart(4, '0'), d.cname + ': ' + (d.item ? (d.qty > 1 ? d.qty + ' × ' : '') + this.productName(d.item) : d.name) + (d.credit ? ', with a free card' : '') + (d.paid ? ', paid' : ''), '/dev/#open=req:' + id);
+    return { id, due, paidByGift };
   }
   async alarm() {
     try { await this.daily(Date.now()); } finally { await this.ctx.storage.setAlarm(nextMorning(Date.now())); }
@@ -308,7 +343,8 @@ export class Store extends DurableObject {
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null,
       ship: r.ship_to ? (a => ({ to: a, cents: r.ship_cents || 0, shippedAt: r.shipped_at || null, carrier: r.carrier || '', tracking: r.tracking || '', trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null,
       paidClaim: r.paid_claim_at ? { at: r.paid_claim_at, method: r.paid_claim_method || 'cashapp' } : null,
-      due: this.orderDue(r),
+      due: this.orderDue(r), tax: r.tax_cents || 0, store: !!r.store,
+      local: r.local ? (a => a ? { spot: a.spot, when: a.when_text } : null)(this.row('SELECT spot, when_text FROM local_asks WHERE id = ?', r.local)) : null,
       paid: this.orderPaid(r), paidSale: (x => x ? { price: x.price, method: x.method || '' } : null)(this.row('SELECT price, method FROM sales WHERE request_id = ? AND paid = 1 ORDER BY id DESC', r.id)),
       team: r.team ? (t => t ? { id: t.id, ref: this.teamRef(t.id), name: t.name, size: (this.row("SELECT COUNT(*) AS n FROM requests WHERE team = ? AND status != 'dismissed'", t.id) || {}).n } : null)(this.row('SELECT id, name FROM teams WHERE id = ?', r.team)) : null };
   }
@@ -333,6 +369,7 @@ export class Store extends DurableObject {
         body = await readJson(); const d = Math.round(Number(body.days) * 86400000);
         if (body.sale) this.sql.exec('UPDATE sales SET made_at = made_at - ?, delivered_at = delivered_at - ? WHERE id = ?', d, d, Number(body.sale));
         else this.sql.exec('UPDATE cards SET created_at = created_at - ?, setup_at = setup_at - ? WHERE code = ?', d, d, String(body.code));
+        if (body.noPlus) this.sql.exec('UPDATE cards SET plus_at = NULL WHERE code = ?', String(body.code));   // a tag from before every new tag came with Profile Plus
         return json({ ok: true });
       }
       let m = /^\/api\/card\/(.*)$/.exec(path);
@@ -356,6 +393,8 @@ export class Store extends DurableObject {
         const save = await this.saveState(request, m[1], c.type);
         return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}, c.lost_at ? { lost: { note: c.lost_note } } : {}));
       }
+      const shop = await this.storeApi(request, url, path, method);
+      if (shop) return shop;
       const site = await this.siteApi(request, url, path, method);
       if (site) return site;
       const acc = await this.accountApi(request, url, path, method);
@@ -417,22 +456,31 @@ export class Store extends DurableObject {
         if (!founder && !this.ordering()) return json({ error: 'We\'re not taking orders right now. Your design is saved on this page: leave your email and we\'ll tell you when ordering opens.', paused: true }, 503);
         const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
         if (prod && prod.out && !founder) return json({ error: prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: true }, 409);
+        // a local order: sent from the private link we give after approving their ask; they pay cash or Cash App when we bring it
+        const localAsk = body.local ? this.localAsk(str(body.local, 20)) : null;
+        if (body.local && !localAsk) return fail(400, 'This local order link has been used already, or it isn\'t right. Ask us for a new one.');
+        if (localAsk && (item !== localAsk.item || qty !== localAsk.qty)) return fail(400, 'This link is for ' + (localAsk.qty > 1 ? localAsk.qty + ' × ' : '') + this.productName(localAsk.item) + '. Pick that, or ask us for a new link.');
+        // with the store on, stock is what's written in Tagsmith: sold out at none left (an approved local order already holds its own)
+        if (prod && !founder && !localAsk && this.storeNow() && this.stockable(item)) {
+          const left = this.leftFor(item);
+          if (left < qty) return json({ error: left ? 'Only ' + left + ' left right now. Choose ' + left + ' or fewer.' : prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: !left, left }, 409);
+        }
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);
         const styled = isPlus(type, payload);
         // shipped to them (only when shipping is switched on): the address, and the shipping price
         let shipTo = null, shipCents = null;
-        if (body.ship && item && !['change', 'plus'].includes(item)) {
+        if (body.ship && item && !localAsk && !['change', 'plus'].includes(item)) {
           if (!this.shippingNow()) return json({ error: 'We\'re not shipping orders yet. Pick it up or have us hand it to you, and we\'ll arrange it.' }, 400);
           const a = this.cleanAddress(body.ship); if (a.error) return fail(400, a.error);
-          shipTo = JSON.stringify(a); shipCents = founder ? 0 : this.shipFor((quoted || 0) * qty);
+          shipTo = JSON.stringify(a); shipCents = founder ? 0 : this.shipFor(lineTotal(item, qty, quoted || 0));
         }
         const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY with_plus ' + (styled ? 'DESC' : 'ASC') + ', id', who.customer) : null;
         // a discount code: checked before the order is saved, so a code that won't work is said plainly instead
         let chk = null, codeSkipped = false;
         let bulk = founder || !quoted ? 0 : Math.min(bulkOffFor(item, qty), quoted);   // the team deal: off each Card at 5 or more
         if (str(body.code, 30) && item) {
-          const plusProd = this.settings().products.find(x => x.id === 'plus'), o = { customer: who.customer || null, email, phone, founder, credit: !!credit };
-          const total = (quoted || 0) * qty + (styled ? (plusProd ? plusProd.now : 500) : 0);
+          const o = { customer: who.customer || null, email, phone, founder, credit: !!credit };
+          const total = lineTotal(item, qty, quoted || 0);
           chk = this.checkCode(body.code, Object.assign({ total }, o));
           if (!chk.ok) return json({ error: chk.why, badCode: true }, 400);
           // a gift code is money, so it goes on top of the team deal; any other code: whichever saves them more, never both
@@ -440,26 +488,25 @@ export class Store extends DurableObject {
           else if (bulk && chk.off <= bulk * qty) { chk = null; codeSkipped = true; }
           else if (bulk) bulk = 0;
         }
-        this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
-        const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
-        if (shipTo) this.sql.exec('UPDATE requests SET ship_to = ?, ship_cents = ? WHERE id = ?', shipTo, shipCents, id);
-        if (chk) this.useCode(chk, id, { customer: who.customer, email, phone });
-        if (bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', bulk, id);
-        const paidByGift = !!(chk && chk.kind === 'gift' && !founder && quoted && (qty === 1 || item === 'card') && !this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id)));
-        if (paidByGift) this.paidSale(this.row('SELECT * FROM requests WHERE id = ?', id), 0, 'gift-' + id, 'Paid with a gift card (' + chk.code + ')', 'gift');
-        if (credit) {
-          this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', now, id, credit.id);
-          this.sql.exec('UPDATE requests SET credit = ?, credit_off = ?, credit_plus = ? WHERE id = ?', credit.id, quoted, credit.with_plus && styled ? 1 : 0, id);
+        const d = { type, name, payload, cname, phone, email, note, wantsPhoto: !!body.wantsPhoto, sender, item, qty, customer: who.customer || (match && match.id) || null, forWhom: who.forWhom, claimHash: who.customer || match ? null : who.claimHash,
+          quoted, cover, founder, styled, shipTo, shipCents, chk, bulk, credit: credit ? { id: credit.id, with_plus: credit.with_plus } : null, local: localAsk ? localAsk.id : null };
+        // the online store, switched on: card orders are paid at checkout, and only reach us once they're paid
+        if (this.storeNow() && !founder && !localAsk) {
+          const t = this.storeTotal(d);
+          d.tax = t.tax; d.store = true;
+          if (t.total > 0) {
+            const ck = await this.startCheckout('order', d, t, email, (qty > 1 ? qty + ' × ' : '') + this.productName(item) + (name ? ' (' + name + ')' : ''));
+            if (ck.error) return fail(502, ck.error);
+            return json(Object.assign({ checkout: ck.url, ck: ck.id, total: t.total }, who.customer || match ? {} : { claim: who.claim }), 200);
+          }
         }
-        if (cover === 'founder' && !this.row("SELECT id FROM requests WHERE cover = 'founder' AND id <> ?", id)) this.sql.exec("UPDATE requests SET cover_status = 'ordered', cover_at = ? WHERE id = ?", Date.now(), id);
-        this.log(null, 'request', 'New request R-' + String(id).padStart(4, '0') + ' from ' + cname + ' on the website' + (item ? ': ' + (qty > 1 ? qty + ' × ' : '') + this.productName(item) : '') + (who.forWhom === 'gift' ? ' (a gift)' : '') + (credit ? ', one free with a free card' + (credit.with_plus && styled ? ', Profile Plus included' : '') : '') + (bulk ? ', team deal $' + (bulk / 100).toFixed(0) + ' off each' : ''), 'R' + id);
-        const due = this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id));
-        if (!founder) this.notifyOwner('New order ' + 'R-' + String(id).padStart(4, '0'), cname + ': ' + (item ? (qty > 1 ? qty + ' × ' : '') + this.productName(item) : name) + (credit ? ', with a free card' : ''), '/dev/#open=req:' + id);
-        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, due ? { due } : {}, chk ? { codeOff: chk.off } : {}, bulk ? { bulkOff: bulk } : {}, codeSkipped ? { codeSkipped: true } : {}, paidByGift ? { paidByGift: true } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
+        const { id, due, paidByGift } = this.placeOrder(d);
+        if (localAsk) this.sql.exec("UPDATE local_asks SET status = 'used', request_id = ? WHERE id = ?", id, localAsk.id);
+        return json(Object.assign({ ref: 'R-' + String(id).padStart(4, '0'), account: !!(who.customer || match) }, credit ? { freeCard: true } : {}, due ? { due } : {}, chk ? { codeOff: chk.off } : {}, bulk ? { bulkOff: bulk } : {}, codeSkipped ? { codeSkipped: true } : {}, paidByGift ? { paidByGift: true } : {}, localAsk ? { local: { spot: localAsk.spot, when: localAsk.when_text } } : {}, who.customer || match ? {} : { claim: who.claim }), 201);
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
-      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => Object.assign({ id: x.id, name: x.name, price: x.now }, x.out ? { out: true } : {}, x.onSale ? { was: x.price, until: x.until || null, note: x.note || '' } : {})) });
+      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => Object.assign({ id: x.id, name: x.name, price: x.now }, this.storeOut(x) ? { out: true } : {}, this.storeNow() && this.stockable(x.id) ? { left: this.leftFor(x.id) } : {}, x.onSale ? { was: x.price, until: x.until || null, note: x.note || '' } : {})) });
       if (method === 'GET' && path === '/api/fun') { const f = this.settings().fun; return json({ rick: !!f.rick, random: f.random.length > 0 }); }
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
@@ -498,6 +545,8 @@ export class Store extends DurableObject {
       if (staffAcc) return staffAcc;
       const stock = await this.stockApi(me, owner, request, url, path, method);
       if (stock) return stock;
+      const storeStaff = await this.storeStaffApi(me, owner, request, url, path, method);
+      if (storeStaff) return storeStaff;
       const siteStaff = await this.siteStaffApi(me, owner, request, url, path, method);
       if (siteStaff) return siteStaff;
 
@@ -517,7 +566,7 @@ export class Store extends DurableObject {
         let code;
         do { code = randomCode(10); } while (this.row('SELECT code FROM cards WHERE code = ? UNION SELECT code FROM gone WHERE code = ?', code, code));
         const num = digit + '-' + String(n).padStart(4, '0');
-        this.sql.exec('INSERT INTO cards (code, num, type, name, payload, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', code, num, type, name, payload, now, me.id, now, me.id);
+        this.sql.exec('INSERT INTO cards (code, num, type, name, payload, created_at, created_by, updated_at, updated_by, plus_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', code, num, type, name, payload, now, me.id, now, me.id, now);   // a new tag: Profile Plus included
         this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', code, now, me.id, 'create');
         this.log(me.id, 'card', 'Saved card ' + num + ' for ' + name, code);
         return json({ card: this.cardOut(this.row('SELECT * FROM cards WHERE code = ?', code)) }, 201);
@@ -630,8 +679,7 @@ export class Store extends DurableObject {
         }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
         if (code && r.item !== 'change' && r.item !== 'plus') this.saleGetsCard(r.id, code);   // paid before it was made (online, or confirmed): that sale now has its tag
-        const plusCredit = r.credit && (this.row('SELECT with_plus FROM credits WHERE id = ?', r.credit) || {}).with_plus;   // a free card with Profile Plus: that card has Plus even if they picked no extras yet
-        if (code && r.item !== 'change' && (isPlus(r.type, r.payload) || plusCredit)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // the tag joins the account it was ordered from
+        if (code && !['change', 'plus'].includes(r.item)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // every new tag comes with Profile Plus
         if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
@@ -680,17 +728,6 @@ export class Store extends DurableObject {
         }
       }
 
-      // ---- the owner's glance, for the dev buttons on the public site: what needs him, and today's takings
-      if (method === 'GET' && path === '/api/glance') {
-        if (!owner) return fail(403, 'Only the owner');
-        const since = Number(url.searchParams.get('since')) || (Date.now() - 86400000);
-        return json({
-          newRequests: (this.row("SELECT COUNT(*) AS n FROM requests WHERE status = 'new'") || {}).n,
-          coversToOrder: (this.row("SELECT COUNT(*) AS n FROM requests WHERE cover IS NOT NULL AND cover_status = '' AND status <> 'dismissed'") || {}).n,
-          takenToday: (this.row('SELECT COALESCE(SUM(price), 0) AS n FROM sales WHERE paid = 1 AND paid_at >= ?', since) || {}).n,
-          onSale: this.settings().products.filter(p => p.onSale && !p.hidden).length
-        });
-      }
       // ---- one product's full price, changed from the page it's shown on (owner only)
       if (method === 'PUT' && (m = /^\/api\/products\/([a-z0-9-]{1,30})$/.exec(path))) {
         if (!owner) return fail(403, 'Only the owner can change prices');
@@ -897,4 +934,5 @@ export class Store extends DurableObject {
 }
 Object.assign(Store.prototype, accountMixin);
 Object.assign(Store.prototype, siteMixin({ safeUrl, randomCode, isPlus, coverFor, bulkOffFor, TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
+Object.assign(Store.prototype, storeMixin({ randomCode, NOT_FREE, bulkOffFor }));
 Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));

@@ -41,12 +41,14 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   // dismiss a request, then undo
   const req = (await call('GET', '/api/requests', null, owner)).data.requests[0];
   await p.evaluate(id => { location.hash = 'open=req:' + id; }, req.id);
+  let inFlight = 0, lastDone = 0; p.on('request', r => { if (r.url().includes('/api/')) inFlight++; }); const fin = r => { if (r.url().includes('/api/')) { inFlight--; lastDone = Date.now(); } }; p.on('requestfinished', fin); p.on('requestfailed', fin);
   await p.waitForSelector('[data-req="dismissed"]'); await p.click('[data-req="dismissed"]'); await p.waitForSelector('#toast .undo');
   assert.strictEqual((await call('GET', '/api/requests', null, owner)).data.requests[0].status, 'dismissed');
   await p.click('#toast .undo'); await p.waitForFunction(() => /Back as it was/.test(document.getElementById('toast').textContent));
   assert.strictEqual((await call('GET', '/api/requests', null, owner)).data.requests[0].status, 'new');
   console.log('undo ok');
-  // ---- the low stock number in Settings
+  // ---- the low stock number in Settings (after the undo's refresh has landed, so it doesn't redraw the form mid-typing)
+  for (let i = 0; i < 60 && (inFlight > 0 || Date.now() - lastDone < 300); i++) await p.waitForTimeout(100);
   await p.evaluate(() => { location.hash = 'go=settings'; }); await p.waitForSelector('[data-acc="lowstock"]');
   await p.click('[data-acc="lowstock"]'); await p.fill('#s-low', '1'); await p.click('[data-form="settings"] [type=submit]');
   await p.waitForFunction(() => /Settings saved/.test(document.getElementById('toast').textContent));

@@ -32,6 +32,28 @@
   var ref = q('ref'), session = q('session'), cancelled = q('cancelled') === '1', tries = 0;
   var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  // Back from the store's checkout: the order is made once it's paid, so wait for that and then show its number
+  var ck = q('ck');
+  if (/^[A-Z0-9]{20}$/.test(ck)) {
+    var ckTries = 0;
+    var ckCheck = function () {
+      fetch('/api/checkout/' + ck + (session ? '?session=' + encodeURIComponent(session) : ''), { cache: 'no-store' })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'We couldn\'t check that payment.'); return j; }); })
+        .then(function (j) {
+          if (j.status === 'paid') {
+            try { var bs = JSON.parse(localStorage.getItem('ew.build') || 'null'); if (bs && bs.checkout === ck) localStorage.removeItem('ew.build'); } catch (e) { }   // their saved card is an order now
+            var what = j.team ? 'Your team order ' + esc(j.team) : 'Your order <b>' + esc(j.ref || '') + '</b>';
+            app.innerHTML = '<div class="box" role="status"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Paid. Thank you</h2><p>' + what + ' is paid (' + money(j.total) + (j.tax ? ', with ' + money(j.tax) + ' Florida sales tax' : '') + '). '
+              + (j.team ? 'We\'ll make your team\'s cards and let you know when they\'re ready.' : 'We\'ll make it and let you know when it\'s ready.') + ' A receipt is on its way to your email.</p><div class="acts">' + (j.account || j.team ? '<a class="btn gold" href="/account/">Your account</a>' : '<a class="btn gold" href="/account/#new">Make an account to follow it</a>') + '<a class="btn line" href="/">Home</a></div></div>';
+            return;
+          }
+          if (j.status === 'open' && ckTries < 8) { ckTries++; app.innerHTML = '<p class="lede">Checking your payment…</p>'; return setTimeout(ckCheck, 1500); }
+          app.innerHTML = '<div class="box"><h2>' + (j.status === 'expired' ? 'That checkout ran out' : 'Not paid yet') + '</h2><p>Nothing was charged. Your card is still saved on this phone: go back to it and pay when you\'re ready.</p><div class="acts"><a class="btn gold" href="' + (j.kind === 'team' ? '/account/#teams' : '/build/') + '">Back to your order</a></div></div>';
+        }, function (e) { app.innerHTML = '<div class="box"><h2>We couldn\'t check that</h2><p>' + esc(e.message) + ' Your account shows what\'s paid.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; });
+    };
+    ckCheck();
+    return;
+  }
   if (!/^[RT]-\d{1,8}$/.test(ref)) { app.innerHTML = '<div class="box"><h2>No order here</h2><p>This page shows a payment for an order. Your orders and what\'s left to pay are in your account.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; return; }
   function show(j) {
     if (j.paid) {

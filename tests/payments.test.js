@@ -89,9 +89,10 @@ const mails = async () => (await (await fetch(MOCK + '/log')).json()).filter(x =
     assert.strictEqual((await call('GET', '/api/card/' + card.code)).data.payload, newer, 'on the tag');
     assert.strictEqual((await call('GET', '/api/requests', null, owner)).data.requests.find(r => r.ref === ch.data.ref).status, 'done');
     console.log('paid change goes on ok');
-    // nothing to pay: a free order, or one we confirm the total for
+    // several of something has a real total now, and can be paid by card like any order
     const free = await call('POST', '/api/requests', { type: 'p', name: 'Two', payload: K.encode('p', { name: 'Two', phone: '5550101111' }), item: 'pettag', qty: 2, contact: { name: 'Kim Park', email: 'kim@example.com' } }, null, kim.cookie, '10.30.0.2');
-    assert.match((await call('POST', '/api/pay', { ref: free.data.ref }, null, kim.cookie)).data.error, /confirm the total/);
+    assert.strictEqual(free.data.due, 3000);
+    assert.match((await call('POST', '/api/pay', { ref: free.data.ref }, null, kim.cookie)).data.url, /8797\/checkout\//);
     assert.deepStrictEqual(errors, []);
     console.log('payments ok');
     await b.close();

@@ -136,15 +136,17 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   assert.match(await fx(), /au:l\.youtu\.be\/dQw4w9WgXcQ/); assert.strictEqual(await pv.locator('.songlink').getAttribute('href'), 'https://youtu.be/dQw4w9WgXcQ');
   await p.click('.chips [data-fx="au"][data-v=""]'); await settle(); assert.doesNotMatch(await fx(), /au:/); assert.strictEqual(await pv.locator('.songlink').count(), 0);
 
-  // ---- Remove the Plus extras leaves the free parts
+  // ---- Plus extras on a new card: included free, and one tap still takes them off (leaving the free parts)
   await p.click('[data-tab="packs"]'); await p.click('[data-pack="royal"]'); await settle();
   assert.match(await p.locator('.plusbar').innerText(), /Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Golden dust effect|Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Royal fanfare jingle/);
+  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, free with every new tag/);
   await p.click('[data-act="free"]'); await settle();
   assert.strictEqual(await fx(), 'nf:elegant|ef:dust'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
+  const kept = await fx();
 
   // ---- back and next keep everything
   await p.click('#next'); assert.match(await p.locator('#panel').innerText(), /Your order/); await p.click('#back');
-  assert.match(await p.locator('#panel').innerText(), /Style your page/); assert.strictEqual(await fx(), 'nf:elegant|ef:dust');
+  assert.match(await p.locator('#panel').innerText(), /Style your page/); assert.strictEqual(await fx(), kept);
 
   assert.strictEqual(errs.length, 0, errs.join('\n'));
   console.log('style buttons ok: 8 tabs, ' + F.PACKS.length + ' packs, Remove all styling, theme, layouts, photo looks, buttons, logo, covers (moving, own colours, own photo), frames, status ring, card frames, type, weight, nameplates, name effects, status, effects and Play again, sounds, song clip, song link, Remove the Plus extras');

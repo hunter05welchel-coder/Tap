@@ -26,9 +26,9 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   assert.strictEqual(r.data.due, 1500, 'one item: the exact amount');
   const alert = await until(async () => (await mails()).find(m => /New order R-0002/.test(m.subject)), 'order alert');
   assert.deepStrictEqual(alert.to, ['hunter@example.com']); assert.match(alert.text, /Kim: Pet tag[\s\S]*\/dev\/#open=req:2/);
-  // two of something: no amount, we confirm deals by text
+  // several of something: a real total, with its three-for deal
   r = await call('POST', '/api/requests', { type: 'f', name: 'Keys', payload: K.encode('f', { name: 'Keys', phone: '5550104000' }), item: 'iffound', qty: 3, contact: { name: 'Kim', phone: '555 010 4000' } }, null, kim.cookie, '10.3.1.3');
-  assert.strictEqual(r.data.due, undefined);
+  assert.strictEqual(r.data.due, 3000, 'three if-found fobs for $30');
   // his own order doesn't alert him
   await fetch(MOCK + '/clear', { method: 'POST' });
   await call('POST', '/api/requests', { type: 'b', name: 'Hunter', payload: K.encode('b', { name: 'Hunter', links: [] }), item: 'card', contact: { name: 'Hunter', phone: '386 631 4592' } }, null, hunter.cookie, '10.3.1.4');

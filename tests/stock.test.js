@@ -145,6 +145,7 @@ if (require.main === module) (async () => {
 
   // ---- a card we made the usual way can be changed by its owner too, by the same rules
   const made = (await call('POST', '/api/cards', { type: 'p', name: 'Rex', payload: '~p~Rex~' }, owner)).data.card;
+  await call('POST', '/api/test/age', { code: made.code, days: 0, noPlus: true });   // a tag from before every new tag came with Profile Plus
   const leeId = (await call('GET', '/api/account/me', null, null, lee.cookie)).data.me.id;
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: leeId, role: 'owner' }, owner);
   mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.deepStrictEqual([mine.rules.why, mine.rules.plusOk], ['firstday', false]);

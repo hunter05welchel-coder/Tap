@@ -88,6 +88,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .note b { color: var(--ink); font-weight: 500; }
 .fams { display: flex; flex-wrap: wrap; gap: 8px; }
 .codebox { margin-top: 14px; }
+.paytotal table { width: 100%; border-collapse: collapse; } .paytotal td { padding: 3px 0; } .paytotal td + td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; } .paytotal .tot td { border-top: 1px solid currentColor; padding-top: 8px; font-weight: 700; }
 .codebox input { text-transform: uppercase; }
 .note.paused { margin-top: 0; border-color: rgba(240, 138, 122, .45); }
 .row3 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, 1fr); gap: 10px; }
@@ -299,7 +300,9 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var OWN = (/[?&]own=([A-Z0-9]{10})(?:&|$)/.exec(location.search) || [])[1] || '', OC = null, ownErr = '', ownDone = null;
   // One person's card in a team order, from the link the buyer sent them: no account needed, nothing to pay here.
   var TEAM = OWN ? '' : (/[?&]team=([A-Za-z0-9]{12})(?:&|$)/.exec(location.search) || [])[1] || '', TT = null, teamErr = '', teamSaved = false;
-  var KEY = OWN ? 'ew.own.' + OWN : TEAM ? 'ew.team.' + TEAM : 'ew.build';
+  // ?local=TOKEN: a local order we approved (cash or Cash App, brought to them): the link fixes what and how many
+  var LOCAL = OWN || TEAM ? '' : (/[?&]local=([A-Z0-9]{20})(?:&|$)/.exec(location.search) || [])[1] || '', LX = null, localErr = '';
+  var KEY = OWN ? 'ew.own.' + OWN : TEAM ? 'ew.team.' + TEAM : LOCAL ? 'ew.local.' + LOCAL : 'ew.build';
   var S = null;
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
   if (!S || typeof S !== 'object' || !S.data) S = { step: OWN || TEAM ? 1 : 0, type: '', data: {}, contact: { name: '', phone: '', email: '' }, note: '', look: '' };
@@ -330,6 +333,14 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       save(); againNote(); render();
     }).catch(function () { });
   }
+  if (LOCAL) fetch('/api/local/' + LOCAL, { cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'This link isn\'t working.'); return j; }); }).then(function (j) {
+    LX = j; S.item = j.item; S.qty = j.qty;
+    if (!S.contact.name && !S.contact.phone && !S.contact.email) S.contact = { name: j.name, phone: j.phone || '', email: j.email || '' };
+    save(); render();
+  }, function (e) { localErr = e.message; render(); });
+  // with the store on, a cancelled payment brings them back here: their card is still saved
+  var CANCELLED = /[?&]checkout=cancelled(?:&|$)/.test(location.search);
+  if (CANCELLED) try { history.replaceState(null, '', location.pathname); } catch (e) { }
   function againNote() { if (!OWN && !TEAM && S.again && S.step >= 1 && S.step <= 3) document.querySelector('.lede').textContent = 'The same as your order ' + S.again + '. Change anything you like, then send it.'; }
   againNote();
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
@@ -530,10 +541,14 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var PRODUCTS = null;
   fetch('/api/products', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { PRODUCTS = j.products || []; if (S.step === 3) render(); }).catch(function () { PRODUCTS = []; });
   function items() {
-    return (K.ITEMS[S.type] || []).map(function (id) { return (PRODUCTS || []).filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
+    return (K.ITEMS[S.type] || []).filter(function (id) { return !LX || id === LX.item; }).map(function (id) { return (PRODUCTS || []).filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
   }
+  var STORE = function () { return !!SITE.store && !OWN && !TEAM && !LOCAL && !FOUNDER(); };   // the online store is on: card at checkout
+  // three for a set price, and any number gets a real total (the same sum the site uses)
+  var THREE = { iffound: 3000, sticker: 2500, stand: 5000 };
+  function lineTotal(id, qty, unit) { var t = THREE[id]; return !t || qty < 3 ? unit * qty : Math.floor(qty / 3) * Math.min(t, unit * 3) + (qty % 3) * unit; }
   function itemNow() { var list = items(); return list.filter(function (x) { return x.id === S.item; })[0] || list.filter(function (x) { return !x.out; })[0] || list[0] || null; }
-  var SOLDOUT = function () { var c = itemNow(); return !OWN && !TEAM && !FOUNDER() && !!c && !!c.out; };
+  var SOLDOUT = function () { var c = itemNow(); return !OWN && !TEAM && !LOCAL && !FOUNDER() && !!c && !!c.out; };
   var money = function (c) { return '$' + (c / 100).toFixed(2).replace(/\.00$/, ''); };
   var CASHTAG = 'sadrider07', payLink = function (cents) { return 'https://cash.app/$' + CASHTAG + '/' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)); };   // amount filled in; the order number goes in the note
 
@@ -546,15 +561,15 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       : cash + '<p class="sub">Put ' + esc(ref) + ' in the note.' + also + '</p>') + told + '</div>';
   }
   // Shipping, when it's switched on: hand delivery or shipped to an address, with the price added
-  function shipCents() { var sh = SITE.shipping, it = itemNow(); if (!sh || S.getIt !== 'ship') return 0; var total = (it ? it.price : 0) * (parseInt(S.qty, 10) || 1); return sh.freeOver && total >= sh.freeOver ? 0 : sh.price; }
+  function shipCents() { var sh = SITE.shipping, it = itemNow(); if (!sh || S.getIt !== 'ship') return 0; var total = it ? lineTotal(it.id, parseInt(S.qty, 10) || 1, it.price) : 0; return sh.freeOver && total >= sh.freeOver ? 0 : sh.price; }
   function shipStep() {
-    var sh = SITE.shipping; if (!sh || OWN || TEAM) return '';
+    var sh = SITE.shipping; if (!sh || OWN || TEAM || LOCAL) return '';
     var a = S.ship || (S.ship = {}), ship = S.getIt === 'ship', c = shipCents();
-    return '<h2 style="margin-top:28px">How do you want it?</h2><div class="fams" role="group" aria-label="How you get it"><button class="fam" type="button" data-getit="hand" aria-pressed="' + !ship + '">We hand it to you</button><button class="fam" type="button" data-getit="ship" aria-pressed="' + ship + '">Ship it to me (' + (sh.freeOver ? money(sh.price) + ', free over ' + money(sh.freeOver) : money(sh.price)) + ')</button></div>'
+    return '<h2 style="margin-top:28px">How do you want it?</h2><div class="fams" role="group" aria-label="How you get it"><button class="fam" type="button" data-getit="hand" aria-pressed="' + !ship + '">' + (STORE() ? 'Pick it up' : 'We hand it to you') + '</button><button class="fam" type="button" data-getit="ship" aria-pressed="' + ship + '">Ship it to me (' + (sh.freeOver ? money(sh.price) + ', free over ' + money(sh.freeOver) : money(sh.price)) + ')</button></div>'
       + (ship ? '<p class="sub" style="margin-top:8px">' + (c ? 'Shipping is ' + money(c) + ', added to what you pay.' : 'Shipping is free on this order.') + ' You\'ll get a tracking link when it\'s in the mail.</p>'
         + field(['sline1', 'Street address', 'text', ''], a.line1 || '') + field(['sline2', 'Apartment, suite, etc.', 'text', '', 1], a.line2 || '')
         + '<div class="row3">' + field(['scity', 'City', 'text', ''], a.city || '') + field(['sstate', 'State', 'text', 'FL'], a.state || '') + field(['szip', 'ZIP', 'text', ''], a.zip || '') + '</div>'
-        : '<p class="sub" style="margin-top:8px">We\'ll arrange a time and place with you.</p>');
+        : '<p class="sub" style="margin-top:8px">' + (STORE() ? 'In Daytona Beach. We\'ll text you when it\'s ready, with a time and place.' : 'We\'ll arrange a time and place with you.') + '</p>');
   }
   // "I've paid": tells us to check Cash App; it only counts as paid once we've confirmed it
   function iPaid(ref, btn) {
@@ -583,12 +598,35 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       : '<label for="f-code">Discount or gift code <span class="opt">(optional)</span></label><div class="notifyrow"><input type="text" id="f-code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" value="' + esc(S.code || '') + '"><button class="btn line small" type="button" data-act="codeon">Apply</button></div>')
       + (S.codeErr ? '<p class="err" style="margin-top:8px">' + esc(S.codeErr) + '</p>' : '') + '</div>';
   }
-  // The team deal on the Card: money off each one at 5 or more. Other things: we confirm the total.
+  // The team deal on the Card: money off each one at 5 or more. Three-for deals on some things. Every number has a real total.
   var BULK = [[10, 500], [5, 300]];
   function bulkEach(id, n) { if (id !== 'card') return 0; for (var i = 0; i < BULK.length; i++) if (n >= BULK[i][0]) return BULK[i][1]; return 0; }
+  // With the store on: what they'll pay at checkout, added up the same way the site does
+  function storeTotalHtml() {
+    var it = itemNow(); if (!STORE() || !it || it.out) return '';
+    var few = it.left != null && it.left <= 3 ? '<p class="sub" style="margin:0 0 8px"><b>' + (it.left === 1 ? 'Only 1 left.' : 'Only ' + it.left + ' left.') + '</b></p>' : '';
+    var n = parseInt(S.qty, 10) || 1, goods = lineTotal(it.id, n, it.price), rows = [[(n > 1 ? n + ' × ' : '') + it.name, goods]], off = 0;
+    var gift = ME && ME.gifts && ME.gifts.filter(function (g) { return g.code === S.code; })[0], code = S.codeInfo && !S.codeInfo.skipped && !gift ? S.codeInfo.off || 0 : 0;
+    var bulk = it.id === 'card' ? Math.min(bulkEach('card', n), it.price) * n : 0;
+    if (USEFREE()) { rows.push(['Your free card', -it.price]); off += it.price; code = 0; }
+    else if (bulk && code > bulk) bulk = 0; else if (bulk) code = 0;
+    if (bulk) { rows.push(['Team deal', -bulk]); off += bulk; }
+    if (code) { rows.push(['Code ' + S.code, -code]); off += code; }
+    var due = Math.max(0, goods - off), ship = due ? shipCents() : 0;
+    var taxed = SITE.store.tax && (S.getIt !== 'ship' || String((S.ship || {}).state || '').trim().toUpperCase() === 'FL'), tax = taxed ? Math.round(due * 650 / 10000) : 0;
+    if (S.getIt === 'ship' && SITE.shipping) rows.push(['Shipping', ship]);
+    if (tax) rows.push(['Florida sales tax (6.5%)', tax]);
+    var total = due + ship + tax, g = gift ? Math.min(gift.left || 0, total) : 0;
+    if (g) rows.push(['Your gift card', -g]);
+    total -= g;
+    return few + '<div class="note paytotal"><table>' + rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + (r[1] < 0 ? '−' + money(-r[1]) : money(r[1])) + '</td></tr>'; }).join('') + '<tr class="tot"><td>Total</td><td>' + money(total) + '</td></tr></table>'
+      + (total ? '<p class="sub" style="margin:8px 0 0">You pay by card on the next screen (Apple Pay and Google Pay work too). We start on it once it\'s paid.</p>' : '') + '</div>';
+  }
+  function storeTotal() { var m = /Total<\/td><td>\$([\d.]+)/.exec(storeTotalHtml()); return m ? Math.round(parseFloat(m[1]) * 100) : 0; }
   function dealNote() {
     var it = itemNow(), n = parseInt(S.qty, 10) || 1;
-    if (!it || it.id !== 'card') return '<p class="sub" style="margin-top:8px">We\'ll confirm the total with you, including deals like three for $25.</p>';
+    if (!it) return '';
+    if (it.id !== 'card') return THREE[it.id] && !FOUNDER() ? '<p class="sub" style="margin-top:8px">Three for ' + money(THREE[it.id]) + '.' + (n > 1 ? ' ' + n + ' come to ' + money(lineTotal(it.id, n, it.price)) + '.' : '') + '</p>' : '';
     if (FOUNDER()) return '';
     var each = Math.min(bulkEach('card', n), it.price);
     if (each) return '<div class="note deal"><b>Team deal: ' + money(each) + ' off each card.</b> ' + n + ' cards come to ' + money((it.price - each) * n) + (n < BULK[0][0] ? '. At ' + BULK[0][0] + ' or more it\'s ' + money(BULK[0][1]) + ' off each.' : '.') + ' With a code too, you get whichever saves you more.</div>';
@@ -689,9 +727,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   // (their own card, or a free card with Plus), or a price, and on their own tag, that they go live once it's paid.
   function plusBar(o) {
     var plus = F.plusItems(o); if (!plus.length) return '';
-    if (TEAM) return '<div class="plusbar"><b>✦ Profile Plus isn\'t part of team orders</b><br>' + esc(plus.join(', ')) + '<br><span class="pbnote">Take these off to save your card. Everything without the ✦ is fine.</span><br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button></div>';
-    var r = OWN && OC && OC.rules, why = r ? (r.plusOk ? 'on' : r.freePlus ? 'free' : 'pay') : FOUNDER() ? 'own' : USEFREE() && ME && ME.freePlusCards > 0 ? 'free' : 'pay';
-    var head = { on: '✦ Profile Plus is on for this tag', own: '✦ Profile Plus, free on your own card', free: '✦ Profile Plus, free with the free card we gave you', pay: '✦ Profile Plus, ' + money(plusPrice()) + ' once' }[why];
+    var r = OWN && OC && OC.rules, why = r ? (r.plusOk ? 'on' : r.freePlus ? 'free' : 'pay') : FOUNDER() ? 'own' : 'new';   // every new tag comes with Profile Plus
+    var head = { on: '✦ Profile Plus is on for this tag', own: '✦ Profile Plus, free on your own card', new: '✦ Profile Plus, free with every new tag', free: '✦ Profile Plus, free with the free card we gave you', pay: '✦ Profile Plus, ' + money(plusPrice()) + ' once' }[why];
     var note = why === 'pay' && r ? '<br><span class="pbnote">You see them here now. On your live page they switch on once Profile Plus is paid.</span>' : why === 'free' && r ? '<br><span class="pbnote">Saving uses the free card for this tag.</span>' : '';
     return '<div class="plusbar"><b>' + head + '</b><br>' + esc(plus.join(', ')) + note + (why === 'on' || why === 'own' ? '' : '<br><button class="btn line" type="button" data-act="free">Remove the Plus extras</button>') + '</div>';
   }
@@ -896,28 +933,31 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
           + (S.notified ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.notified) + ' when ordering opens.</p>' : '<div class="notifyrow"><input type="email" id="f-notify" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notify">Email me</button></div>') + '</div>'
           : SOLDOUT() ? '<div class="note paused soldout" role="status"><b>The ' + esc(cur.name) + ' is sold out right now.</b> Your design is saved on this phone. Leave your email and we\'ll tell you when it\'s back' + (list.filter(function (x) { return !x.out; }).length ? ', or pick something else below.' : '.')
             + ((S.backFor || {})[cur.id] ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.backFor[cur.id]) + ' when it\'s back.</p>' : '<div class="notifyrow"><input type="email" id="f-back" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notifyback">Email me</button></div>') + '</div>' : '')
+        + (CANCELLED ? '<div class="note" role="status"><b>Payment cancelled. Nothing was charged.</b> Your card is still here: pay when you\'re ready.</div>' : '')
+        + (LOCAL ? (localErr ? '<div class="err" role="alert">' + esc(localErr) + '</div>' : LX ? '<div class="note"><b>Your local order.</b> We\'ll bring your ' + (LX.qty > 1 ? LX.qty + ' × ' : '') + esc(LX.itemName) + ' to ' + esc(LX.spot) + (LX.when ? ', ' + esc(LX.when) : '') + '. You pay cash, or Cash App to $' + CASHTAG + ', when you get it.' + (items().length ? '' : ' This kind of card doesn\'t come as a ' + esc(LX.itemName) + ': go back and pick one that does.') + '</div>' : '') : '')
         + '<h2>Your order</h2>'
         + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + (FOUNDER() ? 'free' : money(x.price)) + (x.was != null && !FOUNDER() ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + (x.out && !FOUNDER() ? ' <i class="tag out">Sold out</i>' : '') + '</button>'; }).join('') + '</div>'
           : cur && FOUNDER() ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · <b>free</b>, it\'s your own</p>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each' + (cur.was != null ? ' <s style="opacity:.6">' + money(cur.was) + '</s> <i class="tag">Sale' + (cur.note ? ': ' + esc(cur.note) : '') + '</i>' : '') + '</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
-        + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
-        + (FREECARD() ? '<div class="note freecard"><label class="check"><input type="checkbox" id="f-usefree"' + (USEFREE() ? ' checked' : '') + '><span><b>Use my free card</b>' + (S.qty > 1 ? 'One of these is free; we\'ll charge for the rest.' : 'This ' + esc(itemNow().name) + ' is free.') + (FREEPLUS() ? ' Your free card includes Profile Plus, so your Plus styles are free too.' : '') + (ME.freeCards > 1 ? ' You have ' + ME.freeCards + ', and this uses one.' : '') + '</span></label></div>' : '')
+        + (LOCAL ? '' : '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>')
+        + (FREECARD() ? '<div class="note freecard"><label class="check"><input type="checkbox" id="f-usefree"' + (USEFREE() ? ' checked' : '') + '><span><b>Use my free card</b>' + (S.qty > 1 ? 'One of these is free; we\'ll charge for the rest.' : 'This ' + esc(itemNow().name) + ' is free.') + '' + (ME.freeCards > 1 ? ' You have ' + ME.freeCards + ', and this uses one.' : '') + '</span></label></div>' : '')
         + (FOUNDER() ? '<div class="note"><b>This one\'s yours, so it\'s free.</b> It goes in your account like any order, Profile Plus included.</div>' : '')
-        + (F.isPlus(card().fx) && !FOUNDER() && !(USEFREE() && FREEPLUS()) ? '<div class="note"><b>Profile Plus · ' + money(plusPrice()) + '</b>, once for this page: ' + esc(F.plusItems(card().fx).join(', ')) + '. You can remove these on the Look step.</div>' : '')
+        + (F.isPlus(card().fx) && !FOUNDER() ? '<div class="note"><b>Profile Plus is included</b>, free with every new tag: ' + esc(F.plusItems(card().fx).join(', ')) + '.</div>' : '')
         + codeBox()
         + '<div id="dealslot">' + dealNote() + '</div>'
         + coverPicker()
         + '<h2 style="margin-top:28px">Who\'s it for?</h2><div class="fams" role="group" aria-label="Who it\'s for"><button class="fam" type="button" data-for="me" aria-pressed="' + (S.forWhom !== 'gift') + '">Me</button><button class="fam" type="button" data-for="gift" aria-pressed="' + (S.forWhom === 'gift') + '">Someone else</button></div>'
         + (S.forWhom === 'gift' ? '<p class="sub" style="margin-top:8px">It goes in your account first. When you\'re ready, send them a link from your account and it moves to theirs, with its alerts.</p>' : '')
-        + '<h2 style="margin-top:28px">Where can we reach you?</h2><p class="sub">We\'ll text you to confirm your card, the price and how you\'re paying.</p>'
+        + '<h2 style="margin-top:28px">Where can we reach you?</h2><p class="sub">' + (STORE() ? 'We\'ll text you if we have a question, and when it\'s ready.' : 'We\'ll text you to confirm your card, the price and how you\'re paying.') + '</p>'
         + (ME ? '<div class="note" style="margin-top:0">You\'re logged in as <b>' + esc(ME.email) + '</b>. This order goes in your account.</div>' : '<p class="sub"><a href="/account/?back=build">Log in</a> to keep this order in your account. You can also make an account after you send it.</p>')
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
         + shipStep()
+        + storeTotalHtml()
         + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
-        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.</div>';
+        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br>' + (STORE() ? '<b>Paying cash or Cash App?</b> <a href="/local/?item=' + esc((itemNow() || {}).id || '') + '">Ask for a local order</a>: once we say yes, you build it from our link, we bring it to you, and you pay when you get it.' : LOCAL ? '<b>You pay when you get it</b>, cash or Cash App.' : '<b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.') + '</div>';
     } else if (S.step === 4) {
-      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Team deal:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it on your phone with you.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Team deal:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.local ? '<div class="note" style="text-align:left"><b>We\'ll bring it to ' + esc(S.local.spot) + (S.local.when ? ', ' + esc(S.local.when) : '') + '.</b> ' + (S.due ? 'Pay ' + money(S.due) + ' cash, or Cash App to $' + CASHTAG + ', when you get it.' : 'There\'s nothing to pay.') + '</div>' : S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.local ? 'We\'ll text you when it\'s made and on its way. ' : '') + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it on your phone with you.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
           : '<div class="note" style="text-align:left"><b>Keep track of it.</b> Make a free account on this phone and this order joins it: follow it, see your taps, and get alerts if someone finds a lost tag.</div><div style="display:flex;flex-wrap:wrap;gap:10px"><a class="btn gold" href="/account/#new">Make an account</a><a class="btn line" href="/shop/">Back to Etchwell</a><button class="btn line" type="button" id="again">Build another</button></div></div>');
     }
@@ -931,8 +971,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     next.style.display = S.step === 0 ? 'none' : '';   // the first step moves on when they pick; Back stays, so nobody is stuck
     back.style.display = S.step < 4 ? '' : 'none';   // on the first step it leaves, back to where they came from
     var after = steps[pos + 1];
-    next.textContent = S.step === 3 ? (TEAM ? (TT && TT.status !== 'open' ? 'Already sent' : TT && TT.filled ? 'Save my changes' : 'Save my card') : OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() ? 'Ordering is paused' : SOLDOUT() ? 'Sold out right now' : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
-    next.disabled = S.step === 3 && (PAUSED() || SOLDOUT() || (TEAM && (!TT || TT.status !== 'open')));
+    next.textContent = S.step === 3 ? (TEAM ? (TT && TT.status !== 'open' ? 'Already sent' : TT && TT.filled ? 'Save my changes' : 'Save my card') : OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() ? 'Ordering is paused' : SOLDOUT() ? 'Sold out right now' : LOCAL ? 'Send my local order' : STORE() && storeTotal() ? 'Pay ' + money(storeTotal()) : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
+    next.disabled = S.step === 3 && (PAUSED() || SOLDOUT() || (TEAM && (!TT || TT.status !== 'open')) || (LOCAL && (!LX || !items().length)));
   }
   function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
@@ -1059,6 +1099,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (!String(sa.line1 || '').trim() || !String(sa.city || '').trim() || !String(sa.state || '').trim() || !String(sa.zip || '').trim()) { sending = false; next.disabled = false; next.textContent = 'Send request'; errMsg = 'Add the street, city, state and ZIP to ship to.'; return render(); }
     }
     var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', code: S.codeInfo ? S.code : '', website: (document.getElementById('f-website') || {}).value || '', ship: SITE.shipping && S.getIt === 'ship' ? S.ship : undefined };
+    if (LOCAL) body.local = LOCAL;
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
@@ -1070,9 +1111,10 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
           errMsg = res.j.paused || res.j.soldOut ? '' : res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render();
         }
         if (res.j.claim) { try { var cl = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(cl)) cl = []; cl.push(res.j.claim); localStorage.setItem('ew.claims', JSON.stringify(cl.slice(-20))); } catch (e) { } }
+        if (res.j.checkout) { S.checkout = res.j.ck; save(); next.disabled = true; next.textContent = 'Opening checkout…'; location.href = res.j.checkout; return; }   // the store: paid on Stripe's page, then back to /pay/
         if (res.j.codeOff) try { if (localStorage.getItem('ew.ref') === S.code) localStorage.removeItem('ew.ref'); } catch (e) { }
         var gUsed = !!(ME && ME.gifts && ME.gifts.some(function (g) { return g.code === S.code; }));
-        var contact = S.contact; S = { step: 4, giftUsed: gUsed, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, codeOff: res.j.codeOff || 0, paidByGift: !!res.j.paidByGift, bulkOff: res.j.bulkOff || 0, codeSkipped: !!res.j.codeSkipped }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); if (res.j.codeOff && ME && ME.gifts) ME.gifts = []; save(); go(4);
+        var contact = S.contact; S = { step: 4, giftUsed: gUsed, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, local: res.j.local || null, codeOff: res.j.codeOff || 0, paidByGift: !!res.j.paidByGift, bulkOff: res.j.bulkOff || 0, codeSkipped: !!res.j.codeSkipped }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); if (res.j.codeOff && ME && ME.gifts) ME.gifts = []; save(); go(4);
       })
       .catch(function () { sending = false; next.disabled = false; errMsg = 'It didn\'t go through: check your signal and tap Send again. Your answers are saved on this page.'; render(); });
   }

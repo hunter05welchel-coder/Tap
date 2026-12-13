@@ -59,9 +59,9 @@ const mails = async () => (await (await fetch(MOCK + '/log')).json()).filter(x =
     // Kim is told
     for (let i = 0; i < 20 && !(await mails()).some(m => /Sam Lane filled in their card/.test(m.subject)); i++) await wait(150);
     assert.ok((await mails()).some(m => m.to[0] === 'kim@example.com' && /1 of 3 are done/.test(m.text)), 'the buyer is told');
-    // Plus looks are turned away
+    // Plus looks are fine: every new tag comes with Profile Plus, team cards too
     const plusTry = await call('POST', '/api/team/slot/' + links[1].slice(-12), { name: 'Lee', payload: K.encode('b', { name: 'Lee', links: [], fx: 'ef:dust|np:marble' }) });
-    assert.deepStrictEqual([plusTry.status, plusTry.data.plus], [400, true]);
+    assert.strictEqual(plusTry.status, 200);
     // Lee fills in through the API (like another phone)
     assert.strictEqual((await call('POST', '/api/team/slot/' + links[1].slice(-12), { name: 'Lee Ross', payload: K.encode('b', { name: 'Lee Ross', title: 'Broker', links: [] }) })).status, 200);
     // Sam changes his card: it opens with what he saved

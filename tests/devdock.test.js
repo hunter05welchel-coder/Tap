@@ -22,9 +22,9 @@ async function call(method, path, body, key, ip, cookie) {
   await call('POST', '/api/requests', { type: 'p', name: 'Rex', payload: '~p~Rex~', item: 'pettag', contact: { name: 'Al', phone: '555 010 3000' } }, null, '10.9.1.2');
   await call('POST', '/api/sales', { product: 'card', qty: 1, price: 2500, customer: 'Eve', paid: true, method: 'cash' }, owner);
 
-  // ---- the glance and the price route are the owner's alone
+  // ---- the dev buttons' counts and the price route are the owner's alone (a team member's glance is only their own money)
   assert.strictEqual((await call('GET', '/api/glance')).status, 401);
-  assert.strictEqual((await call('GET', '/api/glance', null, dana)).status, 403);
+  const dg = await call('GET', '/api/glance', null, dana); assert.deepStrictEqual([dg.status, dg.data.newRequests, !!dg.data.glance], [200, undefined, true]);
   let g = (await call('GET', '/api/glance', null, owner)).data;
   assert.deepStrictEqual([g.newRequests, g.coversToOrder, g.takenToday, g.onSale], [2, 1, 2500, 0]);
   assert.strictEqual((await call('PUT', '/api/products/card', { price: 2700 }, dana)).status, 403);

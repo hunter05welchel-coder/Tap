@@ -126,6 +126,7 @@
   site.then(function (s) {
     // wording that changes once paying by card is switched on
     if (s.payOnline) Array.prototype.forEach.call(document.querySelectorAll('[data-online]'), function (el) { el.textContent = el.getAttribute('data-online'); });
+    if (s.store) Array.prototype.forEach.call(document.querySelectorAll('[data-store]'), function (el) { el.innerHTML = el.getAttribute('data-store'); });   // the online store is on: card at checkout, cash through local orders
     var a = s.announce, live = s.live >= 5 ? s.live : 0, key = a ? 'ew.ann.' + a.text.length + '.' + a.text.slice(0, 24) : '';
     try { if (a && localStorage.getItem(key) === '1') a = null; } catch (e) { }
     if (!a && !live) return;
@@ -141,9 +142,10 @@
     if (x) x.addEventListener('click', function () { try { localStorage.setItem(key, '1'); } catch (e) { } if (live) { bar.innerHTML = '<span class="sn-live"><i aria-hidden="true"></i>' + live + ' people looking around now</span>'; bar.style.paddingRight = '16px'; } else bar.remove(); });
   });
   // Saying hello every 30 seconds while the page is open, so the dev side can see who's on the site. Nothing about
-  // the person is sent: a random id for this tab and the page's address.
+  // the person is sent: a random id for this tab and the page's address. The team's own devices stay out of the count.
   var pid = ''; try { pid = sessionStorage.getItem('ew.pid') || ''; if (!pid) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem('ew.pid', pid); } } catch (e) { pid = Math.random().toString(36).slice(2) + Date.now().toString(36); }
-  var hello = function () { if (document.visibilityState === 'hidden') return; fetch('/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: pid, page: location.pathname }) }).then(function (r) { return r.text(); }).catch(function () { }); };
+  var team = false; try { team = !!localStorage.getItem('ew.key'); } catch (e) { }   // our own phones and computers (signed in to the dev side) don't count as visitors
+  var hello = function () { if (team || document.visibilityState === 'hidden') return; fetch('/api/presence', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: pid, page: location.pathname }) }).then(function (r) { return r.text(); }).catch(function () { }); };
   hello(); setInterval(hello, 30000); document.addEventListener('visibilitychange', hello);
   // the owner's dev buttons, only fetched on a device that has signed in to the dev side
   try { if (localStorage.getItem('ew.key')) { var dd = document.createElement('script'); dd.src = '/c/devdock.js'; document.head.appendChild(dd); } } catch (e) { }

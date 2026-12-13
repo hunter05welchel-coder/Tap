@@ -6,5 +6,6 @@ Disallow: /pay/
 Disallow: /api/
 Disallow: /c/
 Disallow: /prank/
+Disallow: /local/
 
 Sitemap: https://etchwelltap.com/sitemap.xml

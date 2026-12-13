@@ -340,7 +340,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
     return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn
       + (S.askRef === o.ref ? '<form class="askbox" id="f-ask" data-ref="' + esc(o.ref) + '" novalidate><label for="ask-text">Your question about ' + esc(o.ref) + '</label><textarea id="ask-text" rows="3" maxlength="2000"></textarea><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-act="askclose">Cancel</button></div></form>'
-        : (o.again || o.status !== 'dismissed' ? '<div class="orderacts">' + (o.again ? '<a class="btn line sm" href="/build/?again=' + esc(o.ref) + '">Order again</a>' : '') + (o.status !== 'dismissed' ? '<button class="btn quiet sm" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + '</div>' : '')) + '</div>';
+        : (o.again || o.status !== 'dismissed' ? '<div class="orderacts">' + (o.again ? '<a class="btn line sm" href="/build/?again=' + esc(o.ref) + '">Order again</a>' : '') + (o.status !== 'dismissed' ? '<button class="btn quiet sm" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + (o.canCancel ? '<button class="btn quiet sm" type="button" data-cancelorder="' + esc(o.ref) + '">' + (S.cancelAsk === o.ref ? (o.paid ? 'Tap again: cancel and refund to your card' : 'Tap again to cancel it') : 'Cancel this order') + '</button>' : '') + '</div>' : '')) + '</div>';
   }
   function home() {
     var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
@@ -350,8 +350,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (d.mail && !me.verified) h += '<div class="box gold" style="margin-bottom:6px"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
     // free cards Etchwell gave them
     var free = d.credits || [];
-    var withPlus = free.filter(function (x) { return x.plus; }).length;
-    if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' + (withPlus ? ' with Profile Plus' : '') : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + (withPlus ? (free.length > 1 ? ' ' + (withPlus === free.length ? 'They all include' : withPlus === 1 ? 'One of them includes' : withPlus + ' of them include') : ' It includes') + ' Profile Plus, so the Plus styles on that tag are free too.' : '') + '</p>'
+    if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + ' Every new tag comes with Profile Plus.' + '</p>'
       + free.filter(function (x) { return x.note; }).map(function (x) { return '<p class="note">' + esc(x.note) + '</p>'; }).join('') + '<div class="acts"><a class="btn gold sm" href="/build/">Use it</a></div></div>';
     // gift cards: money to spend, already paid for
     (d.gifts || []).filter(function (g) { return g.left > 0; }).forEach(function (g) {
@@ -419,7 +418,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     h += '<div class="teamsend"><p class="hint">' + (t.filled ? 'Send it when everyone who\'s getting one has filled theirs in. Anyone who hasn\'t yet is left off.' + (sum ? ' ' + t.filled + ' × ' + money(t.price - each) + ' = ' + money(sum) + (each ? ', with the team deal of ' + money(each) + ' off each card.' : '.') : '') + (t.item === 'card' && !each ? ' Team deal: ' + money(300) + ' off each card at 5 or more, ' + money(500) + ' off at 10.' : '') : 'Send each person their link. You\'ll see here when they\'ve filled theirs in.') + '</p>'
       + (t.out ? '<p class="err">' + esc(t.itemName) + ' is sold out right now. Everyone\'s cards stay saved here.</p>' : '')
       + (SITE.ordering === false ? '<p class="err">We\'ve paused new orders for a little while. Everyone\'s cards stay saved here.</p>' : '')
-      + '<div class="acts"><button class="btn gold" type="button" data-teamsend="' + t.id + '"' + (t.filled && !t.out && SITE.ordering !== false ? '' : ' disabled') + '>Send the order' + (t.filled ? ' (' + t.filled + (t.filled === 1 ? ' card' : ' cards') + ')' : '') + '</button>'
+      + '<div class="acts"><button class="btn gold" type="button" data-teamsend="' + t.id + '"' + (t.filled && !t.out && SITE.ordering !== false ? '' : ' disabled') + '>' + (SITE.store ? 'Pay and send' : 'Send the order') + (t.filled ? ' (' + t.filled + (t.filled === 1 ? ' card' : ' cards') + ')' : '') + '</button>'
       + '<button class="btn quiet sm" type="button" data-teamcancel="' + t.id + '">' + (S.teamCancel === t.id ? 'Tap again to cancel it' : 'Cancel team order') + '</button></div></div>';
     return h + '</div>';
   }
@@ -622,9 +621,15 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       S.teamCancel = null; b.disabled = true;
       return api('POST', '/api/teams/' + tid + '/cancel', {}).then(function () { S.data.teams = (S.data.teams || []).filter(function (x) { return x.id !== tid; }); home(); toast('Team order cancelled'); }, function (x) { b.disabled = false; toast(x.message); });
     }
+    if (d.cancelorder) {
+      if (S.cancelAsk !== d.cancelorder) { S.cancelAsk = d.cancelorder; return home(); }
+      S.cancelAsk = null; b.disabled = true; b.textContent = 'Cancelling…';
+      var cc = []; try { cc = JSON.parse(localStorage.getItem('ew.claims') || '[]'); } catch (e) { }
+      return api('POST', '/api/cancel', { ref: d.cancelorder, claims: cc }).then(function (j) { return api('GET', '/api/account').then(function (nd) { S.data = nd; home(); toast(j.refunded ? 'Cancelled. ' + money(j.refunded) + ' is going back to your card.' : 'Cancelled.'); }); }, function (x) { home(); toast(x.message); });
+    }
     if (d.teamsend) {
       b.disabled = true; b.textContent = 'Sending…';
-      return api('POST', '/api/teams/' + d.teamsend + '/send', {}).then(function (j) { return api('GET', '/api/account').then(function (nd) { S.data = nd; home(); toast('Sent. We\'ll be in touch about it.'); var el = document.querySelector('[data-team="' + j.team.id + '"]'); if (el) el.scrollIntoView({ block: 'start' }); }); }, function (x) { home(); toast(x.message); });
+      return api('POST', '/api/teams/' + d.teamsend + '/send', {}).then(function (j) { if (j.checkout) { b.textContent = 'Opening checkout…'; location.href = j.checkout; return; } return api('GET', '/api/account').then(function (nd) { S.data = nd; home(); toast('Sent. We\'ll be in touch about it.'); var el = document.querySelector('[data-team="' + j.team.id + '"]'); if (el) el.scrollIntoView({ block: 'start' }); }); }, function (x) { home(); toast(x.message); });
     }
     if (a === 'revedit') { S.revEdit = true; home(); var re = document.getElementById('review'); if (re) re.scrollIntoView({ block: 'start' }); return; }
     if (a === 'revcancel') { S.revEdit = false; return home(); }

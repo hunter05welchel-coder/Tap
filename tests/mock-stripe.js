@@ -3,7 +3,7 @@
 // node tests/mock-stripe.js [site] [webhook secret]
 const http = require('http'), crypto = require('crypto'), qs = require('querystring');
 const SITE = process.argv[2] || 'http://127.0.0.1:8787', SECRET = process.argv[3] || 'whsec_local', PORT = 8797;
-const sessions = {}, calls = [], hooks = {}; let n = 0, charges = true;
+const sessions = {}, calls = [], hooks = {}, refunds = []; let n = 0, charges = true;
 const pmc = { id: 'pmc_default', is_default: true, application: null, apple_pay: { display_preference: { preference: 'on', value: 'on' } }, google_pay: { display_preference: { preference: 'on', value: 'on' } }, cashapp: { display_preference: { preference: 'off', value: 'off' } } };
 const send = (res, code, body, type) => { res.writeHead(code, { 'content-type': type || 'application/json' }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
 async function webhook(s, opts) {
@@ -41,10 +41,14 @@ http.createServer((req, res) => {
     if (u.pathname === '/test/account') { charges = u.searchParams.get('charges') === '1'; return send(res, 200, { hook: await webhook({ id: 'acct_1', object: 'account', charges_enabled: charges }, { type: 'account.updated' }) }); }
     if (u.pathname === '/test/charges') { charges = u.searchParams.get('on') === '1'; return send(res, 200, { charges }); }
     if (req.method === 'POST' && u.pathname === '/v1/checkout/sessions') {
-      const f = qs.parse(raw), id = 'cs_test_' + (++n) + 'abcdef';
-      if (f['line_items[0][price_data][currency]'] !== 'usd' || !(+f['line_items[0][price_data][unit_amount]'] > 0)) return send(res, 400, { error: { message: 'bad line item' } });
+      const f = qs.parse(raw), id = 'cs_test_' + (++n) + 'abcdef', lines = [];
+      for (let i = 0; f['line_items[' + i + '][quantity]'] !== undefined; i++) {   // every line must be in dollars and above zero, as Stripe insists
+        if (f['line_items[' + i + '][price_data][currency]'] !== 'usd' || !(+f['line_items[' + i + '][price_data][unit_amount]'] > 0)) return send(res, 400, { error: { message: 'bad line item ' + i } });
+        lines.push({ name: f['line_items[' + i + '][price_data][product_data][name]'], amount: +f['line_items[' + i + '][price_data][unit_amount]'] * (+f['line_items[' + i + '][quantity]'] || 1) });
+      }
+      if (!lines.length) return send(res, 400, { error: { message: 'bad line item' } });
       const meta = {}; for (const k in f) { const m = /^metadata\[(\w+)\]$/.exec(k); if (m) meta[m[1]] = f[k]; }
-      sessions[id] = { id, object: 'checkout.session', url: 'http://127.0.0.1:' + PORT + '/checkout/' + id, amount_total: +f['line_items[0][price_data][unit_amount]'] * (+f['line_items[0][quantity]'] || 1), currency: 'usd',
+      sessions[id] = { id, object: 'checkout.session', url: 'http://127.0.0.1:' + PORT + '/checkout/' + id, amount_total: lines.reduce((a, l) => a + l.amount, 0), lines, payment_intent: 'pi_' + id.slice(3), expires_at: f.expires_at ? +f.expires_at : null, currency: 'usd',
         payment_status: 'unpaid', status: 'open', metadata: meta, client_reference_id: f.client_reference_id, customer_email: f.customer_email || null, success_url: f.success_url, cancel_url: f.cancel_url, name: f['line_items[0][price_data][product_data][name]'] };
       return send(res, 200, sessions[id]);
     }
@@ -61,6 +65,8 @@ http.createServer((req, res) => {
       }
     }
     if (u.pathname === '/test/sessions') return send(res, 200, Object.values(sessions));
+    if (req.method === 'POST' && u.pathname === '/v1/refunds') { const f = qs.parse(raw), r = { id: 're_' + (++n), payment_intent: f.payment_intent, amount: +f.amount, status: 'succeeded' }; refunds.push(r); return send(res, 200, r); }
+    if (u.pathname === '/test/refunds') return send(res, 200, refunds);
     if (u.pathname === '/test/calls') return send(res, 200, calls);
     m = /^\/test\/paid\/([\w]+)$/.exec(u.pathname);   // mark paid without the customer coming back, and send (or not) the signed message
     if (m && sessions[m[1]]) { Object.assign(sessions[m[1]], { payment_status: 'paid', status: 'complete' }); return send(res, 200, { hook: u.searchParams.get('hook') === '0' ? null : await webhook(sessions[m[1]], { badSig: u.searchParams.get('bad') === '1' }) }); }
