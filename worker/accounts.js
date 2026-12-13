@@ -34,7 +34,7 @@ const DAY = 86400000;
 const PLAN_NAMES = { plus: 'Etchwell Plus', shop: 'Shop plan', care: 'Tag care' };
 const ALERT_TYPES = { p: 1, f: 1 };
 const SAVE_TYPES = { b: 1, s: 1, r: 1, t: 1 };   // the cards worth keeping: business, social, shop and tip cards   // pet tags and if-found tags tell their owner when they are tapped
-const COOKIE = 'ew_s';
+const COOKIE = 'ew_s', STAY = 400 * 86400;   // the login lasts 400 days from the last visit to their account (the most browsers keep a cookie)
 const J = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const F = (status, error) => J({ error }, status);
 const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
@@ -96,7 +96,12 @@ export const accountMixin = {
   async session(customerId) {
     const token = 'es_' + rand(32), now = Date.now();
     this.sql.exec('INSERT INTO csessions (token_hash, customer, created_at, seen_at) VALUES (?, ?, ?, ?)', await sha256(token), customerId, now, now);
-    return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + (60 * 86400);
+    return COOKIE + '=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + STAY;
+  },
+  // Someone who keeps using their account stays logged in: each visit to their account starts the clock again.
+  stayCookie(request) {
+    const m = new RegExp('(?:^|;\\s*)' + COOKIE + '=(es_[A-Z0-9]{32})').exec(request.headers.get('cookie') || '');
+    return m ? { 'set-cookie': COOKIE + '=' + m[1] + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + STAY } : {};
   },
   async token(kind, customer, code, ms) {
     const t = rand(24), now = Date.now();
@@ -357,8 +362,8 @@ export const accountMixin = {
       if (m2) this.sql.exec('DELETE FROM csessions WHERE token_hash = ?', await sha256(m2[1]));
       return J({ ok: true }, 200, { 'set-cookie': COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
     }
-    if (method === 'GET' && path === '/api/account') return J(this.accountOut(me));
-    if (method === 'GET' && path === '/api/account/me') return J({ me: this.customerOut(me), plus: !!this.activePlan(me.id, 'plus') });
+    if (method === 'GET' && path === '/api/account') return J(this.accountOut(me), 200, this.stayCookie(request));
+    if (method === 'GET' && path === '/api/account/me') return J({ me: this.customerOut(me), plus: !!this.activePlan(me.id, 'plus') }, 200, this.stayCookie(request));
     if (method === 'PUT' && path === '/api/account/me') {
       const b = await readJson() || {}, name = b.name !== undefined ? str(b.name, 80) : me.name, phone = b.phone !== undefined ? str(b.phone, 40) : me.phone;
       if (!name) return F(400, 'Add your name.');
