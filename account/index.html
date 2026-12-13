@@ -178,6 +178,14 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     app.innerHTML = h;
   }
   // A stock tag's first tap: it joins this account, then they set it up in the builder.
+  // Already logged in on this phone: say whose account the new tag goes in before it does, so a tag tapped on someone
+  // else's phone (or ours, testing it) doesn't land in the wrong account.
+  function setupAsk(me) {
+    app.innerHTML = '<h1>Set up your new tag</h1><p class="lede">It goes in your Etchwell account. Once you start, nobody else can claim it.</p>'
+      + '<div class="box gold"><b>You\'re logged in as ' + esc(me.name) + '</b><p class="hint">' + esc(me.email) + '</p></div>'
+      + '<div class="acts"><button class="btn gold" type="button" data-act="setupyes">Yes, put it in my account</button><button class="btn line" type="button" data-act="setupnotme">This isn\'t my account</button></div>'
+      + '<p class="hint" style="margin-top:14px">Setting it up for someone else? Give it to them to tap with their own phone.</p>';
+  }
   function setupTag() {
     var code = H.value; H = { kind: '' }; setHash('');
     return api('POST', '/api/account/setup/' + code, {}).then(function () { location.href = '/build/?own=' + code; }, function (e) { S.msg = ''; S.err = e.message; load(); });
@@ -208,7 +216,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
         if (!d.me) return api('POST', '/api/account/login-link/use', { token: lt, claims: claims() }).then(function (j) { if (j.then) H = { kind: j.then.kind, value: j.then.code }; return signedIn(j); }, function (e) { S.err = e.message; S.tab = 'login'; signedOut(); });
       }
       if (!d.me) { S.data = null; if (H.kind === 'new' || H.kind === 'setup' || H.kind === 'save' || claims().length) S.tab = 'signup'; return signedOut(); }
-      if (H.kind === 'setup') return setupTag();
+      if (H.kind === 'setup') return setupAsk(d.me);
       if (H.kind === 'save') return saveTag();
       S.data = d; home(); pushCheck();
     }).catch(function (e) {
@@ -392,6 +400,8 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'linkask') { S.linkAsk = true; S.err = ''; return signedOut(); }
     if (a === 'back') { S.forgot = false; S.linkAsk = false; S.linkSent = false; S.err = ''; return signedOut(); }
     if (a === 'retry') return load();
+    if (a === 'setupyes') { b.disabled = true; return setupTag(); }
+    if (a === 'setupnotme') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = ''; S.err = ''; S.tab = 'signup'; signedOut(); });   // the tag waits: their own account comes next
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
     if (a === 'delete') { S.del = true; return home(); }
     if (a === 'nodelete') { S.del = false; return home(); }

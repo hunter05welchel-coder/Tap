@@ -130,6 +130,28 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   assert.match(await p.innerText('#panel'), /Sound is off for this tag/);
   console.log('sound switch ok');
 
+  // ---- logged in already: the setup asks before the tag goes in that account
+  {
+    const t2 = await mk('s', 'card'); await call('POST', '/api/stock/' + t2.code + '/sell', { method: 'cash' }, owner);
+    await p.goto(BASE + '/c/?k=' + t2.code); await p.waitForSelector('.setup a.go');
+    await Promise.all([p.waitForURL(/#setup=/), p.click('.setup a.go')]);
+    await p.waitForSelector('[data-act="setupyes"]');
+    assert.match(await p.innerText('#app'), /You're logged in as Kim Park[\s\S]*kim@example\.com[\s\S]*Yes, put it in my account[\s\S]*This isn't my account/);
+    assert.strictEqual((await call('GET', '/api/card/' + t2.code)).data.blank, 'sold', 'nothing claimed until she says yes');
+    // not her account: logged out, and the tag waits for whoever signs up or logs in next
+    await p.click('[data-act="setupnotme"]'); await p.waitForSelector('#f-signup');
+    assert.match(await p.innerText('#app'), /Set up your new tag/);
+    assert.strictEqual((await call('GET', '/api/card/' + t2.code)).data.blank, 'sold');
+    await p.click('[data-tab="login"]'); await p.fill('#l-email', 'kim@example.com'); await p.fill('#l-pass', 'kim-park-2026');
+    await Promise.all([p.waitForURL(/\/build\/\?own=/), p.click('#f-login [type=submit]')]);
+    assert.strictEqual((await call('GET', '/api/card/' + t2.code)).data.blank, 'claimed');
+    // and logged in, Yes goes straight to setting it up
+    const t3 = await mk('s', 'card'); await call('POST', '/api/stock/' + t3.code + '/sell', { method: 'cash' }, owner);
+    await p.goto(BASE + '/account/#setup=' + t3.code); await p.waitForSelector('[data-act="setupyes"]');
+    await Promise.all([p.waitForURL(/\/build\/\?own=/), p.click('[data-act="setupyes"]')]);
+  }
+  console.log('asks whose account ok');
+
   // ---- a stock business card already has its sticker on, so setting it up never offers printed covers (only orders do)
   const kimCookie = (await ctx.cookies()).filter(c => c.name === 'ew_s').map(c => c.name + '=' + c.value)[0];
   assert.strictEqual((await call('POST', '/api/account/setup/' + biz.code, {}, null, kimCookie)).status, 200);
