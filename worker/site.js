@@ -153,6 +153,21 @@ export function siteMixin(h) {
       return j;
     },
     orderPaid(r) { return !!this.row('SELECT 1 AS x FROM sales WHERE request_id = ? AND paid = 1', r.id); },
+    // ---- shipping: off until the owner sets a price and switches it on
+    shippingNow() { const x = this.setting('shipping', null); return x && x.on && x.price != null ? { price: x.price, freeOver: x.freeOver || null } : null; },
+    shipFor(quoted) { const x = this.shippingNow(); if (!x) return null; return x.freeOver && quoted != null && quoted >= x.freeOver ? 0 : x.price; },
+    cleanAddress(a) {
+      a = a && typeof a === 'object' ? a : {};
+      const o = { line1: str(a.line1, 120), line2: str(a.line2, 120), city: str(a.city, 60), state: str(a.state, 30).toUpperCase(), zip: str(a.zip, 12) };
+      if (!o.line1 || !o.city || !o.state || !o.zip) return { error: 'Add the street, city, state and ZIP to ship to.' };
+      if (!/^\d{5}(-\d{4})?$/.test(o.zip)) return { error: 'That ZIP code doesn\'t look right.' };
+      if (!/^[A-Z]{2}$/.test(o.state)) return { error: 'Use the 2-letter state, like FL.' };
+      return o;
+    },
+    trackUrl(carrier, n) {
+      const t = encodeURIComponent(n || '');
+      return { usps: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + t, ups: 'https://www.ups.com/track?tracknum=' + t, fedex: 'https://www.fedex.com/fedextrack/?trknbr=' + t }[carrier] || '';
+    },
     // ---- connecting Stripe from the dev side: check the key, add the webhook, switch on Cash App Pay
     stripeAccountName(a) { return (a.settings && a.settings.dashboard && a.settings.dashboard.display_name) || (a.business_profile && a.business_profile.name) || a.email || 'your Stripe account'; },
     async stripeStatus(refresh) {
@@ -393,7 +408,7 @@ export function siteMixin(h) {
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       if (method === 'GET' && path === '/api/site') {
         const live = this.liveNow().count;
-        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline() });
+        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline(), shipping: this.shippingNow() });
       }
       // ---- paying online: start a Stripe Checkout for an order (theirs: by account, or the claim this browser holds)
       if (method === 'POST' && path === '/api/pay') {
@@ -714,6 +729,33 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- shipping: the setting (owner), and marking an order shipped (anyone on the team)
+      if (method === 'PUT' && path === '/api/site/shipping') {
+        if (!owner) return F(403, 'Only the owner can change shipping');
+        const b = await readJson() || {}, cents = v => v === '' || v == null ? null : Math.round(Number(v));
+        const price = cents(b.price), freeOver = cents(b.freeOver);
+        if (price != null && !(Number.isInteger(price) && price >= 0 && price <= 10000)) return F(400, 'Enter the shipping price, like 4 or 4.50.');
+        if (freeOver != null && !(Number.isInteger(freeOver) && freeOver > 0 && freeOver <= 100000)) return F(400, 'Enter the free-shipping amount, like 40.');
+        if (b.on && price == null) return F(400, 'Set the shipping price first.');
+        this.putSetting('shipping', { on: !!b.on, price, freeOver });
+        this.log(me.id, 'settings', b.on ? 'Shipping on: $' + (price / 100).toFixed(2) + (freeOver ? ', free over $' + (freeOver / 100).toFixed(2) : '') : 'Shipping off');
+        return J({ shipping: this.setting('shipping', null) });
+      }
+      m = /^\/api\/requests\/(\d+)\/shipped$/.exec(path);
+      if (m && method === 'POST') {
+        const r = this.row('SELECT * FROM requests WHERE id = ?', Number(m[1]));
+        if (!r || !r.ship_to) return F(404, 'That order isn\'t being shipped.');
+        const b = await readJson() || {}, carrier = ['usps', 'ups', 'fedex', 'other'].includes(b.carrier) ? b.carrier : 'usps', tracking = str(b.tracking, 40).replace(/\s+/g, '');
+        if (b.undo) { this.sql.exec('UPDATE requests SET shipped_at = NULL, carrier = NULL, tracking = NULL WHERE id = ?', r.id); return J({ ok: true }); }
+        if (tracking && !/^[A-Za-z0-9]{6,40}$/.test(tracking)) return F(400, 'That tracking number doesn\'t look right.');
+        const now = Date.now(), ref = 'R-' + String(r.id).padStart(4, '0'), link = this.trackUrl(carrier, tracking);
+        this.sql.exec('UPDATE requests SET shipped_at = ?, carrier = ?, tracking = ? WHERE id = ?', now, carrier, tracking || null, r.id);
+        this.log(me.id, 'request', 'Shipped ' + ref + ' (' + r.name + ')' + (tracking ? ': ' + carrier.toUpperCase() + ' ' + tracking : ''), 'R' + r.id);
+        const body = 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'order') + ' (' + ref + ') is in the mail.' + (link ? ' Track it: ' + link : '');
+        if (r.customer) this.notifyCustomer(r.customer, 'Your order is on its way', body, '/account/');
+        else if (r.contact_email && this.mailOn()) this.later(this.mail(r.contact_email, 'Your Etchwell order is on its way', body + '\n\nEtchwell'));
+        return J({ ok: true });
+      }
       // ---- payments customers say they've sent: the owner confirms or denies each one
       if (method === 'GET' && path === '/api/paid-claims') return J({ claims: this.pendingClaims() });
       m = /^\/api\/paid-claims\/(order|team)\/(\d+)\/(confirm|deny)$/.exec(path);

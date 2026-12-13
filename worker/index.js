@@ -208,7 +208,7 @@ export class Store extends DurableObject {
     const get = k => { const r = this.row('SELECT v FROM settings WHERE k = ?', k); return r ? JSON.parse(r.v) : null; };
     const saved = get('products'), products = saved ? saved.concat(DEFAULT_PRODUCTS.filter(p => !saved.some(x => x.id === p.id))) : DEFAULT_PRODUCTS;
     const now = Date.now();
-    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, lowStock: get('lowStock') ?? 3, ordering: get('ordering') !== false, announce: get('announce') || null, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
+    return { share: get('share') ?? DEFAULT_SHARE, coverSite: get('coverSite') || DEFAULT_COVER_SITE, lowStock: get('lowStock') ?? 3, ordering: get('ordering') !== false, announce: get('announce') || null, shipping: get('shipping') || { on: false, price: null, freeOver: null }, products: products.map(p => Object.assign({}, p, { now: livePrice(p, now), onSale: onSale(p, now) })), fun: Object.assign({}, DEFAULT_FUN, get('fun') || {}) };
   }
   // Money for one sale: the owner keeps all of their own sales; an employee keeps the rest after the owner's share.
   saleOut(x) {
@@ -242,7 +242,7 @@ export class Store extends DurableObject {
   orderDue(r) {
     if (!r || r.free || r.price == null || (r.qty || 1) !== 1 || r.status === 'dismissed') return null;
     const plusProd = this.settings().products.find(p => p.id === 'plus'), plus = !['change', 'plus'].includes(r.item) && isPlus(r.type, r.payload) && !r.credit_plus ? (plusProd ? plusProd.now : 500) : 0;
-    const due = r.price - (r.credit_off || 0) + plus - (r.code_off || 0);
+    const due = r.price - (r.credit_off || 0) + plus - (r.code_off || 0) + (r.ship_cents || 0);
     return due > 0 ? due : null;
   }
   async alarm() {
@@ -298,6 +298,7 @@ export class Store extends DurableObject {
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
       account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0, code: r.code || '', codeOff: r.code_off || 0, freePlus: !!r.credit_plus, toApply: ['change', 'plus'].includes(r.item) && !!r.card_code && r.price != null && r.status !== 'done' && !!this.row('SELECT code FROM cards WHERE code = ?', r.card_code),
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null,
+      ship: r.ship_to ? (a => ({ to: a, cents: r.ship_cents || 0, shippedAt: r.shipped_at || null, carrier: r.carrier || '', tracking: r.tracking || '', trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null,
       paidClaim: r.paid_claim_at ? { at: r.paid_claim_at, method: r.paid_claim_method || 'cashapp' } : null,
       due: this.orderDue(r),
       paid: this.orderPaid(r), paidSale: (x => x ? { price: x.price, method: x.method || '' } : null)(this.row('SELECT price, method FROM sales WHERE request_id = ? AND paid = 1 ORDER BY id DESC', r.id)),
@@ -409,6 +410,13 @@ export class Store extends DurableObject {
         if (prod && prod.out && !founder) return json({ error: prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: true }, 409);
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);
         const styled = isPlus(type, payload);
+        // shipped to them (only when shipping is switched on): the address, and the shipping price
+        let shipTo = null, shipCents = null;
+        if (body.ship && item && !['change', 'plus'].includes(item)) {
+          if (!this.shippingNow()) return json({ error: 'We\'re not shipping orders yet. Pick it up or have us hand it to you, and we\'ll arrange it.' }, 400);
+          const a = this.cleanAddress(body.ship); if (a.error) return fail(400, a.error);
+          shipTo = JSON.stringify(a); shipCents = founder ? 0 : this.shipFor((quoted || 0) * qty);
+        }
         const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY with_plus ' + (styled ? 'DESC' : 'ASC') + ', id', who.customer) : null;
         // a discount code: checked before the order is saved, so a code that won't work is said plainly instead
         let chk = null;
@@ -419,6 +427,7 @@ export class Store extends DurableObject {
         }
         this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', type, name, payload, cname, phone, email, note, body.wantsPhoto ? 1 : 0, now, sender, 'new', item, qty, who.customer || (match && match.id) || null, who.forWhom, who.customer || match ? null : who.claimHash, quoted, cover, founder ? 1 : 0);
         const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+        if (shipTo) this.sql.exec('UPDATE requests SET ship_to = ?, ship_cents = ? WHERE id = ?', shipTo, shipCents, id);
         if (chk) this.useCode(chk, id, { customer: who.customer, email, phone });
         if (credit) {
           this.sql.exec('UPDATE credits SET used_at = ?, request_id = ? WHERE id = ?', now, id, credit.id);

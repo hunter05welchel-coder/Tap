@@ -254,6 +254,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .livedot { width: 8px; height: 8px; border-radius: 50%; background: #6fcf8e; box-shadow: 0 0 0 3px rgba(111, 207, 142, .2); }
 .msgbox { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; border-color: var(--line); } .msgbox b { display: block; color: var(--gold-2); }
 .msgbody { white-space: pre-wrap; }
+.row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .thread { display: grid; gap: 8px; margin: 10px 0 14px; }
 .tn { max-width: 88%; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
 .tn.us { justify-self: end; background: rgba(207, 169, 83, .12); border-color: rgba(207, 169, 83, .35); }
@@ -546,6 +547,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (S.d.settings.ordering === false) html = '<div class="box pausebox"><b>Ordering is paused</b><span class="small">People can build cards but can\'t send them.' + (S.d.live.waiting ? ' ' + S.d.live.waiting + (S.d.live.waiting === 1 ? ' person is' : ' people are') + ' waiting for an email when it opens.' : '') + '</span>' + (owner() ? '<div class="acts"><button class="btn gold" type="button" data-ordering="on">Open ordering</button></div>' : '') + '</div>' + html;
     var unread = (S.d.messages || []).filter(function (x) { return !x.doneAt; });
     if (unread.length) html += '<button class="box msgbox" type="button" data-goto="inbox:"><b>' + unread.length + (unread.length === 1 ? ' message' : ' messages') + ' to answer</b><span class="small">' + esc(unread.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + ' · from the Contact page</span></button>';
+    var toShip = (S.d.requests || []).filter(function (r) { return r.ship && !r.ship.shippedAt && r.status === 'done'; });
+    if (toShip.length) html += '<button class="box msgbox" type="button" data-open="req:' + toShip[0].id + '"><b>' + toShip.length + ' to ship</b><span class="small">' + esc(toShip.slice(0, 3).map(function (r) { return r.ref + ' to ' + r.ship.to.city; }).join(', ')) + '. Add the tracking number when it\'s in the mail.</span></button>';
     var cl = S.d.claims || [];
     if (cl.length) html += '<button class="box msgbox paycheck" type="button" data-claimshow="1"><b>' + cl.length + (cl.length === 1 ? ' payment' : ' payments') + ' to check</b><span class="small">' + esc(cl.slice(0, 2).map(function (x) { return x.text; }).join('. ')) + '. Tap to confirm or deny.</span></button>';
     var newRevs = (S.d.reviews || []).filter(function (x) { return x.status === 'new'; });
@@ -587,6 +590,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
       + claimBanner(r)
+      + shipBox(r)
       + (function () { var ms = (S.d.messages || []).filter(function (m) { return m.requestId === r.id; }); return ms.length ? '<h3>QUESTIONS ABOUT THIS ORDER</h3>' + ms.map(function (m) { return threadHtml(m) + '<div class="acts" style="margin:-4px 0 12px"><button class="btn line" type="button" data-open="msg:' + m.id + '">' + (m.doneAt ? 'Open' : 'Answer') + '</button></div>'; }).join('') : ''; })()
       + (r.team ? '<div class="small">Part of team order <b>' + esc(r.team.ref) + '</b> for ' + esc(r.team.name) + ': ' + r.team.size + (r.team.size === 1 ? ' card' : ' cards') + ', paid together. <button class="inl" type="button" data-teamreqs="' + esc(r.team.ref) + '">See them all</button></div>' : '')
       + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
@@ -1136,6 +1140,23 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function acc(id, icon, title, sub, body) {
     return '<div class="acc' + (S.acc[id] ? ' open' : '') + '"><button type="button" data-acc="' + id + '" aria-expanded="' + !!S.acc[id] + '">' + ic(icon) + '<span>' + title + '<br><small>' + sub + '</small></span><span class="chev">' + ic('chev') + '</span></button><div class="acc-b"><div>' + body + '</div></div></div>';
   }
+  // ---- shipping: off until you set a price and switch it on
+  function shipSub(x) { x = x || {}; return x.on ? 'On: ' + money(x.price) + (x.freeOver ? ', free over ' + money(x.freeOver) : '') : 'Off' + (x.price != null ? ' (' + money(x.price) + ' set)' : ''); }
+  function shipBody(x) {
+    x = x || {}; var dol = function (c) { return c == null ? '' : (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
+    return '<p class="small">When it\'s on, people can choose to have their order shipped: they add their address, and the price is added to what they pay. When you mark an order shipped with its tracking number, they get an alert with a link to track it.</p>'
+      + '<div class="row2"><div><label for="sh-price">Shipping price ($)</label><input type="text" id="sh-price" inputmode="decimal" value="' + esc(dol(x.price)) + '" placeholder="4.50"></div><div><label for="sh-free">Free over ($) <small>(optional)</small></label><input type="text" id="sh-free" inputmode="decimal" value="' + esc(dol(x.freeOver)) + '" placeholder="40"></div></div>'
+      + '<label class="check"><input type="checkbox" id="sh-on"' + (x.on ? ' checked' : '') + '><span>Offer shipping at checkout</span></label>'
+      + '<div class="err" id="sh-err" role="alert" hidden></div><div class="acts"><button class="btn line" type="button" data-shipsave="1">Save shipping</button></div>';
+  }
+  function shipBox(r) {
+    if (!r.ship) return '';
+    var a = r.ship.to, addr = [a.line1, a.line2, a.city + ', ' + a.state + ' ' + a.zip].filter(Boolean);
+    var h = '<div class="box"><b>Ship to ' + esc(r.contact.name) + '</b><div class="msgbody small" style="margin-top:4px">' + esc(addr.join('\n')) + '</div><div class="small">Shipping ' + (r.ship.cents ? money(r.ship.cents) : 'free') + ', included in what they pay.</div>'
+      + '<div class="acts" style="margin-top:8px"><button class="btn line" type="button" data-copyaddr="' + esc([r.contact.name].concat(addr).join('\n')) + '">Copy address</button></div>';
+    if (r.ship.shippedAt) return h + '<p class="small" style="margin-top:8px"><b>Shipped ' + esc(ago(r.ship.shippedAt)) + '</b>' + (r.ship.tracking ? ' · ' + esc(r.ship.carrier.toUpperCase()) + ' ' + esc(r.ship.tracking) + (r.ship.trackUrl ? ' · <a href="' + esc(r.ship.trackUrl) + '" target="_blank" rel="noopener">Track</a>' : '') : '') + '. Delivered marks itself on its first tap.</p><div class="acts"><button class="btn quiet" type="button" data-shipundo="' + r.id + '">Undo shipped</button></div></div>';
+    return h + '<form data-form="shipped" data-id="' + r.id + '" novalidate style="margin-top:10px"><div class="row2"><div><label for="sp-carrier">Carrier</label><select id="sp-carrier" name="carrier"><option value="usps">USPS</option><option value="ups">UPS</option><option value="fedex">FedEx</option><option value="other">Other</option></select></div><div><label for="sp-track">Tracking number</label><input type="text" id="sp-track" name="tracking" autocapitalize="characters" autocomplete="off" spellcheck="false"></div></div><div class="err" id="sp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Mark shipped</button></div></form></div>';
+  }
   // ---- card payments: paste Stripe's secret key once; the server checks it and sets up the rest
   function stripeSub(x) { return x.fromGithub ? 'On' : !x.connected ? 'Not set up' : x.ready ? 'On' + (x.live ? '' : ' (test mode)') : 'Waiting on Stripe'; }
   function stripeBody(x) {
@@ -1166,6 +1187,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + acc('lowstock', 'stock', 'Low stock warning', 'At ' + (st.lowStock == null ? 3 : st.lowStock) + ' or fewer', '<p class="small">Today warns you when a kind of stock tag is down to this many.</p><label for="s-low">Warn at</label><input type="text" id="s-low" name="lowstock" inputmode="numeric" value="' + esc(st.lowStock == null ? 3 : st.lowStock) + '" style="max-width:110px">')
       + acc('coversite', 'covers', 'Card stickers', 'Ordered from ' + esc((st.coverSite || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')), '<p class="small">The sticker shop the Stickers page opens. Paste the link to its card sticker page so it opens straight on it.</p><label for="s-cover">Sticker shop link</label><input type="text" id="s-cover" name="coversite" value="' + esc(st.coverSite || '') + '" autocapitalize="off" spellcheck="false">')
       + '<div class="err" id="s-err" role="alert" hidden style="margin-top:12px"></div><div class="acts"><button class="btn gold" type="submit">' + ic('check') + 'Save settings</button></div></form>'
+      + (owner() ? acc('shipping', 'box', 'Shipping', shipSub(st.shipping), shipBody(st.shipping)) : '')
       + (owner() && S.d.stripe ? acc('stripe', 'money', 'Card payments', stripeSub(S.d.stripe), stripeBody(S.d.stripe)) : '')
       + acc('backup', 'box', 'Backup', 'Download everything in one file', '<p class="small">Cards, orders, payments, requests, the team (without keys) and activity. Keep a copy somewhere safe now and then.</p><div class="acts"><button class="btn line" type="button" data-act="export">' + ic('down') + 'Download a backup</button></div>');
   }
@@ -1328,6 +1350,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/requests/' + form.dataset.id + '/cover', { status: 'ordered', cost: cc }).then(function () { S.coverCost = null; return act(Promise.resolve(), 'Sticker marked ordered'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('cc-err', e.message); });
     }
+    if (kind === 'shipped') {
+      form.querySelector('[type=submit]').disabled = true;
+      return api('POST', '/api/requests/' + form.dataset.id + '/shipped', { carrier: form.elements.carrier.value, tracking: form.elements.tracking.value.trim() }).then(function () { return act(Promise.resolve(), 'Marked shipped. They\'ve been told'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('sp-err', er.message); });
+    }
     if (kind === 'revreply') {
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/reviews/' + form.dataset.id, { reply: form.elements.text.value.trim() }).then(function () { return act(Promise.resolve(), form.elements.text.value.trim() ? 'Reply saved' : 'Reply removed'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('rr-err', er.message); });
@@ -1482,6 +1508,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       return act(api('PUT', '/api/codes-referral', { offCents: rc }), 'Friend links: ' + money(rc) + ' each');
     }
     if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
+    if (d.shipsave) {
+      var dc = function (v) { v = String(v || '').trim().replace(/^\$/, ''); return v === '' ? null : Math.round(parseFloat(v) * 100); };
+      var sp = dc(($('sh-price') || {}).value), sf = dc(($('sh-free') || {}).value);
+      if ((sp != null && isNaN(sp)) || (sf != null && isNaN(sf))) return formErr('sh-err', 'Enter amounts as numbers, like 4.50.');
+      b.disabled = true;
+      return api('PUT', '/api/site/shipping', { price: sp, freeOver: sf, on: !!($('sh-on') || {}).checked }).then(function () { return act(Promise.resolve(), 'Shipping saved'); }, function (er) { b.disabled = false; formErr('sh-err', er.message); });
+    }
+    if (d.shipundo) { b.disabled = true; return act(api('POST', '/api/requests/' + d.shipundo + '/shipped', { undo: true }), 'Back to not shipped'); }
+    if (d.copyaddr) { var ca = d.copyaddr; (navigator.clipboard ? navigator.clipboard.writeText(ca) : Promise.reject()).then(function () { toast('Address copied'); }, function () { prompt('Copy the address:', ca); }); return; }
     if (d.stripeconnect) {
       var sk = ($('st-key') || {}).value || ''; b.disabled = true; b.textContent = 'Connecting…';
       return api('POST', '/api/stripe/connect', { key: sk.trim() }).then(function (j) { S.d.stripe = j; render(); toast(j.ready ? 'Card payments are on' : 'Connected. Waiting on Stripe to finish checking your account'); return load(); }, function (er) { b.disabled = false; b.textContent = 'Connect Stripe'; formErr('st-err', er.message); });

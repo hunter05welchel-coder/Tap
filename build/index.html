@@ -82,6 +82,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .codebox { margin-top: 14px; }
 .codebox input { text-transform: uppercase; }
 .note.paused { margin-top: 0; border-color: rgba(240, 138, 122, .45); }
+.row3 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, .7fr) minmax(0, 1fr); gap: 10px; }
 .tsum { display: flex; flex-direction: column; gap: 2px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
 .tsum span { color: var(--mute); font-size: 14.5px; }
 .teamlink { margin-top: 22px; }
@@ -522,6 +523,17 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     return '<div class="paybox">' + (SITE.payOnline ? '<button class="btn gold" type="button" data-act="paycard" data-ref="' + esc(ref) + '">Pay ' + money(cents) + ' by card</button><p class="sub">Card, Apple Pay, Google Pay or Cash App Pay, on Stripe\'s secure page.</p>' + cash + '<p class="sub">With Cash App, put ' + esc(ref) + ' in the note.' + also + '</p>'
       : cash + '<p class="sub">Put ' + esc(ref) + ' in the note.' + also + '</p>') + told + '</div>';
   }
+  // Shipping, when it's switched on: hand delivery or shipped to an address, with the price added
+  function shipCents() { var sh = SITE.shipping, it = itemNow(); if (!sh || S.getIt !== 'ship') return 0; var total = (it ? it.price : 0) * (parseInt(S.qty, 10) || 1); return sh.freeOver && total >= sh.freeOver ? 0 : sh.price; }
+  function shipStep() {
+    var sh = SITE.shipping; if (!sh || OWN || TEAM) return '';
+    var a = S.ship || (S.ship = {}), ship = S.getIt === 'ship', c = shipCents();
+    return '<h2 style="margin-top:28px">How do you want it?</h2><div class="fams" role="group" aria-label="How you get it"><button class="fam" type="button" data-getit="hand" aria-pressed="' + !ship + '">We hand it to you</button><button class="fam" type="button" data-getit="ship" aria-pressed="' + ship + '">Ship it to me (' + (sh.freeOver ? money(sh.price) + ', free over ' + money(sh.freeOver) : money(sh.price)) + ')</button></div>'
+      + (ship ? '<p class="sub" style="margin-top:8px">' + (c ? 'Shipping is ' + money(c) + ', added to what you pay.' : 'Shipping is free on this order.') + ' You\'ll get a tracking link when it\'s in the mail.</p>'
+        + field(['sline1', 'Street address', 'text', ''], a.line1 || '') + field(['sline2', 'Apartment, suite, etc.', 'text', '', 1], a.line2 || '')
+        + '<div class="row3">' + field(['scity', 'City', 'text', ''], a.city || '') + field(['sstate', 'State', 'text', 'FL'], a.state || '') + field(['szip', 'ZIP', 'text', ''], a.zip || '') + '</div>'
+        : '<p class="sub" style="margin-top:8px">We\'ll arrange a time and place with you.</p>');
+  }
   // "I've paid": tells us to check Cash App; it only counts as paid once we've confirmed it
   function iPaid(ref, btn) {
     var claims = []; try { claims = JSON.parse(localStorage.getItem('ew.claims') || '[]'); } catch (e) { }
@@ -862,6 +874,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + '<h2 style="margin-top:28px">Where can we reach you?</h2><p class="sub">We\'ll text you to confirm your card, the price and how you\'re paying.</p>'
         + (ME ? '<div class="note" style="margin-top:0">You\'re logged in as <b>' + esc(ME.email) + '</b>. This order goes in your account.</div>' : '<p class="sub"><a href="/account/?back=build">Log in</a> to keep this order in your account. You can also make an account after you send it.</p>')
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
+        + shipStep()
         + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.</div>';
@@ -897,6 +910,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (t.id === 'songq') searchSongs(t.value);
     } else if (S.step === 3) {
       if (t.id === 'f-qty') S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2);
+      if (/^f-s(line1|line2|city|state|zip)$/.test(t.id)) { (S.ship = S.ship || {})[t.id.slice(3)] = t.value; save(); }
       if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
       save();
     }
@@ -975,6 +989,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       setFx('au', 'l.' + lv.replace(/^https?:\/\//i, '')); errMsg = ''; render(); return;
     }
     if (b.dataset.cover) { S.cover = b.dataset.cover; save(); render(); refocus('[data-cover="' + S.cover + '"]'); return; }
+    if (b.dataset.getit) { S.getIt = b.dataset.getit === 'ship' ? 'ship' : 'hand'; save(); render(); refocus('[data-getit="' + S.getIt + '"]'); return; }
     if (b.dataset.for) { S.forWhom = b.dataset.for === 'gift' ? 'gift' : 'me'; save(); render(); refocus('[data-for="' + S.forWhom + '"]'); return; }
     if (b.id === 'again') { var keep = S.contact; S = { step: 0, type: '', data: {}, contact: keep, note: '', look: '', qty: 1 }; go(0); }
   });
@@ -996,7 +1011,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (!String(c.name).trim()) { errMsg = 'Add your name so we know who to ask for.'; return render(); }
     if (String(c.phone).replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email).trim())) { errMsg = 'Add a phone number or email so we can reach you.'; return render(); }
     if (sending) return; sending = true; next.textContent = 'Sending…'; next.disabled = true;
-    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', code: S.codeInfo ? S.code : '', website: (document.getElementById('f-website') || {}).value || '' };
+    if (SITE.shipping && S.getIt === 'ship') {
+      var sa = S.ship || {};
+      if (!String(sa.line1 || '').trim() || !String(sa.city || '').trim() || !String(sa.state || '').trim() || !String(sa.zip || '').trim()) { sending = false; next.disabled = false; next.textContent = 'Send request'; errMsg = 'Add the street, city, state and ZIP to ship to.'; return render(); }
+    }
+    var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', code: S.codeInfo ? S.code : '', website: (document.getElementById('f-website') || {}).value || '', ship: SITE.shipping && S.getIt === 'ship' ? S.ship : undefined };
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
