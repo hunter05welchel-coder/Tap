@@ -61,7 +61,7 @@
     list.innerHTML = on.map(function (p, i) {
       return '<article class="deal" data-id="' + p.id + '" style="animation-delay:' + (i * 60) + 'ms"><h3>' + esc(p.name) + '</h3><span class="off">' + Math.round((1 - p.price / p.was) * 100) + '% off</span>'
         + '<div class="pr"><b>' + money(p.price) + '</b><s>' + money(p.was) + '</s></div>'
-        + '<div class="meta">' + [p.note ? esc(p.note) : '', ends(p.until)].filter(Boolean).join(' · ') + '</div><div class="acts">' + action(p) + (window.EtchwellDev ? EtchwellDev.chip('open=deal:' + p.id, 'Edit deal') : '') + '</div></article>';
+        + '<div class="meta">' + [p.out ? 'Sold out right now' : '', p.note ? esc(p.note) : '', ends(p.until)].filter(Boolean).join(' · ') + '</div><div class="acts">' + (p.out ? '<a class="btn line" href="/shop/#' + p.id + '">Email me when it\'s back</a>' : action(p)) + (window.EtchwellDev ? EtchwellDev.chip('open=deal:' + p.id, 'Edit deal') : '') + '</div></article>';
     }).join('');
   }
   var last = null;

@@ -433,7 +433,27 @@ export function siteMixin(h) {
         }
         if (method === 'DELETE') { if (!owner) return F(403, 'Only the owner can delete messages'); this.sql.exec('DELETE FROM messages WHERE id = ?', x.id); return J({ ok: true }); }
       }
-      if (method === 'GET' && path === '/api/live') return J(Object.assign(this.liveNow(), { waiting: (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n }));
+      if (method === 'GET' && path === '/api/live') {
+        const back = {}; for (const r of this.rows("SELECT kind, COUNT(*) AS n FROM notify WHERE kind LIKE 'stock:%' AND sent_at IS NULL GROUP BY kind")) back[r.kind.slice(6)] = r.n;
+        return J(Object.assign(this.liveNow(), { waiting: (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n, back }));
+      }
+      // ---- sold out: a product shows but can't be ordered; switching it back emails everyone who asked
+      m = /^\/api\/products\/([a-z0-9-]{1,30})\/out$/.exec(path);
+      if (m && method === 'PUT') {
+        if (!owner) return F(403, 'Only the owner can mark things sold out');
+        const b = await readJson() || {}, list = this.settings().products.map(p => { const o = Object.assign({}, p); delete o.now; delete o.onSale; return o; }), p = list.find(x => x.id === m[1]);
+        if (!p) return F(404, 'That product is gone');
+        const was = !!p.out; if (b.out) p.out = true; else delete p.out;
+        this.putSetting('products', list);
+        let told = 0;
+        if (was && !b.out) {
+          const site = this.env.SITE || 'https://etchwelltap.com';
+          told = (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = ? AND sent_at IS NULL", 'stock:' + p.id) || {}).n;
+          this.later(this.tellWaiting('stock:' + p.id, p.name + ' is back at Etchwell', 'Hi,\n\nYou asked us to tell you when the ' + p.name + ' was back. It is, and you can order it now:\n' + site + '/shop/#' + p.id + '\n\nEtchwell'));
+        }
+        if (was !== !!b.out) this.log(me.id, 'deal', p.name + (b.out ? ' marked sold out' : ' back in stock' + (told ? '; emailing ' + told + (told === 1 ? ' person' : ' people') + ' who asked' : '')), p.id);
+        return J({ ok: true, out: !!b.out, told });
+      }
       if (method === 'PUT' && path === '/api/site/ordering') {
         if (!owner) return F(403, 'Only the owner can pause or open ordering');
         const b = await readJson() || {}, on = b.on !== false, was = this.ordering();

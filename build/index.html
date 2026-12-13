@@ -82,6 +82,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .codebox { margin-top: 14px; }
 .codebox input { text-transform: uppercase; }
 .note.paused { margin-top: 0; border-color: rgba(240, 138, 122, .45); }
+.tag.out { background: rgba(240, 138, 122, .2); color: #f6c4ba; }
 .notifyrow { display: flex; gap: 8px; margin-top: 10px; }
 .notifyrow input { flex: 1; min-width: 0; margin: 0; }
 .stkb { margin: 14px 0 6px; padding: 14px 16px 2px; border: 1px solid var(--line); border-radius: 16px; background: rgba(207, 169, 83, .04); }
@@ -460,7 +461,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   function items() {
     return (K.ITEMS[S.type] || []).map(function (id) { return (PRODUCTS || []).filter(function (x) { return x.id === id; })[0]; }).filter(Boolean);
   }
-  function itemNow() { var list = items(); return list.filter(function (x) { return x.id === S.item; })[0] || list[0] || null; }
+  function itemNow() { var list = items(); return list.filter(function (x) { return x.id === S.item; })[0] || list.filter(function (x) { return !x.out; })[0] || list[0] || null; }
+  var SOLDOUT = function () { var c = itemNow(); return !OWN && !FOUNDER() && !!c && !!c.out; };
   var money = function (c) { return '$' + (c / 100).toFixed(2).replace(/\.00$/, ''); };
   var CASHTAG = 'sadrider07', payLink = function (cents) { return 'https://cash.app/$' + CASHTAG + '/' + (cents % 100 ? (cents / 100).toFixed(2) : String(cents / 100)); };   // amount filled in; the order number goes in the note
 
@@ -496,6 +498,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var SITE = {};
   (window.EtchwellSite || Promise.resolve({})).then(function (s) { SITE = s || {}; if (S.step === 3) render(); });
   var PAUSED = function () { return !OWN && SITE.ordering === false && !FOUNDER(); };
+  // a product marked sold out on the dev side: they can build, and leave an email for when it's back
   // Every card comes with a printed cover in a style made for its type; they pick one or keep the default.
   var CV = window.EtchwellCovers;
   var FOUNDER = function () { return !!(ME && ME.founder); };
@@ -772,9 +775,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       var c = S.contact;
       var list = items(), cur = itemNow();
       h = (PAUSED() ? '<div class="note paused" role="status"><b>We\'re not taking orders right now.</b> Your design is saved on this phone, so nothing is lost. Leave your email and we\'ll tell you as soon as ordering opens.'
-          + (S.notified ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.notified) + ' when ordering opens.</p>' : '<div class="notifyrow"><input type="email" id="f-notify" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notify">Email me</button></div>') + '</div>' : '')
+          + (S.notified ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.notified) + ' when ordering opens.</p>' : '<div class="notifyrow"><input type="email" id="f-notify" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notify">Email me</button></div>') + '</div>'
+          : SOLDOUT() ? '<div class="note paused soldout" role="status"><b>The ' + esc(cur.name) + ' is sold out right now.</b> Your design is saved on this phone. Leave your email and we\'ll tell you when it\'s back' + (list.filter(function (x) { return !x.out; }).length ? ', or pick something else below.' : '.')
+            + ((S.backFor || {})[cur.id] ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.backFor[cur.id]) + ' when it\'s back.</p>' : '<div class="notifyrow"><input type="email" id="f-back" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notifyback">Email me</button></div>') + '</div>' : '')
         + '<h2>Your order</h2>'
-        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + (FOUNDER() ? 'free' : money(x.price)) + (x.was != null && !FOUNDER() ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + '</button>'; }).join('') + '</div>'
+        + (list.length > 1 ? '<label id="f-item">What you are ordering</label><div class="fams" role="group" aria-labelledby="f-item">' + list.map(function (x) { return '<button class="fam" type="button" data-item="' + x.id + '" aria-pressed="' + (cur && cur.id === x.id) + '">' + esc(x.name) + ' · ' + (FOUNDER() ? 'free' : money(x.price)) + (x.was != null && !FOUNDER() ? ' <s style="opacity:.6">' + money(x.was) + '</s> <i class="tag">Sale</i>' : '') + (x.out && !FOUNDER() ? ' <i class="tag out">Sold out</i>' : '') + '</button>'; }).join('') + '</div>'
           : cur && FOUNDER() ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · <b>free</b>, it\'s your own</p>'
           : cur ? '<p class="sub" style="margin-bottom:6px">' + esc(cur.name) + ' · ' + money(cur.price) + ' each' + (cur.was != null ? ' <s style="opacity:.6">' + money(cur.was) + '</s> <i class="tag">Sale' + (cur.note ? ': ' + esc(cur.note) : '') + '</i>' : '') + '</p>' : PRODUCTS ? '' : '<p class="sub">Loading prices…</p>')
         + '<label for="f-qty">How many</label><div class="qty"><button class="btn line small" type="button" data-qty="-1" aria-label="One fewer">−</button><input type="text" id="f-qty" inputmode="numeric" value="' + esc(S.qty) + '" aria-label="How many"><button class="btn line small" type="button" data-qty="1" aria-label="One more">+</button></div>'
@@ -791,7 +796,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + field(['cname', 'Your name', 'text', ''], c.name) + field(['cphone', 'Your phone', 'tel', ''], c.phone) + field(['cemail', 'Your email', 'email', '', 1], c.email)
         + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
-        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, by cash or Cash App.</div>';
+        + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br><b>You pay when you order.</b> We make your card once payment is in, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'by cash or Cash App') + '.</div>';
     } else if (S.step === 4) {
       h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.codeOff ? '<div class="note" style="text-align:left"><b>Your code took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it on your phone with you.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it on your phone with you.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
@@ -807,8 +812,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     next.style.display = S.step === 0 ? 'none' : '';   // the first step moves on when they pick; Back stays, so nobody is stuck
     back.style.display = S.step < 4 ? '' : 'none';   // on the first step it leaves, back to where they came from
     var after = steps[pos + 1];
-    next.textContent = S.step === 3 ? (OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() ? 'Ordering is paused' : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
-    next.disabled = S.step === 3 && PAUSED();
+    next.textContent = S.step === 3 ? (OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() ? 'Ordering is paused' : SOLDOUT() ? 'Sold out right now' : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
+    next.disabled = S.step === 3 && (PAUSED() || SOLDOUT());
   }
   function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
@@ -876,6 +881,13 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (b.dataset.act === 'paycard') return payCard(b.dataset.ref, b);
     if (b.dataset.act === 'codeon') { S.code = ((document.getElementById('f-code') || {}).value || '').trim().toUpperCase(); if (!S.code) { S.codeErr = 'Type the code first.'; return render(); } b.disabled = true; return checkCode(); }
     if (b.dataset.act === 'codeoff') { if (S.code === (function () { try { return localStorage.getItem('ew.ref'); } catch (e) { return ''; } })()) try { localStorage.removeItem('ew.ref'); } catch (e) { } S.code = ''; S.codeInfo = null; S.codeErr = ''; save(); return render(); }
+    if (b.dataset.act === 'notifyback') {
+      var be = (document.getElementById('f-back') || {}).value || '', bid = (itemNow() || {}).id;
+      b.disabled = true;
+      return fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'stock:' + bid, email: be }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t go through. Try again.'); }); })
+        .then(function () { S.backFor = S.backFor || {}; S.backFor[bid] = be.trim(); errMsg = ''; save(); render(); }, function (e) { b.disabled = false; errMsg = e.message; render(); });
+    }
     if (b.dataset.act === 'notify') {
       var ne = (document.getElementById('f-notify') || {}).value || '';
       b.disabled = true;
@@ -906,7 +918,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   });
   var sending = false;
   function send() {
-    if (PAUSED()) return render();
+    if (PAUSED() || SOLDOUT()) return render();
     var c = S.contact;
     var q = parseInt(S.qty, 10);
     if (!(q >= 1 && q <= 99)) { errMsg = 'Choose how many, from 1 to 99.'; return render(); }
@@ -919,7 +931,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       .then(function (res) {
         sending = false; next.disabled = false;
         if (!res.ok && res.j.badCode) { S.codeInfo = null; S.codeErr = res.j.error; errMsg = 'That code can\'t go on this order: ' + res.j.error + ' Remove it, or try another.'; return render(); }
-        if (!res.ok) { if (res.j.paused) SITE.ordering = false; errMsg = res.j.paused ? '' : res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render(); }
+        if (!res.ok) {
+          if (res.j.paused) SITE.ordering = false;
+          if (res.j.soldOut) (PRODUCTS || []).forEach(function (x) { if (x.id === (itemNow() || {}).id) x.out = true; });
+          errMsg = res.j.paused || res.j.soldOut ? '' : res.j.error || 'It didn\'t go through. Please try again in a minute.'; return render();
+        }
         if (res.j.claim) { try { var cl = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(cl)) cl = []; cl.push(res.j.claim); localStorage.setItem('ew.claims', JSON.stringify(cl.slice(-20))); } catch (e) { } }
         if (res.j.codeOff) try { if (localStorage.getItem('ew.ref') === S.code) localStorage.removeItem('ew.ref'); } catch (e) { }
         var contact = S.contact; S = { step: 4, type: '', data: {}, contact: contact, note: '', look: '', ref: res.j.ref, qty: 1, account: !!res.j.account, freeCard: !!res.j.freeCard, due: res.j.due || 0, codeOff: res.j.codeOff || 0 }; if (res.j.freeCard && ME) ME.freeCards = Math.max(0, ME.freeCards - 1); save(); go(4);

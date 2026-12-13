@@ -334,6 +334,7 @@ export class Store extends DurableObject {
         const founder = !!who.customer && who.customer === this.ownerAccount();   // the owner, signed in to his own account: his cards are free
         if (!founder && !this.ordering()) return json({ error: 'We\'re not taking orders right now. Your design is saved on this page: leave your email and we\'ll tell you when ordering opens.', paused: true }, 503);
         const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
+        if (prod && prod.out && !founder) return json({ error: prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: true }, 409);
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);
         const styled = isPlus(type, payload);
         const credit = who.customer && !founder && prod && body.useCredit === true && !NOT_FREE.has(prod.id) ? this.row('SELECT id, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY with_plus ' + (styled ? 'DESC' : 'ASC') + ', id', who.customer) : null;
@@ -359,7 +360,7 @@ export class Store extends DurableObject {
       }
 
       // ---- fun tags: which ready-made picks the website can offer, and the tap that sends people on
-      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => Object.assign({ id: x.id, name: x.name, price: x.now }, x.onSale ? { was: x.price, until: x.until || null, note: x.note || '' } : {})) });
+      if (method === 'GET' && path === '/api/products') return json({ products: this.settings().products.filter(x => !x.hidden).map(x => Object.assign({ id: x.id, name: x.name, price: x.now }, x.out ? { out: true } : {}, x.onSale ? { was: x.price, until: x.until || null, note: x.note || '' } : {})) });
       if (method === 'GET' && path === '/api/fun') { const f = this.settings().fun; return json({ rick: !!f.rick, random: f.random.length > 0 }); }
       m = /^\/go\/([^/]*)$/.exec(path);
       if (m && method === 'GET') {
@@ -552,6 +553,7 @@ export class Store extends DurableObject {
           const clean = products.map(x => {
             const keep = before.find(b => b.id === x.id) || {}, o = Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 60), price: x.price }, x.hidden ? { hidden: true } : {});
             if (Number.isInteger(keep.sale) && keep.sale < x.price) Object.assign(o, { sale: keep.sale }, keep.until ? { until: keep.until } : {}, keep.note ? { note: keep.note } : {});
+            if (keep.out) o.out = true;   // sold out stays as it was; it's switched on the product's own page
             return o;
           });
           this.sql.exec('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', 'share', JSON.stringify(share));

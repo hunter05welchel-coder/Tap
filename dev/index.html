@@ -680,7 +680,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   function dealRow(p) {
     var tail = p.onSale ? '<span class="rr"><i class="chip ok">' + money(p.now) + '</i><small style="text-decoration:line-through;opacity:.7">' + money(p.price) + '</small></span>' : '<span class="rr"><small>' + money(p.price) + '</small></span>';
     return '<button class="row" type="button" data-open="deal:' + esc(p.id) + '"' + cur('deal:' + p.id) + '><span class="av">' + ic('deals') + '</span><span class="rt"><b>' + esc(p.name) + '</b><small>'
-      + (p.onSale ? esc((p.note ? p.note + ' · ' : '') + (p.until ? 'ends ' + shortDate(p.until) : 'no end date')) : 'Full price') + '</small></span>' + tail + '</button>';
+      + (p.out ? 'Sold out · ' : '') + (p.onSale ? esc((p.note ? p.note + ' · ' : '') + (p.until ? 'ends ' + shortDate(p.until) : 'no end date')) : 'Full price') + '</small></span>' + tail + '</button>';
   }
   function dealsView() {
     var all = dealable(), on = all.filter(function (p) { return p.onSale; }), off = all.filter(function (p) { return !p.onSale; });
@@ -692,7 +692,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     var ends = p.until ? new Date(p.until) : null, iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     var h = head('<span>Deal</span>' + (p.onSale ? '<i class="chip ok">On sale</i>' : '<span>Full price</span>')) + '<h2>' + esc(p.name) + '</h2>'
       + '<div class="line2">' + (p.onSale ? '<b>' + money(p.now) + '</b> now, ' + money(p.price) + ' full price' + (p.until ? ' · ends ' + esc(shortDate(p.until)) : '') : money(p.price)) + '</div>';
+    var back = ((S.d.live || {}).back || {})[p.id] || 0;
+    if (p.out) h += '<div class="box pausebox"><b>Sold out</b><span class="small">It shows on the site as sold out and can\'t be ordered. ' + (back ? back + (back === 1 ? ' person wants' : ' people want') + ' an email when it\'s back.' : 'People can leave their email to hear when it\'s back.') + '</span></div>';
     if (!owner()) return h + '<div class="small">Only the owner can change prices.</div>';
+    h += '<div class="acts" style="margin:0 0 14px">' + (p.out ? '<button class="btn gold" type="button" data-soldout="' + esc(p.id) + '" data-on="">' + (back ? 'Back in stock: email ' + (back === 1 ? 'them' : 'all ' + back) : 'Back in stock') + '</button>' : '<button class="btn line" type="button" data-soldout="' + esc(p.id) + '" data-on="1">Mark sold out</button>') + '</div>';
     h += '<form class="box" data-form="fullprice" data-id="' + esc(p.id) + '" novalidate><label for="fp-price" style="margin-top:0">Full price <small>($)</small></label><div class="acts" style="margin-top:8px"><input type="text" id="fp-price" name="price" inputmode="decimal" value="' + dollars(p.price) + '" style="max-width:130px" autocomplete="off"><button class="btn line" type="submit">Save price</button></div><div class="err" id="fp-err" role="alert" hidden style="margin-top:10px"></div></form>';
     h += '<form class="box" data-form="deal" data-id="' + esc(p.id) + '" data-price="' + p.price + '" novalidate>'
       + '<label style="margin-top:0">Quick discounts</label><div class="acts" style="margin-top:6px">' + [10, 15, 20, 25, 50].map(function (n) { return '<button class="btn line" type="button" data-pct="' + n + '">' + n + '% off</button>'; }).join('') + '</div>'
@@ -1419,6 +1422,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       return act(api('PUT', '/api/codes-referral', { offCents: rc }), 'Friend links: ' + money(rc) + ' each');
     }
     if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
+    if (d.soldout) { b.disabled = true; return act(api('PUT', '/api/products/' + d.soldout + '/out', { out: !!d.on }), d.on ? 'Marked sold out' : 'Back in stock'); }
     if (d.revset) { b.disabled = true; return act(api('POST', '/api/reviews/' + d.id, { status: d.revset }), d.revset === 'approved' ? 'On the site now' : 'Not on the site'); }
     if (d.revdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/reviews/' + d.revdel), 'Review deleted').then(function () { closeDetail(); }); }
     if (d.faqdel) { b.disabled = true; S.delAsk = null; return act(api('DELETE', '/api/faqs/' + d.faqdel), 'Question deleted').then(function () { closeDetail(); }); }

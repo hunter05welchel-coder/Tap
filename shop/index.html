@@ -119,6 +119,12 @@ footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-heig
 .price s { margin-left: 8px; font-size: 16px; color: var(--mute); }
 .price b s { display: inline; }
 .item .devedit { position: relative; z-index: 2; margin-top: 8px; }
+.item .sale.out { background: #2a2221; color: #f6c4ba; box-shadow: inset 0 0 0 1px rgba(240, 138, 122, .4); }
+.pout { margin: 18px 0; padding: 14px 16px; border: 1px solid rgba(240, 138, 122, .4); border-radius: 14px; font-size: 15.5px; color: var(--mute); }
+.pout b { color: var(--ink); }
+.pout .row { display: flex; gap: 8px; margin-top: 10px; }
+.pout input { flex: 1; min-width: 0; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--hair); background: rgba(255, 255, 255, .04); color: var(--ink); font: inherit; }
+.pout .err { margin-top: 8px; color: #f2b3a8; font-size: 14px; }
 .item .sale { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, var(--gold-2), var(--gold)); color: #17130a; font: 600 12px/1.4 var(--sans); font-style: normal; pointer-events: none; }
 .sheet .what { margin: 14px 0 0; }
 .sheet ul { margin: 12px 0 0; padding: 0; list-style: none; color: var(--mute); font-size: 16px; }
@@ -339,6 +345,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
     var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : c / 100); };
     (j && j.products || []).forEach(function (p) {
       var it = document.querySelector('.item[data-id="' + p.id + '"]'); if (!it) return;
+      if (p.out) { it.dataset.out = '1'; if (!it.querySelector('.sale.out')) it.insertAdjacentHTML('afterbegin', '<i class="sale out">Sold out</i>'); return; }
       if (p.was == null) { var b = it.querySelector('.price b'); if (b && b.textContent !== money(p.price)) b.textContent = money(p.price); return; }   // a full price changed since this page was built
       var ends = p.until ? 'until ' + new Date(p.until - 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
       it.querySelector('.price').innerHTML = '<b>' + money(p.price) + '<s>' + money(p.was) + '</s></b><span>' + [p.note, ends].filter(Boolean).join(', ') .replace(/^./, function (c) { return c.toUpperCase(); }) + (p.note || ends ? '' : 'On sale') + '</span>';
@@ -366,6 +373,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
       inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="pqa"><h3>Questions</h3>' + list.map(function (x) { return '<details><summary>' + esc(x.q) + '</summary><p>' + esc(x.a) + '</p></details>'; }).join('') + '<a href="/help/">More questions</a></div>');
     });
     inner.setAttribute('data-for', id);
+    if (it.dataset.out) inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="pout" role="status"><b>Sold out right now.</b> Leave your email and we\'ll tell you when it\'s back. You can still design yours and keep it on this phone.<div class="row"><input type="email" id="sh-back" placeholder="you@example.com" autocomplete="email" aria-label="Your email"><button class="btn line sm" type="button" data-backin="' + id + '">Email me</button></div><p class="err" role="alert" hidden></p></div>');
     inner.querySelector('a.btn.gold').insertAdjacentHTML('beforebegin', '<div class="prv" data-reviews="' + id + '" data-title="Reviews" data-max="3" hidden></div>');
     if (window.EtchwellReviews) EtchwellReviews.mount(inner);
     sheet.classList.add('on'); scrim.classList.add('on'); document.body.style.overflow = 'hidden'; sheet.scrollTop = 0;
@@ -379,9 +387,19 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
   function close() { sheet.classList.remove('on'); scrim.classList.remove('on'); document.body.style.overflow = ''; setTimeout(function () { if (!sheet.classList.contains('on')) inner.innerHTML = ''; }, 450); if (opener) opener.focus(); }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-open]'); if (b) { opener = b; return open(b.dataset.open); }
+    var bk = e.target.closest('[data-backin]');
+    if (bk) {
+      var box = bk.closest('.pout'), er = box.querySelector('.err'); bk.disabled = true;
+      return fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'stock:' + bk.dataset.backin, email: document.getElementById('sh-back').value }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t go through. Try again.'); }); })
+        .then(function () { box.innerHTML = '<b>Done.</b> We\'ll email you when it\'s back.'; }, function (x) { bk.disabled = false; er.textContent = x.message; er.hidden = false; });
+    }
     if (e.target.closest('[data-close]') || e.target === scrim) close();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('on')) close(); });
+  // a link to one product (/shop/#pettag, like the back-in-stock email) opens its sheet
+  var want = /^#([a-z0-9-]{1,30})$/.exec(location.hash);
+  if (want && document.querySelector('.item[data-id="' + want[1] + '"]')) setTimeout(function () { open(want[1]); }, 60);
 })();
 </script>
 <script src="../c/nav.js"></script>
