@@ -41,7 +41,7 @@ h1 { margin: 0 0 16px; font: 500 clamp(46px, 12vw, 78px)/.98 var(--serif); lette
 .stage::before { content: ""; position: absolute; width: 70%; height: 60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(207, 169, 83, .26), transparent); filter: blur(10px); }
 .tilt { transform-style: preserve-3d; transform: rotateX(var(--rx, 10deg)) rotateY(var(--ry, -16deg)); transition: transform .25s var(--ease); animation: float 6s ease-in-out infinite; }
 .card3d { position: relative; width: 300px; max-width: 76vw; aspect-ratio: 85.6 / 54; border-radius: 3.7% / 5.87%; overflow: hidden; background: radial-gradient(130% 100% at 18% 0%, #33353b 0%, #222327 46%, #17181b 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .08), 0 1.5px 0 #060607, 0 42px 70px -28px rgba(0, 0, 0, .95); }
-.card3d::after { content: ""; position: absolute; inset: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
+.card3d::after { content: ""; position: absolute; top: -50%; right: -50%; bottom: -50%; left: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
 .ring { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .55); opacity: 0; animation: ping 3.6s 1.2s var(--ease) infinite; pointer-events: none; }
 .ring.r2 { animation-delay: 2.4s; } .ring.r3 { animation-delay: 3.6s; }
 
@@ -51,8 +51,8 @@ h1 { margin: 0 0 16px; font: 500 clamp(46px, 12vw, 78px)/.98 var(--serif); lette
 .demo .tag { position: absolute; left: 50%; bottom: 46px; width: 190px; aspect-ratio: 85.6 / 54; margin-left: -95px; border-radius: 9px; background: radial-gradient(130% 100% at 18% 0%, #34363c, #1c1d20 60%, #151618); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), 0 24px 40px -18px #000; transform: perspective(600px) rotateX(58deg); }
 .demo .chip { position: absolute; left: 50%; bottom: 72px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .0); }
 .demo .phone { position: absolute; left: 50%; top: 18px; width: 120px; height: 236px; margin-left: -60px; border-radius: 22px; background: #050506; box-shadow: inset 0 0 0 1.5px #2b2b2f, inset 0 0 0 5px #0d0d0f, 0 30px 50px -20px #000; animation: approach 5.2s var(--ease) infinite; }
-.demo .screen { position: absolute; inset: 7px; border-radius: 16px; overflow: hidden; background: #0d0d0f; }
-.demo .page { position: absolute; inset: 0; padding: 22px 12px 0; background: linear-gradient(180deg, #2a2418, #141312 45%); transform: translateY(100%); animation: pageup 5.2s var(--ease) infinite; }
+.demo .screen { position: absolute; top: 7px; right: 7px; bottom: 7px; left: 7px; border-radius: 16px; overflow: hidden; background: #0d0d0f; }
+.demo .page { position: absolute; top: 0; right: 0; bottom: 0; left: 0; padding: 22px 12px 0; background: linear-gradient(180deg, #2a2418, #141312 45%); transform: translateY(100%); animation: pageup 5.2s var(--ease) infinite; }
 .demo .page i { display: block; height: 7px; margin: 0 0 8px; border-radius: 4px; background: rgba(243, 235, 218, .18); }
 .demo .page i.av { width: 34px; height: 34px; margin: 0 auto 10px; border-radius: 50%; background: linear-gradient(135deg, var(--gold-2), var(--gold)); }
 .demo .page i.nm { width: 70%; height: 9px; margin: 0 auto 10px; background: rgba(240, 220, 160, .7); }
@@ -149,6 +149,8 @@ footer p a { color: var(--gold-2); }
   .demo .phone { transform: translateY(26px); opacity: 1; } .demo .page { transform: none; }
   .mock .ping { transform: none; opacity: 1; }
 }
+/* phones too old for aspect-ratio (before iOS 15) get fixed heights */
+@supports not (aspect-ratio: 1 / 1) { .card3d { height: min(189px, 47.9vw); } .demo .tag { height: 120px; } }
 </style>
 </head>
 <body>

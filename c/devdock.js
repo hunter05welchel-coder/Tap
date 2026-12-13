@@ -33,7 +33,7 @@
       + '.ewdev-dock .ewdev-fold{min-width:36px;padding:0;justify-content:center;color:#b9ad95;font-size:18px}'
       + '.ewdev-dock.small button:not(.ewdev-main):not(.ewdev-fold){display:none}'
       + '.ewdev-dock.away{opacity:0;pointer-events:none}'
-      + '.ewdev-scrim{position:fixed;inset:0;z-index:95;background:rgba(5,5,6,.5);opacity:0;pointer-events:none;transition:opacity .25s}'
+      + '.ewdev-scrim{position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:95;background:rgba(5,5,6,.5);opacity:0;pointer-events:none;transition:opacity .25s}'
       + '.ewdev-scrim.on{opacity:1;pointer-events:auto}'
       + '.ewdev-panel{position:fixed;top:0;right:0;bottom:0;z-index:96;width:min(460px,100vw);display:flex;flex-direction:column;background:#0b0b0c;border-left:1px solid rgba(207,169,83,.35);box-shadow:-30px 0 60px -30px #000;transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1)}'
       + '.ewdev-panel.on{transform:none}'

@@ -115,6 +115,14 @@ export function stockMixin(h) {
 
     // A stock tag someone is part-way through setting up follows its owner: handed over or moved, it's the new
     // owner's to finish; left in no account at all (deleted, taken out), it goes back to waiting for its first tap.
+    // A tag that opens another of their pages stays linked only while that page is still theirs (it may have been given
+    // away, taken out of the account or the account closed): otherwise it goes back to blank for its owner to set up.
+    checkAlias(c) {
+      if (!c || !c.alias_of) return c;
+      if (this.row("SELECT 1 AS x FROM owners a JOIN owners b ON b.customer = a.customer WHERE a.code = ? AND b.code = ? AND b.role IN ('owner', 'gift')", c.code, c.alias_of)) return c;
+      this.sql.exec("UPDATE cards SET alias_of = NULL, state = 'claimed', payload = '', setup_at = NULL WHERE code = ?", c.code);
+      return this.row('SELECT * FROM cards WHERE code = ?', c.code);
+    },
     settleClaim(code) {
       const c = this.row("SELECT code, claimed_by FROM cards WHERE code = ? AND state = 'claimed'", code);
       if (!c) return;

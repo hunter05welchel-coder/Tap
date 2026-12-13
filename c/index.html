@@ -41,8 +41,8 @@ body { margin: 0; min-height: 100vh; min-height: 100dvh; background: radial-grad
 
 /* the card itself */
 .card { position: relative; text-align: center; padding: 46px 26px 40px; border-radius: 6px; background: linear-gradient(160deg, var(--stock-hi), var(--stock) 58%); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 2px 3px rgba(0,0,0,.35), 0 22px 44px -14px rgba(0,0,0,.55); overflow: hidden; }
-.card::before { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.frame { position: absolute; inset: 11px; border-radius: 3px; padding: 1px; pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.card::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: .5; mix-blend-mode: overlay; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.frame { position: absolute; top: 11px; right: 11px; bottom: 11px; left: 11px; border-radius: 3px; padding: 1px; pointer-events: none; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .crest { position: relative; width: 86px; height: 86px; margin: 0 auto 22px; border-radius: 50%; padding: 1.5px; }
 .crest i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: var(--stock); box-shadow: 0 0 0 4px var(--stock), 0 0 0 5px var(--line); }
 .crest b { font: 500 36px/1 var(--serif); letter-spacing: .04em; padding-left: .04em; }
@@ -125,7 +125,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="ind"][data-s="4"] { --page: #c5cbc6; --stock: #1c2420; --acc: #39d98a; --on-acc: #02170c; }
 [data-f="ind"] body { background: linear-gradient(rgba(0,0,0,.05) 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, rgba(0,0,0,.05) 1px, transparent 1px) 0 0 / 28px 100%, var(--page); }
 [data-f="ind"] .card { text-align: left; border-radius: 2px; padding: 44px 22px 26px; background: radial-gradient(circle at 12px calc(100% - 12px), #6d747a 0 3px, #0e1012 3.5px 5px, transparent 5.5px), radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #6d747a 0 3px, #0e1012 3.5px 5px, transparent 5.5px), var(--stock); box-shadow: 0 0 0 2px #0e1012, 7px 7px 0 rgba(0,0,0,.28); }
-[data-f="ind"] .frame { inset: 0 0 auto 0; height: 14px; padding: 0; border-radius: 0; -webkit-mask: none; mask: none; background: repeating-linear-gradient(-45deg, var(--acc) 0 12px, #0e1012 12px 24px); }
+[data-f="ind"] .frame { top: 0; right: 0; bottom: auto; left: 0; height: 14px; padding: 0; border-radius: 0; -webkit-mask: none; mask: none; background: repeating-linear-gradient(-45deg, var(--acc) 0 12px, #0e1012 12px 24px); }
 [data-f="ind"] .crest { width: 58px; height: 58px; margin: 0 0 20px; border-radius: 0; padding: 2px; }
 [data-f="ind"] .crest i { border-radius: 0; box-shadow: none; }
 [data-f="ind"] .crest b { font: 600 26px/1 var(--d); color: var(--acc); letter-spacing: .04em; padding: 0; }
@@ -151,7 +151,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="dark"][data-s="2"] { --acc: #a3e635; --acc2: #22c55e; --on-acc: #0b1702; }
 [data-f="dark"][data-s="3"] { --acc: #fb923c; --acc2: #ef4444; --on-acc: #1a0802; }
 [data-f="dark"][data-s="4"] { --acc: #f5f6f8; --acc2: #9ca3af; --on-acc: #0b0c0e; }
-[data-f="dark"] body { background: radial-gradient(90% 46% at 50% -6%, color-mix(in srgb, var(--acc) 42%, transparent), transparent 72%), radial-gradient(70% 34% at 100% 30%, color-mix(in srgb, var(--acc2) 20%, transparent), transparent 70%), var(--page); background-attachment: fixed; }
+[data-f="dark"] body { background: var(--page); background: radial-gradient(90% 46% at 50% -6%, color-mix(in srgb, var(--acc) 42%, transparent), transparent 72%), radial-gradient(70% 34% at 100% 30%, color-mix(in srgb, var(--acc2) 20%, transparent), transparent 70%), var(--page); background-attachment: fixed; }
 [data-f="dark"] .foil { background: linear-gradient(120deg, var(--acc), var(--acc2)); }
 [data-f="dark"] .foil-text { background: none; }
 [data-f="dark"] .card { border-radius: 26px; padding: 40px 24px 34px; background: var(--stock); border: 1px solid var(--line); box-shadow: 0 30px 60px -30px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.08) inset; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
@@ -178,9 +178,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="cozy"][data-s="2"] { --page: #f3e6c4; --stock: #fdf7e3; --ink: #3a2c12; --mute: #8b7746; --line: rgba(58,44,18,.16); --acc: #c9861a; --on-acc: #fffaf0; }
 [data-f="cozy"][data-s="3"] { --page: #f0dde0; --stock: #fcf3f3; --ink: #3b1d26; --mute: #8c6670; --line: rgba(59,29,38,.16); --acc: #b0405c; }
 [data-f="cozy"][data-s="4"] { --page: #dde4ec; --stock: #f5f8fb; --ink: #1f2b3a; --mute: #66758a; --line: rgba(31,43,58,.16); --acc: #4a6fa5; }
-[data-f="cozy"] body { background: radial-gradient(60% 30% at 8% 4%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), radial-gradient(50% 26% at 100% 52%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%), var(--page); background-attachment: fixed; }
-[data-f="cozy"] .card { border-radius: 32px; padding: 44px 24px 38px; background: var(--stock); box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--ink) 45%, transparent); }
-[data-f="cozy"] .frame { inset: 10px; border-radius: 24px; padding: 0; -webkit-mask: none; mask: none; background: none; border: 2px dashed color-mix(in srgb, var(--acc) 45%, transparent); }
+[data-f="cozy"] body { background: var(--page); background: radial-gradient(60% 30% at 8% 4%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), radial-gradient(50% 26% at 100% 52%, color-mix(in srgb, var(--acc) 14%, transparent), transparent 70%), var(--page); background-attachment: fixed; }
+[data-f="cozy"] .card { border-radius: 32px; padding: 44px 24px 38px; background: var(--stock); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .25); box-shadow: 0 18px 40px -18px color-mix(in srgb, var(--ink) 45%, transparent); }
+[data-f="cozy"] .frame { top: 10px; right: 10px; bottom: 10px; left: 10px; border-radius: 24px; padding: 0; -webkit-mask: none; mask: none; background: none; border: 2px dashed var(--acc); border: 2px dashed color-mix(in srgb, var(--acc) 45%, transparent); }
 [data-f="cozy"] .crest { width: 88px; height: 88px; padding: 0; margin-bottom: 20px; }
 [data-f="cozy"] .crest i { background: none; box-shadow: none; }
 [data-f="cozy"] .crest b { font: 600 34px/1 var(--d); color: var(--on-acc); letter-spacing: .01em; padding: 0; }
@@ -195,7 +195,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="cozy"] .save { border-radius: 20px; padding: 19px; color: var(--on-acc); font: 600 19px/1 var(--d); box-shadow: 0 10px 22px -12px var(--acc); }
 [data-f="cozy"] .tile { border: 0; border-radius: 20px; background: var(--stock); font: 500 14px/1 var(--t); }
 [data-f="cozy"] .tile svg { stroke-width: 1.8; }
-[data-f="cozy"] .ghost { border: 2px dashed color-mix(in srgb, var(--acc) 45%, transparent); border-radius: 20px; background: none; font: 500 17px/1.3 var(--d); }
+[data-f="cozy"] .ghost { border: 2px dashed var(--acc); border: 2px dashed color-mix(in srgb, var(--acc) 45%, transparent); border-radius: 20px; background: none; font: 500 17px/1.3 var(--d); }
 [data-f="cozy"] .links { border-top: 0; margin-top: 16px; }
 [data-f="cozy"] .links a { background: var(--stock); border: 0; border-radius: 18px; padding: 17px 18px; margin-top: 9px; }
 [data-f="cozy"] .links b { font: 600 17px/1.2 var(--d); }
@@ -275,7 +275,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 
 /* ------------------------------------------------------------------ a photo or logo in place of the initials */
 .crest i { position: relative; overflow: hidden; }
-.crest i img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.crest i img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .has-img .crest b { visibility: hidden; }
 [data-f="min"] .has-img .crest { width: 88px; height: 88px; background: none; margin-bottom: 26px; }
 [data-f="min"] .has-img .crest i { display: block; border-radius: 50%; box-shadow: none; }
@@ -283,7 +283,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 [data-f="bold"] .has-img .crest i { display: block; border-radius: 26px; box-shadow: none; }
 
 /* ------------------------------------------------------------------ QR code panel: for phones that can't tap */
-.qr { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; padding: 22px; background: rgba(8, 9, 12, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.qr { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; display: grid; place-items: center; padding: 22px; background: rgba(8, 9, 12, .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .qr-box { width: 100%; max-width: 360px; background: #ffffff; color: #15171c; border-radius: 22px; padding: 22px 22px 18px; text-align: center; font: 400 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 .qr-box svg { display: block; width: 100%; height: auto; }
 .qr-box p { margin: 14px 0 0; font-weight: 600; }

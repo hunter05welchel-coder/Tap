@@ -246,6 +246,7 @@ export class Store extends DurableObject {
       if (method === 'GET' && m) {
         let c = /^[A-Z0-9]{10}$/.test(m[1]) ? this.row('SELECT code, type, name, payload, off_at, state, item, claimed_by, sound_off, lost_at, lost_note, alias_of FROM cards WHERE code = ?', m[1]) : null;
         if (!c) return this.row('SELECT code FROM gone WHERE code = ?', m[1]) ? json({ gone: true }, 410) : fail(404, 'not found');
+        if (c.alias_of) c = this.checkAlias(this.row('SELECT * FROM cards WHERE code = ?', c.code));
         if (c.alias_of && !c.off_at) {   // one of several tags that open the same page
           c = this.row('SELECT code, type, name, payload, off_at, state, item, claimed_by, sound_off, lost_at, lost_note FROM cards WHERE code = ?', c.alias_of);
           if (!c) return json({ gone: true }, 410);
@@ -333,7 +334,8 @@ export class Store extends DurableObject {
         const code = m[1], to = loc => new Response(null, { status: 302, headers: { location: loc, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
         let c = /^[A-Z0-9]{10}$/.test(code) ? this.row('SELECT type, name, payload, off_at, state, alias_of FROM cards WHERE code = ?', code) : null;
         if (!c) return to('/c/?k=' + encodeURIComponent(code));
-        if (c.alias_of) return to('/go/' + c.alias_of);   // another tag for the same fun page
+        if (c.alias_of && this.checkAlias(this.row('SELECT * FROM cards WHERE code = ?', code)).alias_of) return to('/go/' + c.alias_of);   // another tag for the same fun page
+        if (c.alias_of) return to('/c/?k=' + code);   // its page is no longer theirs: back to setting it up
         if (c.off_at || c.state || c.type !== 'u') return to('/c/?k=' + code);                     // switched off, or a normal card: its page says what to do
         const f = funFields(c.payload), fun = this.settings().fun, away = async loc => { await this.tapped(request, code, c); return to(loc); };   // a tap that leaves the site is counted here
         if (f.mode === 'link' && safeUrl(f.link)) return away(safeUrl(f.link));

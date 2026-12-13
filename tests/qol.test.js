@@ -166,6 +166,35 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   assert.strictEqual((await call('DELETE', '/api/cards/' + biscuit.code, null, owner)).status, 200);
   assert.strictEqual((await call('GET', '/api/card/' + extra.code, null, null, kim.cookie)).data.blank, 'claimed');
   console.log('deleting a linked page ok');
+  // a linked tag: saving it saves the page, lost mode marks the page, and taking the page away frees the tag
+  {
+    const rexPage = (await call('POST', '/api/cards', { type: 'p', name: 'Rex', payload: K.encode('p', { name: 'Rex', phone: '5550104000' }) }, owner)).data.card;
+    await call('POST', '/api/cards/' + rexPage.code + '/owner', { customer: kimId, role: 'owner' }, owner);
+    assert.strictEqual((await call('POST', '/api/account/cards/' + extra.code + '/link', { to: rexPage.code }, null, kim.cookie)).status, 200);
+    const sam = await call('POST', '/api/account/signup', { name: 'Sam Lee', email: 'sam@example.com', password: 'sam-lee-2026' }, null, null, '10.3.9.9');
+    // pet tags can't be saved, so check the route resolves to the page with a business card pair instead
+    const bizPage = (await call('POST', '/api/cards', { type: 'b', name: 'Kim Park', payload: K.encode('b', { name: 'Kim Park', links: [] }) }, owner)).data.card;
+    const bizStock = (await call('POST', '/api/stock', { type: 'b', item: 'card' }, owner)).data.stock;
+    await call('POST', '/api/stock/' + bizStock.code + '/written', {}, owner); await call('POST', '/api/stock/' + bizStock.code + '/sell', { method: 'cash' }, owner);
+    await call('POST', '/api/cards/' + bizPage.code + '/owner', { customer: kimId, role: 'owner' }, owner);
+    await call('POST', '/api/account/setup/' + bizStock.code, {}, null, kim.cookie);
+    assert.strictEqual((await call('POST', '/api/account/cards/' + bizStock.code + '/link', { to: bizPage.code }, null, kim.cookie)).status, 200);
+    const sv = await call('POST', '/api/account/saved', { code: bizStock.code }, null, sam.cookie);
+    assert.deepStrictEqual(sv.data.saved.map(x => x.code), [bizPage.code], 'saving the extra tag saves the page');
+    assert.strictEqual((await call('GET', '/api/card/' + bizStock.code, null, null, sam.cookie)).data.save, 'saved', 'and it shows as saved from either tag');
+    // lost mode from the extra tag marks the page
+    await call('POST', '/api/account/tags/' + extra.code + '/lost', { on: true, note: 'Near the park' }, null, kim.cookie);
+    assert.deepStrictEqual((await call('GET', '/api/card/' + rexPage.code)).data.lost, { note: 'Near the park' });
+    assert.deepStrictEqual((await call('GET', '/api/card/' + extra.code)).data.lost, { note: 'Near the park' });
+    const acct = (await call('GET', '/api/account', null, null, kim.cookie)).data.tags;
+    assert.ok(acct.find(t => t.code === extra.code).lost, 'the extra tag shows lost too');
+    // the page leaves her account: the extra tag goes back to blank for her to set up
+    await call('POST', '/api/cards/' + rexPage.code + '/owner', { remove: kimId }, owner);
+    const freed = (await call('GET', '/api/card/' + extra.code, null, null, kim.cookie)).data;
+    assert.deepStrictEqual([freed.blank, freed.mine], ['claimed', true]);
+    assert.strictEqual((await call('GET', '/api/account', null, null, kim.cookie)).data.tags.find(t => t.code === extra.code).opens, null);
+  }
+  console.log('linked tags follow the page ok');
 
   assert.deepStrictEqual(errors, []);
   console.log('qol ok');

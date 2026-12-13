@@ -25,7 +25,7 @@
     + '.sn-brand[aria-expanded="true"] .sn-chev{transform:rotate(180deg)}'
     + '.sn-back{flex:none;display:inline-grid;place-items:center;width:42px;height:42px;margin-right:2px;border:1px solid rgba(207,169,83,.26);border-radius:50%;background:rgba(255,255,255,.02);color:#f0dca0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,border-color .2s}'
     + '.sn-back:active{transform:scale(.92)}.sn-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
-    + '.sn-scrim{position:fixed;inset:0;z-index:90;background:rgba(5,5,6,.55);opacity:0;pointer-events:none;transition:opacity .25s}'
+    + '.sn-scrim{position:fixed;top: 0; right: 0; bottom: 0; left: 0;z-index:90;background:rgba(5,5,6,.55);opacity:0;pointer-events:none;transition:opacity .25s}'
     + '.sn-scrim.on{opacity:1;pointer-events:auto}'
     + '.sn-menu{position:fixed;z-index:91;left:12px;right:12px;max-width:380px;max-height:calc(100vh - 90px);overflow:auto;padding:8px;border:1px solid rgba(207,169,83,.28);border-radius:20px;background:linear-gradient(170deg,#19181b,#101012);box-shadow:0 30px 60px -20px rgba(0,0,0,.9),0 0 0 1px rgba(0,0,0,.4);font-family:"Jost","Avenir Next",system-ui,sans-serif;opacity:0;transform:translateY(-8px) scale(.98);transform-origin:20px 0;pointer-events:none;visibility:hidden;transition:opacity .22s,transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s}'
     + '.sn-menu.on{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .22s,transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s}'

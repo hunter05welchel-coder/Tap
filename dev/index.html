@@ -19,7 +19,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); font: 400 16px/1.5 var(--sans); min-height: 100dvh; }
-body::before { content: ""; position: fixed; inset: -20% -10% auto; height: 60vh; background: radial-gradient(60% 60% at 50% 0%, rgba(207, 169, 83, .11), transparent 70%); pointer-events: none; z-index: 0; }
+body::before { content: ""; position: fixed; top: -20%; right: -10%; left: -10%; height: 60vh; background: radial-gradient(60% 60% at 50% 0%, rgba(207, 169, 83, .11), transparent 70%); pointer-events: none; z-index: 0; }
 a { color: var(--gold-2); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -93,7 +93,7 @@ i { font-style: normal; }
 .tile.hero { grid-column: 1 / -1; padding: 18px; border-color: var(--line); background: radial-gradient(120% 140% at 100% 0%, rgba(207, 169, 83, .2), transparent 55%), linear-gradient(160deg, #1d1a12, #121214); }
 .tile.hero b { font-size: 50px; color: var(--gold); }
 .tile.alert b { color: var(--bad); }
-.tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(240, 220, 160, .16) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
+.tile::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(100deg, transparent 35%, rgba(240, 220, 160, .16) 50%, transparent 65%); transform: translateX(-120%); pointer-events: none; }
 .enter .tile::after { animation: sheen 1.6s .25s var(--ease) both; }
 .enter .tile:nth-child(2)::after { animation-delay: .35s; } .enter .tile:nth-child(3)::after { animation-delay: .45s; } .enter .tile:nth-child(4)::after { animation-delay: .55s; } .enter .tile:nth-child(5)::after { animation-delay: .65s; }
 
@@ -129,7 +129,7 @@ i { font-style: normal; }
 .toolbar .btn { flex: 1; }
 
 /* ---------- detail: a sheet on a phone, a panel beside the list on a laptop */
-.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
+.scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
 #detail { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px 18px calc(24px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: #121214; border-top: 1px solid var(--line); box-shadow: 0 -20px 60px rgba(0, 0, 0, .6); transform: translateY(105%); transition: transform .42s var(--spring); }
 #detail.open { transform: none; }

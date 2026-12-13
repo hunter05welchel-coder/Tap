@@ -152,8 +152,8 @@ export const accountMixin = {
     const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App' }[x.method] || '';
     const site = this.env.SITE || 'https://etchwelltap.com';
     const text = (who ? 'Hi ' + who.name.split(/\s+/)[0] + ',\n\n' : '') + 'Thanks for your order from Etchwell. Here is your receipt.\n\n'
-      + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + money(x.price) + '\n'
-      + 'Paid ' + (how ? how + ' ' : '') + 'on ' + day(x.paid_at || x.created_at) + '\nOrder number ' + x.num + '\n\n'
+      + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + (x.price ? money(x.price) : 'Free') + '\n'
+      + (x.price ? 'Paid ' + (how ? how + ' ' : '') + 'on ' : 'On ') + day(x.paid_at || x.created_at) + '\nOrder number ' + x.num + '\n\n'
       + 'If it stops working before ' + day((x.made_at || x.created_at) + 365 * DAY) + ', we replace it free.\n'
       + (card ? 'Your page: ' + site + (card.type === 'u' ? '/go/' : '/c/?k=') + card.code + '\n' : '')
       + '\nQuestions? Call or text 386 631 4592.';
@@ -388,9 +388,10 @@ export const accountMixin = {
     if (path === '/api/account/saved') {
       if (method === 'GET') return J({ saved: this.savedOut(me.id) });
       if (method === 'POST') {
-        const b = await readJson() || {}, code = str(b.code || b.remove, 10);
+        const b = await readJson() || {}; let code = str(b.code || b.remove, 10);
         if (b.remove) { this.sql.exec('DELETE FROM saves WHERE customer = ? AND code = ?', me.id, code); return J({ saved: this.savedOut(me.id) }); }
-        const card = this.row('SELECT code, type, state, off_at FROM cards WHERE code = ?', code);
+        let card = this.row('SELECT code, type, state, off_at, alias_of FROM cards WHERE code = ?', code);
+        if (card && card.alias_of) { card = this.row('SELECT code, type, state, off_at, alias_of FROM cards WHERE code = ?', card.alias_of); code = card ? card.code : code; }   // another tag for the same page: save the page
         if (!card || card.state || card.off_at || !SAVE_TYPES[card.type]) return F(404, 'That card can\'t be saved.');
         if (b.note !== undefined && this.row('SELECT 1 AS x FROM saves WHERE customer = ? AND code = ?', me.id, code)) {
           this.sql.exec('UPDATE saves SET note = ? WHERE customer = ? AND code = ?', str(b.note, 200), me.id, code);
@@ -458,8 +459,9 @@ export const accountMixin = {
     // lost mode: a pet tag or if-found tag's page shows LOST with their note, until they turn it off
     let lm = /^\/api\/account\/tags\/([A-Z0-9]{10})\/lost$/.exec(path);
     if (lm && method === 'POST') {
-      const card = this.row('SELECT * FROM cards WHERE code = ?', lm[1]);
+      let card = this.row('SELECT * FROM cards WHERE code = ?', lm[1]);
       if (!card || !this.row('SELECT 1 AS x FROM owners WHERE code = ? AND customer = ?', card.code, me.id)) return F(404, 'That tag isn\'t in your account.');
+      if (card.alias_of) card = this.row('SELECT * FROM cards WHERE code = ?', card.alias_of) || card;   // one of several tags on a page: the page is what shows lost
       if (!ALERT_TYPES[card.type]) return F(400, 'Lost mode is for pet tags and if-found tags.');
       const b = await readJson() || {}, on = b.on !== false, now = Date.now();
       this.sql.exec('UPDATE cards SET lost_at = ?, lost_note = ? WHERE code = ?', on ? card.lost_at || now : null, on ? str(b.note, 200) : '', card.code);
@@ -503,11 +505,12 @@ export const accountMixin = {
   accountOut(me) {
     const now = Date.now(), today = Math.floor(now / DAY);
     const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at, c.state, c.lost_at, c.lost_note, c.alias_of FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
+      if (t.alias_of && !this.checkAlias(this.row('SELECT * FROM cards WHERE code = ?', t.code)).alias_of) Object.assign(t, { alias_of: null, state: 'claimed' });
       const byDay = {}; for (const r of this.rows('SELECT day, n FROM taps WHERE code = ? AND day > ?', t.code, today - 14)) byDay[r.day] = r.n;
       const days = []; for (let d = today - 13; d <= today; d++) days.push(byDay[d] || 0);
       const loc = this.row('SELECT at, lat, lng FROM taplog WHERE code = ? AND lat IS NOT NULL AND at > ? ORDER BY id DESC', t.code, now - 7 * DAY);
       return {
-        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', opens: t.alias_of ? (this.row('SELECT code, num, name FROM cards WHERE code = ?', t.alias_of) || null) : null, lost: t.lost_at ? { at: t.lost_at, note: t.lost_note } : null, saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', t.code) || {}).n, since: t.since, alerts: !!ALERT_TYPES[t.type],
+        code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', opens: t.alias_of ? (this.row('SELECT code, num, name FROM cards WHERE code = ?', t.alias_of) || null) : null, lost: (x => x && x.lost_at ? { at: x.lost_at, note: x.lost_note } : null)(t.alias_of ? this.row('SELECT lost_at, lost_note FROM cards WHERE code = ?', t.alias_of) : t), saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', t.code) || {}).n, since: t.since, alerts: !!ALERT_TYPES[t.type],
         taps: { total: (this.row('SELECT COALESCE(SUM(n), 0) AS n FROM taps WHERE code = ?', t.code) || {}).n, week: days.slice(7).reduce((a, b) => a + b, 0), days, last: (this.row('SELECT MAX(at) AS at FROM taplog WHERE code = ?', t.code) || {}).at || null },
         location: loc ? { at: loc.at, lat: loc.lat, lng: loc.lng } : null,
         people: t.role === 'owner' ? this.rows("SELECT c.id, c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role = 'shared'", t.code) : [],

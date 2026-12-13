@@ -101,7 +101,7 @@ a { color: inherit; }
 .btn { white-space: nowrap; position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 22px; border-radius: 14px; font: 500 16.5px/1 var(--sans); text-decoration: none; border: 0; cursor: pointer; transition: transform .15s var(--ease), border-color .2s, box-shadow .25s; }
 .btn:active { transform: scale(.96); }
 .btn.gold { background: linear-gradient(135deg, var(--gold-2), var(--gold) 55%, #a57f2b); color: #17130a; box-shadow: 0 10px 26px -12px rgba(207, 169, 83, .8); }
-.btn.gold::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 5s 1.2s var(--ease) infinite; }
+.btn.gold::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 5s 1.2s var(--ease) infinite; }
 .btn.line { border: 1px solid var(--line); color: var(--gold-2); background: rgba(255, 255, 255, .02); }
 .btn.line:hover { border-color: var(--gold); }
 .btn.sm { min-height: 42px; padding: 0 16px; font-size: 15px; border-radius: 12px; }
@@ -117,8 +117,8 @@ h1 { margin: 0 0 14px; font: 500 clamp(42px, 11vw, 72px)/1 var(--serif); letter-
 .card3d { position: relative; width: 300px; max-width: 78vw; aspect-ratio: 85.6 / 54; border-radius: 3.7% / 5.87%; overflow: hidden;   /* a real card: 85.6 x 54 mm, 3.2 mm corners */
   background: radial-gradient(130% 100% at 18% 0%, #33353b 0%, #222327 46%, #17181b 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 1px 0 rgba(255, 255, 255, .08), 0 1.5px 0 #060607, 0 42px 70px -28px rgba(0, 0, 0, .95); }
-.card3d::before { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.card3d::after { content: ""; position: absolute; inset: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
+.card3d::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: .5; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.card3d::after { content: ""; position: absolute; top: -50%; right: -50%; bottom: -50%; left: -50%; background: radial-gradient(28% 22% at 50% 50%, rgba(255, 255, 255, .1), transparent 72%); transform: translateX(var(--sheen, -18%)) translateY(-8%); transition: transform .25s var(--ease); }
 .ring { position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 1.5px solid rgba(207, 169, 83, .55); opacity: 0; animation: ping 3.6s 1.2s var(--ease) infinite; pointer-events: none; }
 .ring.r2 { animation-delay: 2.4s; } .ring.r3 { animation-delay: 3.6s; }
 .hint { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 14px; color: var(--mute); }
@@ -139,7 +139,7 @@ h1 { margin: 0 0 14px; font: 500 clamp(42px, 11vw, 72px)/1 var(--serif); letter-
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .item { position: relative; display: flex; flex-direction: column; padding: 16px 14px 14px; border-radius: 20px; background: linear-gradient(170deg, #18171a, #111113); border: 1px solid var(--hair); transition: transform .25s var(--ease), border-color .25s, box-shadow .3s; }
 .item:hover { border-color: var(--line); transform: translateY(-3px); box-shadow: 0 18px 40px -24px rgba(207, 169, 83, .45); }
-.item .hit { position: absolute; inset: 0; z-index: 1; border: 0; background: none; border-radius: 20px; cursor: pointer; }
+.item .hit { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 1; border: 0; background: none; border-radius: 20px; cursor: pointer; }
 .item svg.art { width: 52px; height: 52px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--spring); }
 .item:hover svg.art { transform: rotate(-6deg) scale(1.06); }
 h3 { margin: 10px 0 2px; font: 600 22px/1.12 var(--serif); overflow-wrap: anywhere; }
@@ -171,7 +171,7 @@ footer .credits { margin-top: 18px; font-size: 13px; opacity: .75; }
 footer a { color: var(--gold-2); display: inline-block; padding: 6px 0; min-height: 36px; }
 
 /* ---------- the product sheet */
-.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
+.scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; background: rgba(0, 0, 0, .6); opacity: 0; pointer-events: none; transition: opacity .3s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
 .stkbox { margin: 22px 0 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
 .stkbox h3 { margin: 0 0 4px; font: 500 24px/1.1 var(--serif); color: var(--gold-2); }
@@ -215,6 +215,8 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 }
 @media (max-width: 370px) { .item { padding: 14px 12px 12px; } h3 { font-size: 20px; } .price b { font-size: 25px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } .reveal .item { opacity: 1; transform: none; } }
+/* phones too old for aspect-ratio (before iOS 15) get fixed heights */
+@supports not (aspect-ratio: 1 / 1) { .card3d { height: min(189px, 49.2vw); } }
 </style>
 </head>
 <body data-back="/">
