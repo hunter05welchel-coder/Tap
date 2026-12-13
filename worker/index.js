@@ -84,6 +84,14 @@ function styleOf(type, payload) {
   try { return decodeURIComponent(parts[at].replace(/_/g, '%20')); } catch (e) { return ''; }
 }
 const isPlus = (type, payload) => FLAIR.isPlus(styleOf(type, payload));
+// Save contact on an iPhone: Safari opens a contact file from a web address straight into Add to Contacts, but not one
+// made on the page. The card page sends the contact it built; this hands it back as a contact file and nothing else.
+function vcfFile(request) {
+  const u = new URL(request.url), v = u.searchParams.get('v') || '';
+  if (v.length > 6000 || !/^BEGIN:VCARD\r?\n[\s\S]*END:VCARD\r?\n?$/.test(v)) return fail(400, 'That contact didn\'t come through. Go back and try again.');
+  const name = (u.searchParams.get('n') || 'contact').replace(/[^A-Za-z0-9 _.-]+/g, '').trim().slice(0, 60) || 'contact';
+  return new Response(v, { headers: { 'content-type': 'text/vcard; charset=utf-8', 'content-disposition': 'inline; filename="' + name.replace(/\.vcf$/i, '') + '.vcf"', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'", 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
 // Song search and song clips come from Apple Music's public search, cached for a day so Apple is asked as little as possible.
 async function songApi(request, env, ctx, path) {
   const base = env.SONG_API || 'https://itunes.apple.com', url = new URL(request.url);
@@ -134,6 +142,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && (path === '/api/songs' || path.startsWith('/api/song/'))) return songApi(request, env, ctx, path);
+    if (request.method === 'GET' && path === '/api/vcf') return vcfFile(request);
     if (path.startsWith('/api/') || path.startsWith('/p/') || path.startsWith('/go/')) {
       const store = env.STORE.get(env.STORE.idFromName('main'));
       return store.fetch(request);

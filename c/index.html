@@ -463,7 +463,7 @@ body.demo-top #app { margin-top: 46px; }
   }
   function row(label, value, href) { var a = el('a'); a.href = href; a.rel = 'noopener'; a.appendChild(el('b', null, label)); a.appendChild(el('span', null, value)); return a; }
   function vcard(d) {
-    var e = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\;'); };
+    var e = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;'); };
     var name = d.name.trim(), cut = name.lastIndexOf(' ');
     var L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + e(cut > 0 ? name.slice(cut + 1) : '') + ';' + e(cut > 0 ? name.slice(0, cut) : name) + ';;;', 'FN:' + e(name)];
     if (d.company) L.push('ORG:' + e(d.company));
@@ -639,8 +639,10 @@ body.demo-top #app { margin-top: 46px; }
     }
     if (!social && !shop && !simple && d.bio) rest.appendChild(el('p', 'bio', d.bio));
     var save = el('a', 'save foil', 'Save contact');
-    save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' }));
-    save.download = d.name.replace(/[^\p{L}\p{N}\- ]+/gu, '').trim().replace(/\s+/g, '_') + '.vcf';
+    var vfile = (d.name.replace(/[\\\/:*?"<>|.,;~#%&{}$!'@+`=]+/g, '').trim().replace(/\s+/g, '_') || 'contact') + '.vcf';
+    // iPhones and iPads open a contact file from a web address straight into Add to Contacts; elsewhere a download works
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) save.href = '/api/vcf?n=' + encodeURIComponent(vfile) + '&v=' + encodeURIComponent(vcard(d));
+    else { save.href = URL.createObjectURL(new Blob([vcard(d)], { type: 'text/vcard' })); save.download = vfile; }
     if (!social && !shop && !simple) rest.appendChild(save);
     var tiles = el('div', 'tiles');
     if (tel(d.phone)) { tiles.appendChild(tile('Call', 'call', 'tel:' + tel(d.phone))); if (!shop) tiles.appendChild(tile('Text', 'text', 'sms:' + tel(d.phone))); }
