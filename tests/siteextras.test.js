@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = await fn(); if (v) return v; await wait(150); } throw new Error('timed out: ' + what); };
 (async () => {
   const owner = (await call('POST', '/api/setup', { name: 'Hunter' })).data.key;
-  assert.deepStrictEqual((await call('GET', '/api/site')).data, { ordering: true, announce: null, live: 0 });
+  { const s0 = (await call('GET', '/api/site')).data; delete s0.payOnline; assert.deepStrictEqual(s0, { ordering: true, announce: null, live: 0, });}
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const errors = [], watch = p => { p.on('pageerror', e => errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); }); };
   const d = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage(); watch(d);
@@ -44,7 +44,7 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
 
   // ---- the announcement bar, with a link, hidden once dismissed
   await d.evaluate(() => { location.hash = 'go=settings'; }); await d.waitForSelector('[data-acc="announce"]'); await d.click('[data-acc="announce"]');
-  await d.click('[data-annsave]'); assert.ok(!(await d.isVisible('#an-err')), 'saving it off with nothing written is fine');
+  await d.click('[data-annsave]'); await d.waitForFunction(() => /Announcement saved, not showing/.test(document.getElementById('toast').textContent)); await d.waitForSelector('[data-annsave]:not([disabled])'); assert.ok(!(await d.isVisible('#an-err')), 'saving it off with nothing written is fine');
   await d.check('#an-on'); await d.click('[data-annsave]'); await d.waitForFunction(() => /Write the message first/.test(document.getElementById('an-err').textContent));
   await d.fill('#an-text', 'Three for $25 this week'); await d.fill('#an-link', '/deals/'); await d.click('[data-annsave]');
   await d.waitForFunction(() => /Announcement is on/.test(document.getElementById('toast').textContent));

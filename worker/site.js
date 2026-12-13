@@ -5,8 +5,10 @@ const J = (data, status = 200, headers = {}) => new Response(JSON.stringify(data
 const F = (status, error, extra) => J(Object.assign({ error }, extra || {}), status);
 const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // What the Q&A starts with: what the site already says, as questions. [topic, question, answer, product]
+const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
 const FAQ_START = [
   ['Ordering and paying', 'How do I pay?', 'Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.'],
   ['Ordering and paying', 'Can I get a refund?', 'Changed your mind before we\'ve made it? You get all of your money back. Once it\'s made it\'s yours alone, so it can\'t be refunded, unless it\'s faulty.'],
@@ -39,6 +41,11 @@ export function siteMixin(h) {
         const now = Date.now();
         FAQ_START.forEach((x, i) => this.sql.exec('INSERT INTO faqs (topic, q, a, product, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', x[0], x[1], x[2], x[3] || '', i, now, now));
         this.putSetting('faqSeeded', true);
+      }
+      // once card payments are switched on, the starting "How do I pay?" answer says so (only if it hasn't been edited)
+      if (this.payOnline() && !this.setting('faqPayCard', false)) {
+        this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', PAY_CARD, Date.now(), 'How do I pay?', FAQ_START[0][2]);
+        this.putSetting('faqPayCard', true);
       }
     },
     // ---- discount codes: your own (promo), gift codes with a balance, each account's referral code, and the $5
@@ -111,6 +118,56 @@ export function siteMixin(h) {
       return { code: x.code, kind: x.kind, offCents: x.kind === 'referral' ? this.referralOff() : x.off_cents, offPct: x.off_pct, balance: x.balance, usesMax: x.uses_max, uses: x.uses, once: !!x.once, endsAt: x.ends_at, note: x.note, active: !!x.active, createdAt: x.created_at,
         account: c ? { id: c.id, name: c.name } : null, used: uses.map(u => ({ ref: 'R-' + String(u.request_id).padStart(4, '0'), requestId: u.request_id, off: u.off, at: u.at, name: u.contact_name || '', rewarded: !!u.rewarded_at })) };
     },
+    // ---- paying online with Stripe Checkout: Stripe's own page takes the card (or Apple Pay, Google Pay, Cash App Pay);
+    // we never see card details. Paid orders are recorded as paid sales, with the receipt; a paid change goes on the tag.
+    payOnline() { return !!this.env.STRIPE_KEY; },
+    async stripe(method, path, params) {
+      const r = await fetch((this.env.STRIPE_API || 'https://api.stripe.com') + path, { method, headers: { authorization: 'Bearer ' + this.env.STRIPE_KEY, 'content-type': 'application/x-www-form-urlencoded', 'stripe-version': '2024-06-20' }, body: params ? new URLSearchParams(params).toString() : undefined });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error && j.error.message) || 'Stripe didn\'t answer');
+      return j;
+    },
+    orderPaid(r) { return !!this.row('SELECT 1 AS x FROM sales WHERE request_id = ? AND paid = 1', r.id); },
+    async checkout(r) {
+      const due = this.orderDue(r), ref = 'R-' + String(r.id).padStart(4, '0'), site = this.env.SITE || 'https://etchwelltap.com';
+      if (!due) return { why: r.qty > 1 ? 'We\'ll confirm the total for this order with you first.' : 'There\'s nothing to pay on this order.' };
+      if (this.orderPaid(r)) return { why: 'This order is paid already. Thank you.' };
+      const what = r.item === 'change' ? 'A change to your tag' : r.item === 'plus' ? 'Profile Plus' : (r.qty > 1 ? r.qty + ' × ' : '') + (r.item ? this.productName(r.item) : 'Your order');
+      const p = { mode: 'payment', 'line_items[0][quantity]': '1', 'line_items[0][price_data][currency]': 'usd', 'line_items[0][price_data][unit_amount]': String(due), 'line_items[0][price_data][product_data][name]': 'Etchwell ' + ref + ': ' + what,
+        success_url: site + '/pay/?ref=' + ref + '&session={CHECKOUT_SESSION_ID}', cancel_url: site + '/pay/?ref=' + ref + '&cancelled=1', client_reference_id: String(r.id), 'metadata[request]': String(r.id), 'payment_intent_data[metadata][request]': String(r.id), 'payment_intent_data[description]': 'Etchwell ' + ref };
+      const email = r.contact_email || (r.customer ? (this.row('SELECT email FROM customers WHERE id = ?', r.customer) || {}).email : '');
+      if (EMAIL.test(email || '')) p.customer_email = email;
+      const s = await this.stripe('POST', '/v1/checkout/sessions', p);
+      return { url: s.url };
+    },
+    // A paid Checkout session: recorded once, however many times Stripe or the customer's browser tells us.
+    recordPayment(s) {
+      if (!s || s.payment_status !== 'paid') return null;
+      const r = this.row('SELECT * FROM requests WHERE id = ?', Number((s.metadata || {}).request || s.client_reference_id));
+      if (!r) return null;
+      const cid = 'stripe-' + s.id, had = this.row('SELECT * FROM sales WHERE client_id = ?', cid);
+      if (had) return had;
+      const now = Date.now(), card = r.card_code ? this.row('SELECT code, num FROM cards WHERE code = ?', r.card_code) : null, ownerId = (this.row("SELECT id FROM people WHERE role = 'owner' ORDER BY id LIMIT 1") || {}).id || 0;
+      let num = card && card.num;
+      if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
+      const change = ['change', 'plus'].includes(r.item);
+      this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, 1, ?, 'online', ?, ?, ?, 100, ?, '[]', ?, ?, ?, ?)",
+        num, card ? card.code : null, r.item || 'card', change ? 1 : r.qty || 1, s.amount_total || 0, r.contact_name || 'Customer', now, change || card ? 'done' : 'todo', 'Paid online with Stripe', ownerId, r.id, now, change || card ? now : null, now, cid);
+      const x = this.row('SELECT * FROM sales WHERE client_id = ?', cid), ref = 'R-' + String(r.id).padStart(4, '0');
+      this.log(null, 'sale', (r.contact_name || 'A customer') + ' paid ' + ref + ' online: $' + ((s.amount_total || 0) / 100).toFixed(2), 'S' + x.id);
+      this.notifyOwner('Paid online: ' + ref, (r.contact_name || 'A customer') + ' paid $' + ((s.amount_total || 0) / 100).toFixed(2) + (change ? '. Their change is on their tag.' : '. Make it when you\'re ready.'), '/dev/#open=req:' + r.id);
+      if (change && r.card_code && r.status !== 'done') { const c = this.row('SELECT * FROM cards WHERE code = ?', r.card_code); if (c) this.applyChange(r, c, 0); }   // paid: their change goes on now
+      this.later(this.sendReceipt(x.id));
+      this.rewardReferral(r.id);
+      return x;
+    },
+    async stripeSigned(request, raw) {
+      const head = request.headers.get('stripe-signature') || '', t = (/(?:^|,)t=(\d+)/.exec(head) || [])[1], sigs = [...head.matchAll(/(?:^|,)v1=([0-9a-f]{64})/g)].map(m => m[1]);
+      if (!t || !sigs.length || !this.env.STRIPE_WEBHOOK || Math.abs(Date.now() / 1000 - Number(t)) > 600) return false;
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(this.env.STRIPE_WEBHOOK), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const mac = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(t + '.' + raw)))].map(b => b.toString(16).padStart(2, '0')).join('');
+      return sigs.some(s => s.length === mac.length && [...s].reduce((d, ch, i) => d | (ch.charCodeAt(0) ^ mac.charCodeAt(i)), 0) === 0);
+    },
     faqOut(x) { return { id: x.id, topic: x.topic, q: x.q, a: x.a, product: x.product, hidden: !!x.hidden, sort: x.sort }; },
     messageOut(x) {
       const c = x.customer ? this.row('SELECT id, name, email FROM customers WHERE id = ?', x.customer) : null;
@@ -143,7 +200,33 @@ export function siteMixin(h) {
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       if (method === 'GET' && path === '/api/site') {
         const live = this.liveNow().count;
-        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0 });
+        return J({ ordering: this.ordering(), announce: this.announceNow(), live: live >= 5 ? live : 0, payOnline: this.payOnline() });
+      }
+      // ---- paying online: start a Stripe Checkout for an order (theirs: by account, or the claim this browser holds)
+      if (method === 'POST' && path === '/api/pay') {
+        if (!this.payOnline()) return F(400, 'Paying online isn\'t switched on yet. Pay by cash or Cash App.');
+        const b = await readJson() || {}, id = Number((/^R-(\d{1,8})$/.exec(str(b.ref, 12)) || [])[1]), r = id && this.row('SELECT * FROM requests WHERE id = ?', id);
+        const who = await this.customer(request), claims = Array.isArray(b.claims) ? b.claims.slice(0, 20).map(c => String(c)) : [];
+        let mine = !!r && !!who && r.customer === who.id;
+        if (r && !mine && r.claim) for (const c of claims) if (await sha256(c) === r.claim) { mine = true; break; }
+        if (!r || !mine) return F(404, 'We couldn\'t find that order in your account or on this phone.');
+        try { const c = await this.checkout(r); return c.url ? J({ url: c.url }) : F(400, c.why); } catch (e) { return F(502, 'Card payments aren\'t answering right now. Try again in a minute, or pay by cash or Cash App.'); }
+      }
+      // back from Stripe's page: paid? (asks Stripe too, so it shows even before Stripe's own message arrives)
+      if (method === 'GET' && path === '/api/pay/status') {
+        const id = Number((/^R-(\d{1,8})$/.exec(str(url.searchParams.get('ref'), 12)) || [])[1]), r = id && this.row('SELECT * FROM requests WHERE id = ?', id), sid = str(url.searchParams.get('session'), 200);
+        if (!r) return F(404, 'We couldn\'t find that order.');
+        if (!this.orderPaid(r) && /^cs_[A-Za-z0-9_]{6,190}$/.test(sid) && this.payOnline()) { try { const s = await this.stripe('GET', '/v1/checkout/sessions/' + sid); if (Number((s.metadata || {}).request || s.client_reference_id) === r.id) this.recordPayment(s); } catch (e) { } }
+        const sale = this.row('SELECT price, paid_at FROM sales WHERE request_id = ? AND paid = 1 ORDER BY id DESC', r.id);
+        return J({ ref: 'R-' + String(r.id).padStart(4, '0'), paid: !!sale, amount: sale ? sale.price : this.orderDue(r), change: ['change', 'plus'].includes(r.item), account: !!r.customer });
+      }
+      // Stripe's own message that a payment went through (signed with the webhook secret)
+      if (method === 'POST' && path === '/api/stripe') {
+        const raw = await request.text();
+        if (!(await this.stripeSigned(request, raw))) return F(400, 'Not signed');
+        let ev; try { ev = JSON.parse(raw); } catch { return F(400, 'Bad body'); }
+        if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') this.recordPayment(ev.data && ev.data.object);
+        return J({ received: true });
       }
       if (method === 'POST' && path === '/api/presence') {
         const b = await readJson() || {}, id = str(b.id, 40), page = str(b.page, 80);

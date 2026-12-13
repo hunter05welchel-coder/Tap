@@ -124,6 +124,8 @@
   // more). Other scripts on the page (Build your card) share the same answer through window.EtchwellSite.
   var site = window.EtchwellSite = fetch('/api/site', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
   site.then(function (s) {
+    // wording that changes once paying by card is switched on
+    if (s.payOnline) Array.prototype.forEach.call(document.querySelectorAll('[data-online]'), function (el) { el.textContent = el.getAttribute('data-online'); });
     var a = s.announce, live = s.live >= 5 ? s.live : 0, key = a ? 'ew.ann.' + a.text.length + '.' + a.text.slice(0, 24) : '';
     try { if (a && localStorage.getItem(key) === '1') a = null; } catch (e) { }
     if (!a && !live) return;

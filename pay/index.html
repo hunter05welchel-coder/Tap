@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<meta name="robots" content="noindex">
+<title>Payment · Etchwell</title>
+<link rel="icon" href="/c/img/etchwell.svg">
+<link rel="stylesheet" href="/c/site.css">
+<style>
+.box { max-width: 560px; margin-top: 6px; padding: 24px 22px; border: 1px solid var(--line); border-radius: 22px; background: rgba(207, 169, 83, .05); animation: rise .7s var(--ease) both; }
+.box h2 { margin: 0 0 6px; font-size: 34px; }
+.box p { margin: 0 0 16px; color: var(--mute); }
+.box .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.tick { width: 56px; height: 56px; margin-bottom: 10px; border-radius: 50%; display: grid; place-items: center; background: rgba(111, 207, 142, .14); }
+.tick svg { width: 30px; height: 30px; fill: none; stroke: #6fcf8e; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.err { margin-top: 12px; color: #f2b3a8; }
+</style>
+</head>
+<body data-back="/account/">
+<header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a></div></header>
+<main class="wrap">
+<h1>Payment</h1>
+<div id="app"><p class="lede">Checking your payment…</p></div>
+</main>
+<script src="/c/nav.js"></script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app'), q = function (k) { var m = new RegExp('[?&]' + k + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : ''; };
+  var ref = q('ref'), session = q('session'), cancelled = q('cancelled') === '1', tries = 0;
+  var money = function (c) { return '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  if (!/^R-\d{1,8}$/.test(ref)) { app.innerHTML = '<div class="box"><h2>No order here</h2><p>This page shows a payment for an order. Your orders and what\'s left to pay are in your account.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; return; }
+  function show(j) {
+    if (j.paid) {
+      app.innerHTML = '<div class="box" role="status"><div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Paid. Thank you</h2><p>' + esc(j.ref) + ' is paid' + (j.amount ? ' (' + money(j.amount) + ')' : '') + '. '
+        + (j.change ? 'Your change is on your tag now.' : 'We\'ll make it and let you know when it\'s ready.') + ' A receipt is on its way to your email.</p><div class="acts">' + (j.account ? '<a class="btn gold" href="/account/">Your account</a>' : '<a class="btn gold" href="/account/#new">Make an account to follow it</a>') + '<a class="btn line" href="/">Home</a></div></div>';
+      return;
+    }
+    if (session && !cancelled && tries < 6) { tries++; app.innerHTML = '<p class="lede">Checking your payment…</p>'; return setTimeout(check, 1500); }
+    app.innerHTML = '<div class="box"><h2>' + (cancelled ? 'Nothing was charged' : 'Not paid yet') + '</h2><p>' + esc(j.ref) + (j.amount ? ' is ' + money(j.amount) + '. ' : '. ') + (cancelled ? 'You left the payment page before paying. ' : 'We haven\'t had the payment through yet. ') + 'You can try again, or pay by cash or Cash App.</p>'
+      + '<div class="acts">' + (j.amount ? '<button class="btn gold" type="button" id="again">Pay ' + money(j.amount) + ' by card</button>' : '') + '<a class="btn line" href="/account/">Your account</a></div><p class="err" id="err" role="alert"></p></div>';
+    var again = document.getElementById('again');
+    if (again) again.addEventListener('click', function () {
+      var claims = []; try { claims = JSON.parse(localStorage.getItem('ew.claims') || '[]'); } catch (e) { }
+      again.disabled = true; again.textContent = 'Opening the payment page…';
+      fetch('/api/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ ref: ref, claims: claims }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (k) { if (!r.ok || !k.url) throw new Error(k.error || 'The payment page didn\'t open. Try again.'); location.href = k.url; }); })
+        .catch(function (e) { again.disabled = false; again.textContent = 'Try again'; document.getElementById('err').textContent = e.message; });
+    });
+  }
+  function check() {
+    fetch('/api/pay/status?ref=' + encodeURIComponent(ref) + (session ? '&session=' + encodeURIComponent(session) : ''), { cache: 'no-store' })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'We couldn\'t check that payment.'); return j; }); })
+      .then(show, function (e) { app.innerHTML = '<div class="box"><h2>We couldn\'t check that</h2><p>' + esc(e.message) + ' Your account shows what\'s paid.</p><div class="acts"><a class="btn gold" href="/account/">Your account</a></div></div>'; });
+  }
+  check();
+})();
+</script>
+</body>
+</html>

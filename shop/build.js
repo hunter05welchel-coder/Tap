@@ -241,7 +241,7 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 </div>
 <section id="details" class="wrap more"><h2>The details</h2>
 <dl class="details">
-<div><dt>Paying</dt><dd>Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.</dd></div>
+<div><dt>Paying</dt><dd data-online="By card online, in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.">Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.</dd></div>
 <div><dt>Refunds</dt><dd>Changed your mind before we've made it? You get all of your money back. Once it is made it is yours alone, so it can't be refunded, unless it is faulty.</dd></div>
 <div><dt>Replacements</dt><dd>If it stops working within a year, we replace it free.</dd></div>
 <div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or unlimited with Etchwell Plus. Changes on the day you first set it up don't count.</dd></div>

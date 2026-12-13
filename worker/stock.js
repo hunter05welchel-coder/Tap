@@ -71,12 +71,7 @@ export function stockMixin(h) {
         const c = this.row('SELECT * FROM cards WHERE code = ?', r.card_code);
         if (!c) return FC(404, 'That tag was deleted');
         if (r.status === 'done') return FC(400, 'That one is already on their tag');
-        const now = Date.now();
-        this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = ?' + (r.item === 'plus' ? ', plus_at = ' + now : '') + ' WHERE code = ?', r.name || c.name, r.payload, now, me.id, c.code);
-        this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
-        this.sql.exec("UPDATE requests SET status = 'done', status_at = ?, status_by = ? WHERE id = ?", now, me.id, r.id);
-        this.log(me.id, 'card', (r.item === 'plus' ? 'Turned on Profile Plus for ' : 'Put the change from ' + ref(r.id) + ' on ') + c.num + ' (' + (r.name || c.name) + ')', c.code);
-        this.notifyCustomer(r.customer, r.item === 'plus' ? 'Profile Plus is on' : 'Your change is on your tag', r.item === 'plus' ? 'Your Plus styles are on ' + (r.name || c.name) + ' now.' : (r.name || c.name) + ' shows your change now.', (c.type === 'u' ? '/go/' : '/c/?k=') + c.code);
+        this.applyChange(r, c, me.id);
         return JC({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }
       m = /^\/api\/stock\/([A-Z0-9]{10})(\/(sell|unsell|written))?$/.exec(path);
@@ -118,6 +113,16 @@ export function stockMixin(h) {
 
     // A stock tag someone is part-way through setting up follows its owner: handed over or moved, it's the new
     // owner's to finish; left in no account at all (deleted, taken out), it goes back to waiting for its first tap.
+    // A customer's change or Profile Plus goes onto their tag: by the team once it's paid, or straight away when they pay online.
+    applyChange(r, c, byId) {
+      const me = { id: byId || 0 };
+      const now = Date.now();
+      this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = ?' + (r.item === 'plus' ? ', plus_at = ' + now : '') + ' WHERE code = ?', r.name || c.name, r.payload, now, me.id, c.code);
+      this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
+      this.sql.exec("UPDATE requests SET status = 'done', status_at = ?, status_by = ? WHERE id = ?", now, me.id, r.id);
+      this.log(me.id, 'card', (r.item === 'plus' ? 'Turned on Profile Plus for ' : 'Put the change from ' + ref(r.id) + ' on ') + c.num + ' (' + (r.name || c.name) + ')', c.code);
+      this.notifyCustomer(r.customer, r.item === 'plus' ? 'Profile Plus is on' : 'Your change is on your tag', r.item === 'plus' ? 'Your Plus styles are on ' + (r.name || c.name) + ' now.' : (r.name || c.name) + ' shows your change now.', (c.type === 'u' ? '/go/' : '/c/?k=') + c.code);
+    },
     // A tag that opens another of their pages stays linked only while that page is still theirs (it may have been given
     // away, taken out of the account or the account closed): otherwise it goes back to blank for its owner to set up.
     checkAlias(c) {

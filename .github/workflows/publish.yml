@@ -1,6 +1,7 @@
 # Publishes etchwelltap.com on every push to main, then checks the site answers.
 # Needs one repository secret: CLOUDFLARE_API_TOKEN (Cloudflare's "Edit Cloudflare Workers" token).
 # Optional: RESEND_KEY (a Resend API key) turns on account emails: confirm-your-email, password resets and email alerts.
+# Optional: STRIPE_KEY (Stripe secret key) and STRIPE_WEBHOOK (the webhook's signing secret) turn on paying by card.
 name: Publish etchwelltap.com
 on:
   push:
@@ -15,6 +16,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       RESEND_KEY: ${{ secrets.RESEND_KEY }}
+      STRIPE_KEY: ${{ secrets.STRIPE_KEY }}
+      STRIPE_WEBHOOK: ${{ secrets.STRIPE_WEBHOOK }}
     steps:
       - name: Waiting for the Cloudflare token
         if: env.CLOUDFLARE_API_TOKEN == ''
@@ -31,6 +34,11 @@ jobs:
       - name: Turn on account emails
         if: env.CLOUDFLARE_API_TOKEN != '' && env.RESEND_KEY != ''
         run: printf '%s' "$RESEND_KEY" | npx --yes wrangler@4.173.1 secret put RESEND_KEY
+      - name: Turn on paying by card
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.STRIPE_KEY != '' && env.STRIPE_WEBHOOK != ''
+        run: |
+          printf '%s' "$STRIPE_KEY" | npx --yes wrangler@4.173.1 secret put STRIPE_KEY
+          printf '%s' "$STRIPE_WEBHOOK" | npx --yes wrangler@4.173.1 secret put STRIPE_WEBHOOK
       - name: Check the site is live
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: |

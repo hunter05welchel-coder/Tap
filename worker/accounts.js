@@ -154,7 +154,7 @@ export const accountMixin = {
     const to = who ? who.email : r && EMAIL.test(r.contact_email || '') ? r.contact_email : '';
     if (!to) return false;
     const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });
-    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App' }[x.method] || '';
+    const money = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100)), how = { cash: 'in cash', cashapp: 'by Cash App', online: 'by card online' }[x.method] || '';
     const site = this.env.SITE || 'https://etchwelltap.com';
     const text = (who ? 'Hi ' + who.name.split(/\s+/)[0] + ',\n\n' : '') + 'Thanks for your order from Etchwell. Here is your receipt.\n\n'
       + (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product) + '   ' + (x.price ? money(x.price) : 'Free') + '\n'

@@ -137,6 +137,8 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     return fetch(path, { method: method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || 'Something went wrong. Try again.'); e.status = r.status; throw e; } return j; }); });
   }
+  var SITE = {};   // the site's switches (paying online), from the menu script
+  (window.EtchwellSite || Promise.resolve({})).then(function (s) { SITE = s || {}; if (S.data && SITE.payOnline) home(); });
   var toastT;
   function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function claims() { try { var a = JSON.parse(localStorage.getItem('ew.claims') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
@@ -288,7 +290,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     var title = o.change ? 'Change to ' + (o.num || o.name) : (o.qty > 1 ? o.qty + ' × ' : '') + (o.item || kindName(o.type));
     var steps = o.status === 'dismissed' ? '<div class="steps"><span class="on">Cancelled</span></div>' : o.change ? '<div class="steps"><span class="on">Sent</span><span class="' + (o.status === 'done' ? 'on' : '') + '">' + (o.status === 'done' ? 'Done' : 'Working on it') + '</span></div>'
       : '<div class="steps"><span class="on">Sent</span><span class="' + (o.made || o.delivered ? 'on' : '') + '">Made</span><span class="' + (o.delivered ? 'on' : '') + '">Delivered</span></div>';
-    var payBtn = o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow"><a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a><span>Put ' + esc(o.ref) + ' in the note</span></div>' : '';
+    var payBtn = o.due && !o.paid && o.status !== 'dismissed' ? '<div class="paynow">' + (SITE.payOnline ? '<button class="btn gold sm" type="button" data-paycard="' + esc(o.ref) + '">Pay ' + money(o.due) + ' by card</button><a class="btn line sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Cash App</a>' : '<a class="btn gold sm" href="' + payLink(o.due) + '" target="_blank" rel="noopener">Pay ' + money(o.due) + ' with Cash App</a>') + '<span>' + (SITE.payOnline ? 'With Cash App, put ' : 'Put ') + esc(o.ref) + ' in the note</span></div>' : '';
     var pay = o.freeCard && o.status !== 'dismissed' && !o.paid ? '<i class="chip ok">Free card</i>' : o.change || o.status === 'dismissed' || !o.logged ? '' : o.paid ? '<i class="chip ok">Paid</i>' : '<i class="chip mute">Not paid yet</i>';
     return '<div class="order"><div class="t"><b>' + esc(title) + '</b>' + pay + devChip('open=req:' + parseInt(String(o.ref).replace(/\D/g, ''), 10), 'Dev') + '<small>' + esc(o.ref) + '</small></div><small>' + esc(o.change ? o.note : o.name) + ' · ' + esc(day(o.createdAt)) + (o.forWhom === 'gift' ? ' · a gift' : '') + '</small>' + steps + payBtn + '</div>';
   }
@@ -415,6 +417,12 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (a === 'linkask') { S.linkAsk = true; S.err = ''; return signedOut(); }
     if (a === 'back') { S.forgot = false; S.linkAsk = false; S.linkSent = false; S.err = ''; return signedOut(); }
     if (a === 'retry') return load();
+    if (d.paycard) {
+      b.disabled = true; var pw = b.textContent; b.textContent = 'Opening…';
+      return fetch('/api/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ ref: d.paycard, claims: claims() }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.url) throw new Error(j.error || 'The payment page didn\'t open. Try again.'); location.href = j.url; }); })
+        .catch(function (er) { b.disabled = false; b.textContent = pw; toast(er.message); });
+    }
     if (d.refshare) {
       var sl = d.refshare, msg = 'Get money off your first Etchwell tap card with my link: ' + sl;
       if (navigator.share) return navigator.share({ title: 'Etchwell', text: msg, url: sl }).catch(function () { });

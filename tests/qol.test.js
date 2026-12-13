@@ -83,7 +83,8 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   await call('POST', '/api/requests', { type: 'f', name: 'Bag', payload: K.encode('f', { name: 'Bag', phone: '5550104000' }), item: 'iffound', contact: { name: 'Kim', phone: '555 010 4000' } }, null, kim.cookie, '10.3.1.9');
   await kp.reload(); await kp.waitForSelector('.paynow a');
   assert.strictEqual(await kp.getAttribute('.paynow a', 'href'), 'https://cash.app/$sadrider07/12');
-  assert.match(await kp.innerText('.paynow'), /Pay \$12 with Cash App[\s\S]*Put R-\d{4} in the note/);
+  const card = (await call('GET', '/api/site')).data.payOnline;   // with card payments on, a card button comes first and Cash App sits beside it
+  assert.match(await kp.innerText('.paynow'), card ? /Pay \$12 by card[\s\S]*Cash App[\s\S]*put R-\d{4} in the note/ : /Pay \$12 with Cash App[\s\S]*Put R-\d{4} in the note/);
   const hrefs = await kp.$$eval('.paynow a', a => a.map(x => x.getAttribute('href')));
   assert.ok(hrefs.every(h => /^https:\/\/cash\.app\/\$sadrider07\/\d+(\.\d\d)?$/.test(h)), hrefs.join());
   // the order form's done screen too
@@ -92,7 +93,7 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   await op.click('#next'); await op.click('#next'); await op.fill('#f-cname', 'Lee'); await op.fill('#f-cphone', '555 010 9000');
   await op.click('#next'); await op.waitForSelector('.paybox a');
   assert.strictEqual(await op.getAttribute('.paybox a', 'href'), 'https://cash.app/$sadrider07/15');
-  assert.match(await op.innerText('.paybox'), /Pay \$15 with Cash App[\s\S]*Put R-\d{4} in the note/);
+  assert.match(await op.innerText('.paybox'), card ? /Pay \$15 by card[\s\S]*Pay \$15 with Cash App[\s\S]*put R-\d{4} in the note/ : /Pay \$15 with Cash App[\s\S]*Put R-\d{4} in the note/);
   console.log('pay with one tap ok');
 
   // ---- log in with an emailed link
