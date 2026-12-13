@@ -114,10 +114,13 @@ const call = async (method, path, { key, body, raw, type, ip } = {}) => {
   assert.strictEqual((await call('POST', '/api/requests/' + zoe.id, { key: owner, body: { status: 'eaten' } })).status, 400);
   assert.strictEqual((await call('POST', '/api/requests/99999', { key: owner, body: { status: 'done' } })).status, 404);
   assert.strictEqual((await call('POST', '/api/requests/' + zoe.id, { body: { status: 'done' } })).status, 401);
-  // five an hour from one connection, then a polite stop
-  for (let i = 0; i < 3; i++) assert.strictEqual((await send(good)).status, 201);
-  r = await send(good); assert.strictEqual(r.status, 429); assert.match(r.data.error, /wait an hour/);
-  assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 5);
+  // the same order sent again is the same order (a double tap, or a retry on a bad connection)
+  assert.strictEqual((await send({ ...good, name: 'Twice' })).status, 201);
+  r = await send({ ...good, name: 'Twice' }); assert.deepStrictEqual([r.status, r.data.again], [200, true]);
+  // plenty an hour from one connection (customers at an event share Wi-Fi), then a polite stop
+  for (let i = 0; i < 22; i++) assert.strictEqual((await send({ ...good, name: 'Card ' + i })).status, 201, 'order ' + i);
+  r = await send({ ...good, name: 'One too many' }); assert.strictEqual(r.status, 429); assert.match(r.data.error, /Wait a little/);
+  assert.strictEqual((await call('GET', '/api/export', { key: owner })).data.requests.length, 25);
 
   // ---- sales, the 80/20 split, payments, settings and the activity log
   r = await call('GET', '/api/settings', { key: dana2 }); assert.strictEqual(r.data.share, 20); assert.strictEqual(r.data.products.length, 21);

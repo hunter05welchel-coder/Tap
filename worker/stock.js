@@ -232,6 +232,9 @@ export function stockMixin(h) {
       if (method === 'POST' && m[3] === 'request') {
         const kind = b.kind === 'plus' ? 'plus' : 'change', bad = check();
         if (bad) return F(400, bad);
+        // the same change sent again (Save tapped twice, or a retry on a bad connection) is the one already waiting
+        const same = this.row("SELECT id, price FROM requests WHERE card_code = ? AND customer = ? AND item = ? AND payload = ? AND status IN ('new', 'doing') ORDER BY id DESC LIMIT 1", c.code, me.id, kind, payload);
+        if (same) return J({ ref: ref(same.id), price: same.price, again: true });
         if ((this.row("SELECT COUNT(*) AS n FROM requests WHERE card_code = ? AND item IN ('change', 'plus') AND status IN ('new', 'doing')", c.code) || {}).n >= 3) return F(429, 'You already have a few changes waiting for this tag. We\'ll get to them soon.');
         const rules = this.editRules(c, me.id), price = kind === 'plus' ? rules.plusPrice : rules.changePrice, now = Date.now();
         this.sql.exec("INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, card_code, price) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'new', ?, 1, ?, ?, ?)",

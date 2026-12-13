@@ -313,11 +313,19 @@ export class Store extends DurableObject {
         // A few requests an hour from one connection, and a cap a day, so nobody can flood the inbox.
         const now = Date.now(), day = Math.floor(now / 86400000);
         const sender = (await sha256('etchwell:' + day + ':' + (request.headers.get('cf-connecting-ip') || 'unknown'))).slice(0, 24);
-        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 5) return fail(429, 'You have sent a few requests already. Please wait an hour, then send again.');
+        if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE sender = ? AND created_at > ?', sender, now - 3600000) || {}).n >= 25) return fail(429, 'A lot of orders came from this connection in the last hour. Wait a little, or switch off Wi-Fi and use your phone\'s data.');   // roomy: customers at a market or event often share one Wi-Fi
         if ((this.row('SELECT COUNT(*) AS n FROM requests WHERE created_at > ?', now - 86400000) || {}).n >= 300) return fail(429, 'Lots of requests today. Please try again tomorrow.');
         // Whose order: their account if they're signed in, an account whose checked email matches, or a one-time claim
         // kept in this browser so it joins the account they make next.
         const who = await this.orderOwner(request, body), match = who.customer ? null : this.matchVerified(email);
+        // The same order sent again within a few minutes (Send tapped twice, or a retry after the answer got lost on a bad
+        // connection) is the same order, not a second one.
+        const dupe = this.row("SELECT * FROM requests WHERE sender = ? AND type = ? AND name = ? AND payload = ? AND item = ? AND qty = ? AND contact_name = ? AND contact_phone = ? AND contact_email = ? AND note = ? AND status = 'new' AND created_at > ? ORDER BY id DESC LIMIT 1", sender, type, name, payload, item, qty, cname, phone, email, note, now - 10 * 60000);
+        if (dupe) {
+          if (!dupe.customer && !who.customer && who.claimHash) this.sql.exec('UPDATE requests SET claim = ? WHERE id = ?', who.claimHash, dupe.id);   // this browser's claim works for it
+          const due = this.orderDue(dupe);
+          return json(Object.assign({ ref: 'R-' + String(dupe.id).padStart(4, '0'), account: !!dupe.customer, again: true }, dupe.credit ? { freeCard: true } : {}, due ? { due } : {}, dupe.customer || who.customer ? {} : { claim: who.claim }), 200);
+        }
         const founder = !!who.customer && who.customer === this.ownerAccount();   // the owner, signed in to his own account: his cards are free
         const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);   // every card comes with a printed cover
