@@ -284,7 +284,7 @@ export const accountMixin = {
       if (!EMAIL.test(email)) return F(400, 'That email doesn’t look right.');
       if (pass.length < 8) return F(400, 'Use at least 8 characters for your password.');
       if (pass.length > 200) return F(400, 'That password is too long.');
-      if (this.limited('signup:' + ip, 5, 3600000)) return F(429, 'A few accounts were made from here already. Try again in an hour.');
+      if (this.limited('signup:' + ip, 40, 3600000)) return F(429, 'A lot of accounts were made from here in the last hour. Try again in a little while, or switch off Wi-Fi and use your phone\'s data.');   // roomy: buyers at a market or event often share one Wi-Fi
       if (this.row('SELECT id FROM customers WHERE email = ?', email)) return F(409, 'There’s already an account with that email. Log in instead.');
       this.sql.exec('INSERT INTO customers (email, name, phone, pass, created_at) VALUES (?, ?, ?, ?, ?)', email, name, phone, await hashPass(pass), Date.now());
       const c = this.row('SELECT * FROM customers WHERE email = ?', email);

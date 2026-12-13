@@ -285,7 +285,7 @@ export class Store extends DurableObject {
         const mime = (request.headers.get('content-type') || '').split(';')[0].trim();
         if (!PHOTO_TYPES[mime]) return fail(415, 'Photos must be JPEG, PNG or WebP.');
         const ip = request.headers.get('cf-connecting-ip') || 'unknown';
-        if (this.limited('ophoto:' + ip, 12, 86400000) || this.limited('ophoto:all', 400, 86400000)) return fail(429, 'That\'s a lot of photos today. Try again tomorrow, or add it after you order.');
+        if (this.limited('ophoto:' + ip, 40, 86400000) || this.limited('ophoto:all', 600, 86400000)) return fail(429, 'That\'s a lot of photos today. Try again tomorrow, or add it after you order.');
         const data = await request.arrayBuffer();
         if (!data.byteLength || data.byteLength > MAX_PHOTO) return fail(413, 'That photo is too large. Try a smaller one.');
         if (!photoKind(data)) return fail(415, 'That file isn\'t a photo we can use. Try a JPEG or PNG.');
