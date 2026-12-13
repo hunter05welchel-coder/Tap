@@ -661,7 +661,13 @@ export function siteMixin(h) {
     },
 
     // ---- the dev side
+    // the team's routes: Tagsmith calls them too, from its own app, so they answer across origins (the key is the check)
     async siteStaffApi(me, owner, request, url, path, method) {
+      const r = await this.siteStaffRoutes(me, owner, request, url, path, method);
+      if (r) for (const [k, v] of Object.entries({ 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS' })) r.headers.set(k, v);
+      return r;
+    },
+    async siteStaffRoutes(me, owner, request, url, path, method) {
       const readJson = async () => { try { return await request.json(); } catch { return null; } };
       // ---- the Q&A: the owner writes it; the team can read it
       if (method === 'GET' && path === '/api/faqs') return J({ faqs: this.rows('SELECT * FROM faqs ORDER BY sort, id').map(x => this.faqOut(x)) });
@@ -729,6 +735,14 @@ export function siteMixin(h) {
         this.putSetting('referralOff', off); return J({ referralOff: off });
       }
       // ---- the inbox: messages from the contact form
+      // ---- everything waiting on you, in one list (Tagsmith's Today; the dev side builds the same from its own data)
+      if (method === 'GET' && path === '/api/today') {
+        const ship = this.rows("SELECT * FROM requests WHERE ship_to IS NOT NULL AND status = 'done' AND shipped_at IS NULL ORDER BY id").map(r => ({ id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), name: r.name, who: r.contact_name, to: JSON.parse(r.ship_to), cents: r.ship_cents || 0 }));
+        const handover = this.rows("SELECT s.*, r.ship_to FROM sales s LEFT JOIN requests r ON r.id = s.request_id WHERE s.status = 'made' ORDER BY s.made_at DESC LIMIT 40").filter(x => !x.ship_to).map(x => ({ id: x.id, num: x.num, who: x.customer, what: this.productName(x.product), madeAt: x.made_at, paid: !!x.paid }));
+        const unpaid = this.rows('SELECT * FROM sales WHERE paid = 0 ORDER BY id DESC LIMIT 40').map(x => ({ id: x.id, num: x.num, who: x.customer, what: (x.qty > 1 ? x.qty + ' × ' : '') + this.productName(x.product), price: x.price, claimed: !!(x.request_id && (this.row('SELECT paid_claim_at FROM requests WHERE id = ?', x.request_id) || {}).paid_claim_at) }));
+        return J({ claims: this.pendingClaims(), messages: this.rows('SELECT * FROM messages WHERE done_at IS NULL ORDER BY COALESCE(last_at, created_at) DESC LIMIT 50').map(x => this.messageOut(x)),
+          reviews: this.rows("SELECT * FROM reviews WHERE status = 'new' ORDER BY updated_at").map(x => this.reviewOut(x, true)), ship, handover, unpaid });
+      }
       // ---- shipping: the setting (owner), and marking an order shipped (anyone on the team)
       if (method === 'PUT' && path === '/api/site/shipping') {
         if (!owner) return F(403, 'Only the owner can change shipping');
