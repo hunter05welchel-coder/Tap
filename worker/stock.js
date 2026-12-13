@@ -89,14 +89,17 @@ export function stockMixin(h) {
         return JC({ stock: this.stockOut(this.row('SELECT * FROM cards WHERE code = ?', c.code)) });
       }
       if (method === 'POST' && m[3] === 'sell') {
+        const b = await readJson() || {}, clientId = /^[A-Za-z0-9-]{8,40}$/.test(String(b.clientId || '')) ? String(b.clientId) : null;
+        const again = clientId && c.sale_id && this.row('SELECT * FROM sales WHERE id = ? AND client_id = ?', c.sale_id, clientId);
+        if (again) return JC({ stock: this.stockOut(c), sale: this.saleOut(again), again: true });   // the same sale sent again on bad signal
         if (c.state !== 'stock') return FC(400, c.state ? 'This tag has already been sold' : 'This tag is already set up for someone');
-        const b = await readJson() || {}, methodPaid = ['cash', 'cashapp', 'other', ''].includes(b.method) ? b.method : '';
+        const methodPaid = ['cash', 'cashapp', 'other', ''].includes(b.method) ? b.method : '';
         const prod = this.settings().products.find(p => p.id === c.item);
         let price = b.price === undefined ? (prod ? livePrice(prod) : 0) : Number(b.price);
         if (!(Number.isInteger(price) && price >= 0 && price <= 1000000)) return FC(400, 'Enter the price, like 25');
         const customer = str(b.customer, 80) || 'Walk-in', now = Date.now(), share = owner ? 100 : this.settings().share;
-        this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'done', ?, ?, ?, NULL, '[]', ?, ?, ?)",
-          c.num, c.code, c.item || 'card', price, customer, methodPaid ? 1 : 0, methodPaid ? now : null, methodPaid, 'Stock tag, set up by the customer', me.id, share, now, now, now);
+        this.sql.exec("INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'done', ?, ?, ?, NULL, '[]', ?, ?, ?, ?)",
+          c.num, c.code, c.item || 'card', price, customer, methodPaid ? 1 : 0, methodPaid ? now : null, methodPaid, 'Stock tag, set up by the customer', me.id, share, now, now, now, clientId);
         const saleId = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
         this.sql.exec("UPDATE cards SET state = 'sold', sold_at = ?, sold_by = ?, sale_id = ?, written_at = COALESCE(written_at, ?) WHERE code = ?", now, me.id, saleId, now, c.code);
         this.log(me.id, 'sale', 'Sold stock tag ' + c.num + ' (' + this.productName(c.item) + ') to ' + customer + ' for ' + dollars(price) + (methodPaid ? ', paid' : ', not paid yet') + '. Their first tap sets it up.', c.code);

@@ -172,6 +172,7 @@ export class Store extends DurableObject {
       CREATE TABLE IF NOT EXISTS gone (code TEXT PRIMARY KEY, num TEXT NOT NULL, name TEXT NOT NULL, at INTEGER NOT NULL, by INTEGER NOT NULL);
     `);
     try { this.sql.exec('ALTER TABLE sales ADD COLUMN receipt_at INTEGER'); } catch (e) { /* already there */ }
+    try { this.sql.exec('ALTER TABLE sales ADD COLUMN client_id TEXT'); } catch (e) { /* already there: Tagsmith's own id for a sale, so a retry on bad signal can't record it twice */ }
     for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.initAccounts();
     this.initStock();
@@ -621,6 +622,9 @@ export class Store extends DurableObject {
       if (method === 'POST' && path === '/api/sales') {
         body = await readJson();
         if (!body) return fail(400, 'Something went wrong');
+        const clientId = /^[A-Za-z0-9-]{8,40}$/.test(String(body.clientId || '')) ? String(body.clientId) : null;
+        const again = clientId && this.row('SELECT * FROM sales WHERE client_id = ?', clientId);
+        if (again) return json({ sale: this.saleOut(again), again: true });   // the same sale sent again (the first answer was lost on the way back)
         const card = body.cardCode ? this.row('SELECT code, num FROM cards WHERE code = ?', String(body.cardCode)) : null;
         if (body.cardCode && !card) return fail(404, 'No card with that code');
         const f = saleFields(body, { product: '', qty: 1, price: 0, method: '', status: card ? 'made' : 'todo', customer: '', paid: false, note: '' });
@@ -630,8 +634,8 @@ export class Store extends DurableObject {
         if (!num) { const n = ((this.row('SELECT n FROM counters WHERE digit = 9') || {}).n || 0) + 1; this.sql.exec('INSERT INTO counters (digit, n) VALUES (9, ?) ON CONFLICT(digit) DO UPDATE SET n = excluded.n', n); num = '9-' + String(n).padStart(4, '0'); }
         const share = owner ? 100 : this.settings().share;
         const reqId = Number.isInteger(body.requestId) && this.row('SELECT id FROM requests WHERE id = ?', body.requestId) ? body.requestId : null;
-        this.sql.exec('INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          num, card ? card.code : null, f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, f.paid ? now : null, f.method, f.status, f.note, me.id, share, reqId, '[]', now, f.status === 'todo' ? null : now, now);
+        this.sql.exec('INSERT INTO sales (num, card_code, product, qty, price, customer, paid, paid_at, method, status, note, seller, share, request_id, replacements, created_at, made_at, updated_at, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          num, card ? card.code : null, f.product, f.qty, f.price, f.customer, f.paid ? 1 : 0, f.paid ? now : null, f.method, f.status, f.note, me.id, share, reqId, '[]', now, f.status === 'todo' ? null : now, now, clientId);
         const x = this.row('SELECT * FROM sales WHERE id = last_insert_rowid()');
         if (x.paid) this.later(this.sendReceipt(x.id));
         this.log(me.id, 'sale', 'Sold ' + (f.qty > 1 ? f.qty + ' × ' : '') + this.productName(f.product) + ' to ' + f.customer + ' for $' + (f.price / 100).toFixed(2) + (f.paid ? ' (paid' + (f.method ? ', ' + { cash: 'cash', cashapp: 'Cash App', other: 'other' }[f.method] : '') + ')' : ' (not paid yet)'), 'S' + x.id);

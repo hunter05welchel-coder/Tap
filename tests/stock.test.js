@@ -37,6 +37,20 @@ if (require.main === module) (async () => {
   await call('POST', '/api/stock/' + shopCard.code + '/written', {}, owner);
   assert.deepStrictEqual([shopCard.itemName, /^3-/.test(shopCard.num)], ['Shop card', true]);
   console.log('writing stock ok');
+  // a sale sent twice on bad signal (the first answer lost) is recorded once
+  {
+    const t = (await call('POST', '/api/stock', { type: 't', item: 'tipband' }, owner)).data.stock; await call('POST', '/api/stock/' + t.code + '/written', {}, owner);
+    const one = await call('POST', '/api/stock/' + t.code + '/sell', { method: 'cash', clientId: 'ts-abc-12345678' }, owner);
+    const two = await call('POST', '/api/stock/' + t.code + '/sell', { method: 'cash', clientId: 'ts-abc-12345678' }, owner);
+    assert.deepStrictEqual([one.status, two.status, two.data.again, two.data.sale.id === one.data.sale.id], [200, 200, true, true]);
+    assert.strictEqual((await call('POST', '/api/stock/' + t.code + '/sell', { method: 'cash', clientId: 'ts-other-1234567' }, owner)).status, 400, 'a different sale is refused');
+    const s1 = await call('POST', '/api/sales', { clientId: 'ts-sale-99887766', product: 'card', qty: 1, price: 2500, customer: 'Bo', paid: true, method: 'cash' }, owner);
+    const s2 = await call('POST', '/api/sales', { clientId: 'ts-sale-99887766', product: 'card', qty: 1, price: 2500, customer: 'Bo', paid: true, method: 'cash' }, owner);
+    assert.deepStrictEqual([s1.status, s2.status, s2.data.sale.id === s1.data.sale.id], [201, 200, true]);
+    assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.filter(x => x.customer === 'Bo').length, 1, 'recorded once');
+    await call('POST', '/api/stock/' + t.code + '/unsell', {}, owner);
+  }
+  console.log('sales sent twice count once ok');
 
   // ---- selling: records the sale (the seller's split applies) and wakes it up; undo puts it back
   r = await call('POST', '/api/stock/' + pet.code + '/sell', { method: 'cash' }, dana);
@@ -47,7 +61,7 @@ if (require.main === module) (async () => {
   await call('POST', '/api/stock/' + spare.code + '/sell', {}, owner);
   assert.strictEqual((await call('POST', '/api/stock/' + spare.code + '/unsell', {}, dana)).status, 403, 'only the seller or the owner');
   r = await call('POST', '/api/stock/' + spare.code + '/unsell', {}, owner); assert.strictEqual(r.data.stock.state, 'stock');
-  assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.length, 2, 'the undone sale is gone');
+  assert.strictEqual((await call('GET', '/api/sales', null, owner)).data.sales.filter(x => x.customer !== 'Bo').length, 2, 'the undone sale is gone');
   r = await call('GET', '/api/card/' + biz.code); assert.strictEqual(r.data.blank, 'sold');
   console.log('selling ok');
 
