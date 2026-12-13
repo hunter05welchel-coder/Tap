@@ -97,7 +97,8 @@ export function stockMixin(h) {
         const again = clientId && c.sale_id && this.row('SELECT * FROM sales WHERE id = ? AND client_id = ?', c.sale_id, clientId);
         if (again) return JC({ stock: this.stockOut(c), sale: this.saleOut(again), again: true });   // the same sale sent again on bad signal
         if (c.state !== 'stock') return FC(400, c.state ? 'This tag has already been sold' : 'This tag is already set up for someone');
-        const methodPaid = ['cash', 'cashapp', 'other', ''].includes(b.method) ? b.method : '';
+        // sold in person: you were paid when you handed it over (Tagsmith doesn't ask how)
+        const methodPaid = b.inPerson === true ? 'inperson' : ['cash', 'cashapp', 'other', ''].includes(b.method) ? b.method : '';
         const prod = this.settings().products.find(p => p.id === c.item);
         // a gift card: money to spend in the shop, on a Card that becomes theirs after. It sells for the money plus the Card.
         const gift = b.gift === undefined || b.gift === null || b.gift === 0 ? 0 : Number(b.gift);

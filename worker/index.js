@@ -134,7 +134,7 @@ async function songApi(request, env, ctx, path) {
   return res;
 }
 const DEFAULT_SHARE = 20;   // the owner's share of an employee's sale, in percent (they keep the rest)
-const METHODS = ['cash', 'cashapp', 'other', 'online', 'gift', ''];
+const METHODS = ['cash', 'cashapp', 'other', 'online', 'gift', 'inperson', ''];
 const SALE_STATUS = ['todo', 'made', 'done'];
 
 function randomCode(n) {
