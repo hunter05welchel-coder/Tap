@@ -69,6 +69,7 @@ const mailTo = async (to, re) => { for (let i = 0; i < 25; i++) { const m = (awa
   await d.click('form[data-form="reply"] [type=submit]');
   const sentDana = await mailTo('dana@example.com', /Friday at 3 at the library/);
   assert.ok(sentDana, 'Dana gets the edited reply'); assert.ok(!/\[\[/.test(sentDana.text));
+  assert.strictEqual(sentDana.reply_to, 'hunter@example.com', 'if Dana replies, it reaches the owner instead of bouncing');
   list = (await call('GET', '/api/messages', null, owner)).data.messages;
   assert.deepStrictEqual([list.find(x => x.id === dana.id).draft, !!list.find(x => x.id === dana.id).doneAt], ['', true], 'sent: the draft is gone and it\'s answered');
 

@@ -65,11 +65,17 @@ export const accountMixin = {
 
   // ---- small helpers
   mailOn() { return !!this.env.RESEND_KEY; },
+  // Replies to the site's emails go to the owner's own inbox: hello@etchwelltap.com only sends until the domain can take
+  // mail. Once the owner's account email is on the domain (it can receive by then), replies go to hello@ as they are.
+  replyTo() {
+    const o = this.ownerAccount(), c = o ? this.row('SELECT email FROM customers WHERE id = ?', o) : null;
+    return c && c.email && !/@etchwelltap\.com$/i.test(c.email) ? c.email : '';
+  },
   async mail(to, subject, text) {
     if (!this.mailOn()) return false;
     try {
       const r = await fetch((this.env.MAIL_API || 'https://api.resend.com') + '/emails', { method: 'POST', headers: { authorization: 'Bearer ' + this.env.RESEND_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: this.env.MAIL_FROM || 'Etchwell <hello@etchwelltap.com>', to: [to], subject, text }) });
+        body: JSON.stringify(Object.assign({ from: this.env.MAIL_FROM || 'Etchwell <hello@etchwelltap.com>', to: [to], subject, text }, this.replyTo() ? { reply_to: this.replyTo() } : {})) });
       return r.ok;
     } catch (e) { return false; }
   },
