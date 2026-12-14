@@ -49,6 +49,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .box.gold { border-color: var(--line); background: linear-gradient(160deg, rgba(207, 169, 83, .12), rgba(207, 169, 83, .03)); }
 .cartnote { position: relative; padding-right: 48px; } .cartnote .x { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; border-radius: 10px; background: none; color: var(--mute); font-size: 24px; line-height: 1; cursor: pointer; }
 .btn.off { opacity: .45; pointer-events: none; }
+.inl { background: none; border: 0; padding: 0 0 0 6px; color: var(--gold-2); font: inherit; font-size: .8em; text-decoration: underline; cursor: pointer; }
 .free .note { margin: 10px 0 0; padding-left: 12px; border-left: 2px solid var(--gold); font-style: italic; color: var(--ink); }
 .err { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(255, 138, 122, .1); color: #ffc2b8; font-size: 15.5px; }
 .msg { margin: 0 0 18px; padding: 13px 15px; border-radius: 13px; background: rgba(111, 207, 142, .1); color: #c9f0d6; font-size: 15.5px; }
@@ -198,7 +199,7 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : /^(saved|teams|review|messages|orders|settings|codes|gift)$/.test(h) ? h : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|email|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : /^(saved|teams|review|messages|orders|settings|codes|gift)$/.test(h) ? h : '' }; })();
   // back to where they came from once they've logged in: Build your card, or connecting Claude (that page saved its own address)
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : /[?&]back=connect\b/.test(location.search) ? (function () { try { var c = localStorage.getItem('ew.connect') || ''; return /^\/(oauth\/)?authorize\?/.test(c) ? c : ''; } catch (e) { return ''; } })() : '';
 
@@ -466,7 +467,8 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   }
   function settingsView(d) {
     var me = d.me, plans = d.plans;
-    var h = '<h1 class="fade" id="settings">Settings</h1><p class="lede">' + esc(me.email) + '</p>' + banners();
+    var h = '<h1 class="fade" id="settings">Settings</h1><p class="lede">' + esc(me.email) + (S.emailForm ? '' : ' <button class="inl" type="button" data-act="emailform">Change</button>') + '</p>' + banners();
+    if (S.emailForm) h += '<form class="box" id="f-email" novalidate><b>Change your email</b><p class="hint">We\'ll send a link to the new address. Your email stays the same until you tap it.</p><label for="em-new">New email</label><input type="email" id="em-new" autocomplete="email" required><label for="em-pass">Your password</label><input type="password" id="em-pass" autocomplete="current-password" required><div class="acts"><button class="btn gold" type="submit">Send the link</button><button class="btn quiet" type="button" data-act="emailcancel">Cancel</button></div></form>';
     if (d.mail && !me.verified) h += '<div class="box gold"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
     h += alertsHtml(d);
     h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
@@ -659,6 +661,7 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
     }
     if (f.id === 'f-me') return done(api('PUT', '/api/account/me', { name: val('m-name'), phone: val('m-phone') }), function (d) { S.data = d; toast('Saved'); home(); });
     if (f.id === 'f-pass') return done(api('POST', '/api/account/password', { current: val('p-cur'), next: val('p-new') }), function () { toast('Password changed'); home(); });
+    if (f.id === 'f-email') return done(api('POST', '/api/account/email', { email: val('em-new'), password: val('em-pass') }), function (j) { S.emailForm = false; S.msg = 'Check ' + j.sent + ' for a link. Your email stays the same until you tap it.'; home(); scrollTo(0, 0); });
     if (f.id === 'f-delete') return done(api('POST', '/api/account/delete', { password: val('d-pass') }), function () { S.data = null; S.del = false; S.msg = 'Your account is deleted.'; S.tab = 'login'; signedOut(); });
   });
   document.addEventListener('change', function (e) {
@@ -708,6 +711,8 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
     if (a === 'cartnoteoff') { S.data.cartNote = false; home(); return api('POST', '/api/account/cart/note-off', {}).catch(function () { }); }
     if (a === 'logout') return api('POST', '/api/account/logout', {}).then(function () { S.data = null; S.msg = 'You\'re logged out.'; S.tab = 'login'; signedOut(); });
     if (a === 'delete') { S.del = true; return home(); }
+    if (a === 'emailform') { S.emailForm = true; home(); var en = document.getElementById('em-new'); if (en) en.focus(); return; }
+    if (a === 'emailcancel') { S.emailForm = false; return home(); }
     if (a === 'nodelete') { S.del = false; return home(); }
     if (a === 'teamform') {
       S.teamForm = true;
@@ -770,7 +775,10 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   });
 
   // ---------------------------------------------------------------- start
-  if (H.kind === 'verify') {
+  if (H.kind === 'email') {
+    var et = H.value; H = { kind: '' }; setHash('');
+    api('POST', '/api/account/email/confirm', { token: et }).then(function (j) { S.msg = 'Your email is now ' + j.email + '. Log in with it from now on.'; load(); }, function (x) { S.err = x.message; load(); });
+  } else if (H.kind === 'verify') {
     var vt = H.value; H = { kind: '' }; setHash('');
     api('POST', '/api/account/verify', { token: vt }).then(function (j) { S.msg = 'Your email is confirmed.' + (j.adopted ? ' Orders you placed with it are in your account now.' : ''); load(); }, function (x) { S.err = x.message; load(); });
   } else if (H.kind === 'reset') signedOut();

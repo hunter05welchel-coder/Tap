@@ -347,6 +347,20 @@ export const accountMixin = {
       const c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
       return J({ me: this.customerOut(c) }, 200, { 'set-cookie': await this.session(c.id) });
     }
+    // ---- a new email for the account: confirmed from a link sent to the new address (nothing changes until then); the old
+    // address hears about it once it's done
+    if (method === 'POST' && path === '/api/account/email/confirm') {
+      const b = await readJson() || {}, t = await this.useToken('email', b.token);
+      if (!t) return F(400, 'This link has expired or was already used. Ask for a new one in your account settings.');
+      const email = String(t.code || '').toLowerCase(), c = this.row('SELECT * FROM customers WHERE id = ?', t.customer);
+      if (!c || !EMAIL.test(email)) return F(400, 'This link isn\'t right. Ask for a new one in your account settings.');
+      if (this.row('SELECT id FROM customers WHERE email = ? AND id != ?', email, c.id)) return F(409, 'Another account uses that email now, so it can\'t move to yours.');
+      this.spend(t);
+      this.sql.exec('UPDATE customers SET email = ?, verified_at = ? WHERE id = ?', email, Date.now(), c.id);
+      if (this.mailOn() && c.email !== email) this.later(this.mail(c.email, 'Your Etchwell email was changed', 'Hi ' + c.name.split(/\s+/)[0] + ',\n\nThe email on your Etchwell account is now ' + email + '. Log in with that from now on.\n\nIf you didn\u2019t do this, reply to this email and we\u2019ll sort it out.\n\nEtchwell'));
+      this.log(null, 'account', c.name + ' changed their email', 'C' + c.id);
+      return J({ email, adopted: await this.adoptOrders(this.row('SELECT * FROM customers WHERE id = ?', c.id), []) });
+    }
     if (method === 'POST' && path === '/api/account/verify') {
       const b = await readJson() || {}, t = await this.useToken('verify', b.token);
       if (!t) return F(400, 'This link has expired or was already used.');
@@ -370,6 +384,19 @@ export const accountMixin = {
       return J({ ok: true }, 200, { 'set-cookie': COOKIE + '=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
     }
     if (method === 'GET' && path === '/api/account') return J(this.accountOut(me), 200, this.stayCookie(request));
+    if (method === 'POST' && path === '/api/account/email') {   // asks for the change: the link goes to the new address
+      const b = await readJson() || {}, email = str(b.email, 200).toLowerCase(), pass = String(b.password || '');
+      if (!EMAIL.test(email)) return F(400, 'That email doesn\u2019t look right.');
+      if (email === me.email) return F(400, 'That\u2019s already your email.');
+      if (this.limited('emailchange:' + me.id, 5, 3600000)) return F(429, 'You\u2019ve asked a few times already. Wait an hour, then try again.');
+      if (!(await passOk(pass, me.pass))) return F(401, 'That password isn\u2019t right.');
+      if (this.row('SELECT id FROM customers WHERE email = ?', email)) return F(409, 'There\u2019s already an account with that email.');
+      if (!this.mailOn()) return F(400, 'Email isn\'t set up yet, so we can\'t send the link.');
+      const t = await this.token('email', me.id, email, DAY);
+      const ok = await this.mail(email, 'Confirm your new Etchwell email', 'Hi ' + me.name.split(/\s+/)[0] + ',\n\nTap this link to make ' + email + ' the email on your Etchwell account. Until you do, nothing changes.\n\n' + url.origin + '/account/#email=' + t + '\n\nIt works once, for a day. If you didn\u2019t ask for this, you can ignore it.');
+      if (!ok) return F(502, 'That email didn\'t send. Try again in a minute.');
+      return J({ sent: email });
+    }
     if (method === 'GET' && path === '/api/account/me') return J({ me: Object.assign(this.customerOut(me), { gifts: this.giftsFor(me.id).filter(g => g.left > 0) }), plus: !!this.activePlan(me.id, 'plus') }, 200, this.stayCookie(request));
     if (method === 'PUT' && path === '/api/account/me') {
       const b = await readJson() || {}, name = b.name !== undefined ? str(b.name, 80) : me.name, phone = b.phone !== undefined ? str(b.phone, 40) : me.phone;
