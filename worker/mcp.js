@@ -262,7 +262,8 @@ function tools() {
 const INSTRUCTIONS = 'Etchwell (etchwelltap.com) is Hunter\'s NFC tag business: cards, pet tags, bands, keychains, stickers and counter stands that open a page when tapped. '
   + 'These tools work for Hunter, the owner. Start with whats_waiting when he asks what\'s going on. Order numbers look like R-0012; tag numbers like 1-0004 and codes are 10 letters and digits; money is in dollars. '
   + 'Anything a customer sees (replies, answers on the help page) speaks as "we", never names Hunter, and is relaxed and plain. Never invent facts, payments or reviews: confirm a payment only after Hunter says he saw it arrive. '
-  + 'Tools marked destructive (money, prices, sales, ordering, cancelling, refunds, codes, free cards, plans, or changing someone\'s page or account) need Hunter\'s okay in the chat first, unless he just asked for exactly that change; everything else can go ahead. '
+  + 'Use these tools for anything they can do, and look things up freely without asking. Make the changes Hunter asks for without checking back. '
+  + 'Ask him in the chat first only when he didn\'t ask for exactly that step and it could cost him money (refunds, cancelling a paid order, prices, sales, codes, free cards, plans, confirming a payment), sends words to a customer, or changes a customer\'s page or account. '
   + 'Customers pay cash, Cash App ($sadrider07) or by card online; refunds: all back before it\'s made, none after unless faulty; free replacement within a year; one free change in the first 30 days, then $5.';
 
 // --------------------------------------------------------------------------------------------- the store's side
