@@ -98,6 +98,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .tag.out { background: rgba(240, 138, 122, .2); color: #f6c4ba; }
 .notifyrow { display: flex; gap: 8px; margin-top: 10px; }
 .notifyrow input { flex: 1; min-width: 0; margin: 0; }
+.savelater { margin-top: 22px; text-align: center; } .savelater .sub { margin: 8px 0 0; }
+.cartask { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); animation: rise .4s var(--ease) both; } .cartask label:first-of-type { margin-top: 4px; }
+.inl { background: none; border: 0; padding: 0; color: var(--gold-2, #e2c27a); font: inherit; text-decoration: underline; cursor: pointer; }
 .stkb { margin: 14px 0 6px; padding: 14px 16px 2px; border: 1px solid var(--line); border-radius: 16px; background: rgba(207, 169, 83, .04); }
 .stkb .sub2 { margin-top: 0; }
 .stkb .stk-c { width: 128px; }
@@ -342,6 +345,24 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       S = { step: 1, type: a.type, item: a.item || undefined, data: {}, contact: S.contact || { name: '', phone: '', email: '' }, note: '', look: '', qty: a.qty || 1, cover: a.cover || '', faces: a.faces || [], forWhom: a.forWhom, again: a.ref };
       S.data[a.type] = K.decode(a.type, a.payload);
       save(); againNote(); render();
+    }).catch(function () { });
+  }
+  // From their cart: ?cart=ID opens a saved build at the order step (with &edit=1, at the details). Sending it takes it
+  // out of the cart; saving it again updates the same one.
+  var CART = OWN || TEAM || LOCAL ? '' : (/[?&]cart=(\d{1,9})(?:&|$)/.exec(location.search) || [])[1] || '', CART_EDIT = /[?&]edit=1(?:&|$)/.test(location.search);
+  if (CART) {
+    fetch('/api/account/cart/' + CART, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) { location.href = '/account/#cart'; return null; }   // logged out: their account first, then back from the cart
+      return r.ok ? r.json() : null;
+    }).then(function (j) {
+      try { history.replaceState(null, '', location.pathname); } catch (e) { }
+      if (!j || !j.item || !j.item.state || !KINDS[j.item.state.type]) return;
+      var st = j.item.state, keep = S.contact;
+      S = st; S.cartId = j.item.id; S.step = CART_EDIT ? 1 : 3;
+      if (!S.data || typeof S.data !== 'object') S.data = {};
+      if (!S.contact || !(S.contact.name || S.contact.phone || S.contact.email)) S.contact = keep || { name: '', phone: '', email: '' };
+      if (!S.qty) S.qty = 1;
+      save(); render();
     }).catch(function () { });
   }
   if (LOCAL) fetch('/api/local/' + LOCAL, { cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'This link isn\'t working.'); return j; }); }).then(function (j) {
@@ -644,6 +665,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
   var SITE = {};
   (window.EtchwellSite || Promise.resolve({})).then(function (s) { SITE = s || {}; if (S.step === 3) render(); });
   var PAUSED = function () { return !OWN && !TEAM && SITE.ordering === false && !FOUNDER(); };
+  var CARTOK = function () { return !OWN && !TEAM && !LOCAL; };   // a new card of their own can go in their cart
   // a product marked sold out on the dev side: they can build, and leave an email for when it's back
   // Every card comes with a printed cover in a style made for its type; they pick one or keep the default.
   var CV = window.EtchwellCovers;
@@ -939,8 +961,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     } else if (S.step === 3) {
       var c = S.contact;
       var list = items(), cur = itemNow();
-      h = (PAUSED() ? '<div class="note paused" role="status"><b>We\'re not taking orders right now.</b> Your design is saved on this phone, so nothing is lost. Leave your email and we\'ll tell you as soon as ordering opens.'
-          + (S.notified ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.notified) + ' when ordering opens.</p>' : '<div class="notifyrow"><input type="email" id="f-notify" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notify">Email me</button></div>') + '</div>'
+      h = (PAUSED() && CARTOK() ? '<div class="note paused" role="status"><b>We\'re not taking orders yet.</b> Finish your card, then save it to your cart. We\'ll email you the moment we open, and it\'ll be waiting there.</div>'
+          : PAUSED() ? '<div class="note paused" role="status"><b>We\'re not taking orders right now.</b> Your design is saved on this phone, so nothing is lost. We\'ll be taking orders again soon.</div>'
           : SOLDOUT() ? '<div class="note paused soldout" role="status"><b>The ' + esc(cur.name) + ' is sold out right now.</b> Your design is saved on this phone. Leave your email and we\'ll tell you when it\'s back' + (list.filter(function (x) { return !x.out; }).length ? ', or pick something else below.' : '.')
             + ((S.backFor || {})[cur.id] ? '<p class="sub" style="margin:8px 0 0">Done. We\'ll email ' + esc(S.backFor[cur.id]) + ' when it\'s back.</p>' : '<div class="notifyrow"><input type="email" id="f-back" placeholder="you@example.com" autocomplete="email" aria-label="Your email" value="' + esc((S.contact || {}).email || '') + '"><button class="btn line small" type="button" data-act="notifyback">Email me</button></div>') + '</div>' : '')
         + (CANCELLED ? '<div class="note" role="status"><b>Payment cancelled. Nothing was charged.</b> Your card is still here: pay when you\'re ready.</div>' : '')
@@ -966,6 +988,11 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         + field(['cnote', 'Anything else we should know', 'area', 'When you need it by, or anything special', 1], S.note)
         + '<div class="hp" aria-hidden="true"><label for="f-website">Leave this empty</label><input type="text" id="f-website" tabindex="-1" autocomplete="off"></div>'
         + '<div class="note"><b>Your card\'s page is public.</b> Anyone you tap or share the link with can see what\'s on it, so only include what you\'re happy to hand out.<br><br>' + (STORE() ? '<b>Paying cash or Cash App?</b> <a href="/local/?item=' + esc((itemNow() || {}).id || '') + '">Ask for a local order</a>: once we say yes, you build it from our link, we bring it to you, and you pay when you get it.' : LOCAL ? '<b>You pay when you get it</b>, cash or Cash App.' : '<b>You pay once we\'ve confirmed it</b>, ' + (SITE.payOnline ? 'by card online, cash or Cash App' : 'in cash or with Cash App') + '. We start making it when it\'s paid.') + '</div>';
+      if (CARTOK()) h += cartHtml();
+    } else if (S.step === 4 && S.cartSaved) {
+      h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Saved to your cart</h2>'
+        + '<p class="sub">' + (S.cartSaved.open ? 'It\'s in your account whenever you\'re ready to order.' : 'We\'re not taking orders yet. We\'ll email you the moment we open, and it\'ll be waiting in your cart.') + '</p>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center"><a class="btn gold" href="/account/#cart">See my cart</a><button class="btn line" type="button" id="again">Build another</button></div></div>';
     } else if (S.step === 4) {
       h = '<div class="done"><div class="burst" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>' + [0, 1, 2, 3, 4, 5, 6, 7].map(function (a) { return '<i style="--a:' + a + '"></i>'; }).join('') + '</div><h2>Request sent</h2><p class="sub">Your request number is</p><div class="ref">' + esc(S.ref) + '</div>' + (S.freeCard ? '<div class="note" style="text-align:left"><b>Your free card is on it.</b> One item on this order is free.</div>' : '') + (S.paidByGift ? '<div class="note" style="text-align:left"><b>Your gift card covered it.</b> There\'s nothing to pay.</div>' : S.codeOff ? '<div class="note" style="text-align:left"><b>Your ' + (S.giftUsed ? 'gift card' : 'code') + ' took ' + money(S.codeOff) + ' off.</b>' + (S.due ? '' : ' We\'ll confirm the total with you.') + '</div>' : '') + (S.bulkOff ? '<div class="note" style="text-align:left"><b>Five or more of the same card:</b> ' + money(S.bulkOff) + ' off each card.' + (S.codeSkipped ? ' It saved you more than your code, so your code wasn\'t used. Keep it for another order.' : '') + '</div>' : '') + (S.local ? '<div class="note" style="text-align:left"><b>We\'ll bring it to ' + esc(S.local.spot) + (S.local.when ? ', ' + esc(S.local.when) : '') + '.</b> ' + (S.due ? 'Pay ' + money(S.due) + ' cash, or Cash App to $' + CASHTAG + ', when you get it.' : 'There\'s nothing to pay.') + '</div>' : S.due ? payBox(S.ref, S.due, ' Or pay in cash when we meet.') : '') + '<p class="sub">' + (S.local ? 'We\'ll text you when it\'s made and on its way. ' : '') + (S.paidByGift ? 'We\'ll text you to confirm your card, then we make it and test it.' : S.due ? 'We\'ll text you to confirm your card. Once it\'s paid, we make it and test it.' : 'We\'ll text you to confirm your card and payment. Once it\'s paid, we make it and test it.') + '</p>'
         + (S.account ? '<p class="sub">It\'s in your account, where you can follow it and find your tag once it\'s made.</p><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><a class="btn gold" href="/account/">Open your account</a>' + (window.EtchwellDev ? EtchwellDev.chip('open=req:' + parseInt(String(S.ref).replace(/\D/g, ''), 10), 'Open in dev') : '') + '<button class="btn line" type="button" id="again">Build another</button></div></div>'
@@ -981,11 +1008,14 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     next.style.display = S.step === 0 ? 'none' : '';   // the first step moves on when they pick; Back stays, so nobody is stuck
     back.style.display = S.step < 4 ? '' : 'none';   // on the first step it leaves, back to where they came from
     var after = steps[pos + 1];
-    next.textContent = S.step === 3 ? (TEAM ? (TT && TT.status !== 'open' ? 'Already sent' : TT && TT.filled ? 'Save my changes' : 'Save my card') : OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() ? 'Ordering is paused' : SOLDOUT() ? 'Sold out right now' : LOCAL ? 'Send my local order' : STORE() && storeTotal() ? 'Pay ' + money(storeTotal()) : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
-    next.disabled = S.step === 3 && (PAUSED() || SOLDOUT() || (TEAM && (!TT || TT.status !== 'open')) || (LOCAL && (!LX || !items().length)));
+    next.textContent = S.step === 3 ? (TEAM ? (TT && TT.status !== 'open' ? 'Already sent' : TT && TT.filled ? 'Save my changes' : 'Save my card') : OWN ? (!OC.rules.free ? 'Send my change (' + money(OC.rules.changePrice) + ')' : OC.payload ? 'Save changes' : 'Save and go live') : PAUSED() && CARTOK() ? (S.cartId ? 'Update my cart' : 'Save to my cart') : PAUSED() ? 'Ordering is paused' : SOLDOUT() ? 'Sold out right now' : LOCAL ? 'Send my local order' : STORE() && storeTotal() ? 'Pay ' + money(storeTotal()) : 'Send request') : after === 2 ? 'Next: pick a look' : 'Next: your details';
+    next.disabled = S.step === 3 && ((PAUSED() && !CARTOK()) || (SOLDOUT() && !PAUSED()) || (TEAM && (!TT || TT.status !== 'open')) || (LOCAL && (!LX || !items().length)));
   }
   function go(step) { stopTest(); var dir = step >= S.step ? 'slide-fwd' : 'slide-back'; errMsg = ''; S.step = step; save(); render(); panel.classList.remove('slide-fwd', 'slide-back'); void panel.offsetWidth; panel.classList.add(dir); window.scrollTo(0, document.getElementById('steps').offsetTop - 10); var f = panel.querySelector('h2'); if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); } }
 
+  panel.addEventListener('keydown', function (e) {   // Enter in the account box saves, like a form
+    if (e.key === 'Enter' && e.target.id && e.target.id.indexOf('ca-') === 0) { e.preventDefault(); var cb = panel.querySelector('[data-act="cartacct"]'); if (cb) cb.click(); }
+  });
   panel.addEventListener('input', function (e) {
     var t = e.target, d;
     if (S.step === 1) {
@@ -997,6 +1027,8 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
       if (t.id === 'f-st' || t.id === 'f-sr') { var dd = card(); dd.fx = F.set(dd.fx, t.id.slice(2), t.value); dd.pack = ''; save(); showPreview(); if (t.id === 'f-sr') ringTyped(); }
       if (t.id === 'songq') searchSongs(t.value);
     } else if (S.step === 3) {
+      if (t.id === 'ca-pass') { CAPASS = t.value; return; }
+      if (t.id === 'ca-name' || t.id === 'ca-email') { S.ca = S.ca || {}; S.ca[t.id.slice(3)] = t.value; save(); return; }
       if (t.id === 'f-qty') { S.qty = t.value.replace(/[^0-9]/g, '').slice(0, 2); qtyChanged(); }
       if (/^f-s(line1|line2|city|state|zip)$/.test(t.id)) { (S.ship = S.ship || {})[t.id.slice(3)] = t.value; save(); }
       if (t.id === 'f-cname') S.contact.name = t.value; if (t.id === 'f-cphone') S.contact.phone = t.value; if (t.id === 'f-cemail') S.contact.email = t.value; if (t.id === 'f-cnote') S.note = t.value;
@@ -1066,6 +1098,9 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'That didn\'t go through. Try again.'); }); })
         .then(function () { S.notified = ne.trim(); errMsg = ''; save(); render(); }, function (e) { b.disabled = false; errMsg = e.message; render(); });
     }
+    if (b.dataset.act === 'cartsave') return cartSave();
+    if (b.dataset.act === 'cartacct') return cartAccount(b);
+    if (b.dataset.act === 'cartmode') { S.cartMode = S.cartMode === 'login' ? '' : 'login'; errMsg = ''; save(); render(); var cx = document.getElementById('cartask'); if (cx) { cx.scrollIntoView({ block: 'center' }); var ci = cx.querySelector('input'); if (ci) ci.focus({ preventScroll: true }); } return; }
     if (b.dataset.act === 'teamedit') return go(1);
     if (b.dataset.act === 'free') { card().fx = F.free(card().fx); card().pack = ''; save(); render(); return; }
     if (b.dataset.act === 'plain') { card().fx = ''; card().pack = ''; errMsg = ''; stopTest(); save(); render(); refocus('[data-act="plain"]'); return; }   // everything in the style goes; the theme stays
@@ -1094,8 +1129,64 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     if (S.step < 3) return go(st[st.indexOf(S.step) + 1]);
     if (OWN) return saveOwn();
     if (TEAM) return saveTeam();
+    if (PAUSED() && CARTOK()) return cartSave();
     send();
   });
+  // ---- the cart: saved to their account to order later; the only way to finish while ordering is paused
+  var CAPASS = '', carting = false;   // the password they type stays in this variable, never in what's kept on the phone
+  function cartHtml() {
+    var h = PAUSED() ? '' : '<div class="savelater"><button class="btn line" type="button" data-act="cartsave">' + (S.cartId ? 'Update it in my cart' : 'Save to my cart for later') + '</button><p class="sub">Not ready to order? It waits in your account.</p></div>';
+    if (!S.cartAsk || ME) return h;
+    var login = S.cartMode === 'login', ca = S.ca || {};
+    return h + '<div class="box cartask" id="cartask"><h2 style="margin-top:0">' + (login ? 'Log in to save it' : 'Make your free account to save it') + '</h2>'
+      + '<p class="sub">Your card goes in your account\'s cart, so you can order it from any phone.' + (PAUSED() ? ' We\'ll email you when we open.' : '') + '</p>'
+      + (login ? '' : '<label for="ca-name">Your name</label><input type="text" id="ca-name" autocomplete="name" value="' + esc(ca.name != null ? ca.name : (S.contact || {}).name || '') + '">')
+      + '<label for="ca-email">Email</label><input type="email" id="ca-email" autocomplete="email" value="' + esc(ca.email != null ? ca.email : (S.contact || {}).email || '') + '">'
+      + '<label for="ca-pass">' + (login ? 'Password' : 'Make a password') + '</label><input type="password" id="ca-pass" autocomplete="' + (login ? 'current-password' : 'new-password') + '" value="' + esc(CAPASS) + '"' + (login ? '' : ' placeholder="At least 8 characters"') + '>'
+      + '<div class="acts" style="margin-top:14px"><button class="btn gold" type="button" data-act="cartacct">' + (login ? 'Log in and save' : 'Make my account and save') + '</button></div>'
+      + '<p class="sub" style="margin-top:10px">' + (login ? 'New here? <button class="inl" type="button" data-act="cartmode">Make an account</button>' : 'Have an account? <button class="inl" type="button" data-act="cartmode">Log in</button>') + '</p></div>';
+  }
+  function cartSave() {
+    var q = parseInt(S.qty, 10);
+    if (!(q >= 1 && q <= 99)) { errMsg = 'Choose how many, from 1 to 99.'; return render(); }
+    if (!ME) {
+      S.cartAsk = true; errMsg = ''; save(); render();
+      var bx = document.getElementById('cartask'); if (bx) { bx.scrollIntoView({ block: 'center' }); var fi = bx.querySelector('input'); if (fi) fi.focus({ preventScroll: true }); }
+      return;
+    }
+    if (carting) return; carting = true; next.disabled = true;
+    var st = JSON.parse(JSON.stringify(S)), d = card(), only = {};
+    ['step', 'cartAsk', 'cartMode', 'ca', 'cartId', 'cartSaved', 'ref', 'checkout', 'notified', 'backFor', 'codeErr', 'codeInfo'].forEach(function (k) { delete st[k]; });
+    only[S.type] = d; st.data = only;   // just this card, not the half-made ones of other kinds
+    var body = { id: S.cartId || undefined, type: S.type, name: String(d.name || '').trim(), payload: payload(), item: (itemNow() || {}).id || '', qty: q, state: st };
+    fetch('/api/account/cart', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (res) {
+        carting = false; next.disabled = false;
+        if (!res.ok) { if (res.status === 401) { ME = null; S.cartAsk = true; } errMsg = res.j.error || 'It didn\'t save. Try again in a minute.'; return render(); }
+        var keep = S.contact; S = { step: 4, type: '', data: {}, contact: keep, note: '', look: '', qty: 1, cartSaved: { open: !!res.j.open } }; save(); render(); window.scrollTo(0, 0);
+      })
+      .catch(function () { carting = false; next.disabled = false; errMsg = 'It didn\'t save: check your signal and try again. Your card is still here.'; render(); });
+  }
+  function cartAccount(b) {
+    var ca = S.ca || {}, login = S.cartMode === 'login', c = S.contact || {};
+    var nm = String(ca.name != null ? ca.name : c.name || '').trim(), em = String(ca.email != null ? ca.email : c.email || '').trim();
+    if (!login && !nm) { errMsg = 'Add your name.'; return render(); }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { errMsg = 'Enter your email, like you@example.com'; return render(); }
+    if (!CAPASS) { errMsg = login ? 'Enter your password.' : 'Make a password, at least 8 characters.'; return render(); }
+    var claims = []; try { claims = JSON.parse(localStorage.getItem('ew.claims') || '[]'); if (!Array.isArray(claims)) claims = []; } catch (e) { }
+    b.disabled = true;
+    fetch(login ? '/api/account/login' : '/api/account/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify(login ? { email: em, password: CAPASS, claims: claims } : { name: nm, email: em, phone: c.phone || '', password: CAPASS, claims: claims }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { b.disabled = false; if (res.status === 409) S.cartMode = 'login'; errMsg = res.j.error || 'That didn\'t work. Try again.'; return render(); }
+        ME = res.j.me; CAPASS = ''; S.cartAsk = false; S.ca = null;
+        if (!String(c.name || '').trim()) c.name = ME.name; if (!String(c.email || '').trim()) c.email = ME.email;
+        errMsg = ''; cartSave();
+      })
+      .catch(function () { b.disabled = false; errMsg = 'That didn\'t go through: check your signal and try again.'; render(); });
+  }
   var sending = false;
   function send() {
     if (PAUSED() || SOLDOUT()) return render();
@@ -1111,6 +1202,7 @@ html, body { overflow-x: clip; }   /* a step sliding in never widens the page (p
     }
     var d = card(), body = { type: S.type, name: String(d.name || '').trim(), payload: payload(), contact: { name: c.name, phone: c.phone, email: c.email }, note: S.note, wantsPhoto: !!d.wantsPhoto, item: (itemNow() || {}).id || '', qty: q, cover: coverNow() || '', faces: itemId() === 'stand' ? facesNow() : undefined, useCredit: USEFREE(), forWhom: S.forWhom === 'gift' ? 'gift' : 'me', code: S.codeInfo ? S.code : '', website: (document.getElementById('f-website') || {}).value || '', ship: SITE.shipping && S.getIt === 'ship' ? S.ship : undefined };
     if (LOCAL) body.local = LOCAL;
+    if (S.cartId) body.cartId = S.cartId;   // from their cart: sending it takes it out
     fetch('/api/requests', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {

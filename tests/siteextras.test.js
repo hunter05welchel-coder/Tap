@@ -19,15 +19,15 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
   await d.waitForSelector('[data-acc="ordering"]'); await d.click('[data-acc="ordering"]'); await d.click('[data-ordering="off"]');
   await d.waitForFunction(() => /Ordering is paused/.test(document.getElementById('toast').textContent));
   assert.strictEqual((await call('GET', '/api/site')).data.ordering, false);
-  // the builder: they can build, the last step says it's paused, Send is off, and they can ask to be emailed
+  // the builder: they can build, the last step says it's paused and ends in Save to my cart (cart.test.js has the rest)
   const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, extraHTTPHeaders: { 'cf-connecting-ip': '10.12.0.1' } })).newPage(); watch(p);
   await p.goto(BASE + '/build/?type=p&item=pettag'); await p.fill('#f-name', 'Rex'); await p.fill('#f-phone', '555 010 1000');
   while (!(await p.locator('#f-cname').count())) { await p.click('#next'); await p.waitForTimeout(150); }
   await p.waitForSelector('.note.paused');
-  assert.match(await p.innerText('.note.paused'), /We're not taking orders right now\. Your design is saved on this phone/);
-  assert.strictEqual(await p.textContent('#next'), 'Ordering is paused'); assert.ok(await p.isDisabled('#next'));
-  await p.fill('#f-notify', 'ann@example.com'); await p.click('[data-act="notify"]');
-  await p.waitForFunction(() => /We'll email ann@example\.com when ordering opens/.test(document.getElementById('panel').innerText));
+  assert.match(await p.innerText('.note.paused'), /We're not taking orders yet\. Finish your card, then save it to your cart/);
+  assert.strictEqual(await p.textContent('#next'), 'Save to my cart'); assert.ok(!(await p.isDisabled('#next')), 'saving to the cart is how it ends while paused');
+  assert.strictEqual(await p.locator('#f-notify').count(), 0, 'no email-only sign-up in the builder now');
+  assert.strictEqual((await call('POST', '/api/notify', { kind: 'ordering', email: 'ann@example.com' }, null, null, '10.12.0.1')).status, 200);   // the waiting list still works
   // the server refuses orders while paused
   const r = await call('POST', '/api/requests', { type: 'p', name: 'Rex', payload: K.encode('p', { name: 'Rex', phone: '5550101000' }), item: 'pettag', contact: { name: 'Ann', phone: '555 010 1000' } }, null, null, '10.12.0.2');
   assert.deepStrictEqual([r.status, r.data.paused], [503, true]);

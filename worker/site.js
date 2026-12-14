@@ -477,11 +477,14 @@ export function siteMixin(h) {
       return { count: live.size, pages: Object.entries(pages).map(([page, n]) => ({ page, n })).sort((a, b) => b.n - a.n) };
     },
     // Emails to everyone who asked to hear about something (ordering opening, a product back in stock), once each.
-    async tellWaiting(kind, subject, text) {
+    async tellWaiting(kind, subject, text, skip) {   // skip: emails already told another way (their cart)
       const list = this.rows('SELECT id, email FROM notify WHERE kind = ? AND sent_at IS NULL ORDER BY id LIMIT 500', kind);
       if (!list.length || !this.mailOn()) return 0;
       let n = 0;
-      for (const x of list) { if (await this.mail(x.email, subject, text)) { this.sql.exec('UPDATE notify SET sent_at = ? WHERE id = ?', Date.now(), x.id); n++; } }
+      for (const x of list) {
+        if (skip && skip.includes(String(x.email).toLowerCase())) { this.sql.exec('UPDATE notify SET sent_at = ? WHERE id = ?', Date.now(), x.id); continue; }
+        if (await this.mail(x.email, subject, text)) { this.sql.exec('UPDATE notify SET sent_at = ? WHERE id = ?', Date.now(), x.id); n++; }
+      }
       return n;
     },
 
@@ -968,7 +971,7 @@ export function siteMixin(h) {
       }
       if (method === 'GET' && path === '/api/live') {
         const back = {}; for (const r of this.rows("SELECT kind, COUNT(*) AS n FROM notify WHERE kind LIKE 'stock:%' AND sent_at IS NULL GROUP BY kind")) back[r.kind.slice(6)] = r.n;
-        return J(Object.assign(this.liveNow(), { waiting: (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n, back }));
+        return J(Object.assign(this.liveNow(), { waiting: (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n, carts: (this.row('SELECT COUNT(DISTINCT customer) AS n FROM carts') || {}).n, back }));
       }
       // ---- sold out: a product shows but can't be ordered; switching it back emails everyone who asked
       m = /^\/api\/products\/([a-z0-9-]{1,30})\/out$/.exec(path);
@@ -994,8 +997,10 @@ export function siteMixin(h) {
         let told = 0;
         if (on && !was) {
           const site = this.env.SITE || 'https://etchwelltap.com';
-          told = (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n;
-          this.later(this.tellWaiting('ordering', 'Etchwell is taking orders again', 'Hi,\n\nYou asked us to tell you when ordering opened again. It has.\n\nYour design is saved on the phone you made it on. Open ' + site + '/build/ there to send it.\n\nEtchwell'));
+          this.putSetting('orderingOpenedAt', Date.now());   // the "we're open" note in accounts with something in their cart
+          const carts = this.rows('SELECT k.customer FROM carts k JOIN customers c ON c.id = k.customer GROUP BY k.customer HAVING MAX(k.updated_at) > COALESCE(MAX(c.cart_told_at), 0)').length;
+          told = (this.row("SELECT COUNT(*) AS n FROM notify WHERE kind = 'ordering' AND sent_at IS NULL") || {}).n + carts;
+          this.later(this.tellCarts().then(skip => this.tellWaiting('ordering', 'Etchwell is taking orders again', 'Hi,\n\nYou asked us to tell you when ordering opened again. It has.\n\nYour design is saved on the phone you made it on. Open ' + site + '/build/ there to send it.\n\nEtchwell', skip)));
         }
         if (on !== was) this.log(me.id, 'settings', on ? 'Opened ordering again' + (told ? ' and emailed ' + told + (told === 1 ? ' person' : ' people') + ' waiting' : '') : 'Paused ordering');
         return J({ ordering: on, told });

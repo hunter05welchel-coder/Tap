@@ -115,7 +115,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // a free card with a note
   await p.fill('#gc-note', 'Happy birthday'); await p.click('[data-form="givecredit"] [type=submit]');
   await p.waitForFunction(() => /Free card, not used yet[\s\S]*Happy birthday/.test(document.getElementById('detail').innerText));
-  await p.locator('[data-form="givecredit"]').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/wr/free-dev.png' });
+  await p.evaluate(() => { const f = document.querySelector('[data-form="givecredit"]'); if (f) f.scrollIntoView({ block: 'nearest' }); }); await p.screenshot({ path: '/tmp/wr/free-dev.png' });   // the page can redraw mid-scroll, so no element handle
   // one kind of free card: every style is included on every tag, so there's no separate "with Plus" one
   assert.strictEqual(await p.locator('[data-form="givecredit"] [name=plus][value="1"]').count(), 0);
   assert.match(await p.locator('[data-form="givecredit"]').innerText(), /with every style included/);

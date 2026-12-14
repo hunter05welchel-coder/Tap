@@ -362,6 +362,8 @@ export const accountMixin = {
     if (!me) return F(401, 'Log in to see your account.');
     const own = await this.ownCardApi(me, request, url, path, method);   // stock tags and their own pages (stock.js)
     if (own) return own;
+    const cart = await this.cartApi(me, request, path, method);   // builds saved to order later (cart.js)
+    if (cart) return cart;
     if (method === 'POST' && path === '/api/account/logout') {
       const m2 = new RegExp('(?:^|;\\s*)' + COOKIE + '=(es_[A-Z0-9]{32})').exec(request.headers.get('cookie') || '');
       if (m2) this.sql.exec('DELETE FROM csessions WHERE token_hash = ?', await sha256(m2[1]));
@@ -548,7 +550,7 @@ export const accountMixin = {
     const credits = this.rows('SELECT id, note, created_at, with_plus FROM credits WHERE customer = ? AND used_at IS NULL ORDER BY id', me.id).map(x => ({ id: x.id, note: x.note, createdAt: x.created_at, plus: !!x.with_plus }));
     const codes = { referral: { code: this.referralCode(me.id), off: this.referralOff(), friends: (this.row("SELECT COUNT(*) AS n FROM code_uses u JOIN codes c ON c.code = u.code WHERE c.kind = 'referral' AND c.customer = ? AND u.rewarded_at IS NOT NULL", me.id) || {}).n },
       rewards: this.rows("SELECT * FROM codes WHERE kind = 'reward' AND customer = ? ORDER BY created_at DESC", me.id).map(x => ({ code: x.code, off: x.off_cents, used: x.uses >= (x.uses_max || 1), note: x.note, at: x.created_at })) };
-    return { me: this.customerOut(me), credits, gifts: this.giftsFor(me.id), saved: this.savedOut(me.id), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id), messages: this.accountMessages(me), teams: this.rows("SELECT * FROM teams WHERE buyer = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 20", me.id).map(t => this.teamOut(t, true)) };
+    return { me: this.customerOut(me), credits, gifts: this.giftsFor(me.id), saved: this.savedOut(me.id), cart: this.cartFor(me.id), cartNote: this.cartNote(me), open: this.ordering(), mail: this.mailOn(), phones: (this.row('SELECT COUNT(*) AS n FROM pushsubs WHERE customer = ?', me.id) || {}).n, tags, orders, plans, codes, review: this.reviewMine(me.id), messages: this.accountMessages(me), teams: this.rows("SELECT * FROM teams WHERE buyer = ? AND status != 'cancelled' ORDER BY id DESC LIMIT 20", me.id).map(t => this.teamOut(t, true)) };
   },
 
   // ---- for the shop's dev side (signed in with a staff key)

@@ -376,6 +376,9 @@ body.demo-top #app { margin-top: 46px; }
   var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc', 'fx'];
   var FX = window.EtchwellFlair, PV = /[?&]pv=1(&|$)/.test(location.search);   // pv: the live preview inside the card builder
   var STILL = PV && /[?&]still=1(&|$)/.test(location.search);   // still: the small previews in someone's account, no moving effects
+  // In a preview nothing leaves the page: a link (Etchwell's included) would open the site inside the little phone, a mirror
+  // of a mirror. Buttons that work on the page itself (Open it, the counter's faces, tip amounts) still work.
+  if (PV) document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href]'); if (a) e.preventDefault(); }, true);
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold', k: 'cute', h: 'creepy', n: 'neon', a: 'arcade', g: 'galaxy', y: 'y2k' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [

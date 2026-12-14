@@ -8,6 +8,7 @@ import { accountMixin } from './accounts.js';   // customer accounts, tap stats 
 import { stockMixin } from './stock.js';
 import { siteMixin } from './site.js';
 import { mcpMixin, INTERNAL } from './mcp.js';   // the Etchwell connector for Claude: sign-in, and tools over this same API
+import { cartMixin } from './cart.js';   // card builds saved to an account's cart, to order later
 import { storeMixin, lineTotal } from './store.js';   // the online store: card checkout, Florida tax, stock from Tagsmith, local orders   // the website's extras run from the dev side: ordering switch, announcement, Q&A, codes, Stripe...   // stock tags set up by the customer, and customers changing their own pages
 const FLAIR = globalThis.EtchwellFlair;
 
@@ -212,6 +213,7 @@ export class Store extends DurableObject {
     this.initStock();
     this.initSite();
     this.initStore();
+    this.initCart();
     this.initMcp();
     try { this.sql.exec('ALTER TABLE customers ADD COLUMN review_asked_at INTEGER'); } catch (e) { /* already there: asked once for a review */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
@@ -285,6 +287,7 @@ export class Store extends DurableObject {
     const now = Date.now();
     this.sql.exec('INSERT INTO requests (type, name, payload, contact_name, contact_phone, contact_email, note, wants_photo, created_at, sender, status, item, qty, customer, for_whom, claim, price, cover, free) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', d.type, d.name, d.payload, d.cname, d.phone, d.email, d.note, d.wantsPhoto ? 1 : 0, now, d.sender, 'new', d.item, d.qty, d.customer, d.forWhom, d.claimHash, d.quoted, d.cover, d.founder ? 1 : 0);
     const id = (this.row('SELECT last_insert_rowid() AS id') || {}).id;
+    if (d.cartId && d.customer) this.sql.exec('DELETE FROM carts WHERE id = ? AND customer = ?', d.cartId, d.customer);   // ordered from their cart: it leaves the cart
     if (d.shipTo) this.sql.exec('UPDATE requests SET ship_to = ?, ship_cents = ? WHERE id = ?', d.shipTo, d.shipCents, id);
     if (d.chk) this.useCode(d.chk, id, { customer: d.customer, email: d.email, phone: d.phone });
     if (d.bulk) this.sql.exec('UPDATE requests SET bulk_off = ? WHERE id = ?', d.bulk, id);
@@ -471,7 +474,7 @@ export class Store extends DurableObject {
           return json(Object.assign({ ref: 'R-' + String(dupe.id).padStart(4, '0'), account: !!dupe.customer, again: true }, dupe.credit ? { freeCard: true } : {}, due ? { due } : {}, dupe.customer || who.customer ? {} : { claim: who.claim }), 200);
         }
         const founder = !!who.customer && who.customer === this.ownerAccount();   // the owner, signed in to his own account: his cards are free
-        if (!founder && !this.ordering()) return json({ error: 'We\'re not taking orders right now. Your design is saved on this page: leave your email and we\'ll tell you when ordering opens.', paused: true }, 503);
+        if (!founder && !this.ordering()) return json({ error: 'We\'re not taking orders right now. Save your card to your cart and we\'ll tell you the moment we open.', paused: true }, 503);
         const prod = item ? this.settings().products.find(x => x.id === item) : null, quoted = prod ? (founder ? 0 : prod.now) : null;
         if (prod && prod.out && !founder) return json({ error: prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: true }, 409);
         // a local order: sent from the private link we give after approving their ask; they pay cash or Cash App when we bring it
@@ -507,7 +510,7 @@ export class Store extends DurableObject {
           else if (bulk && chk.off <= bulk * qty) { chk = null; codeSkipped = true; }
           else if (bulk) bulk = 0;
         }
-        const d = { type, name, payload, cname, phone, email, note, wantsPhoto: !!body.wantsPhoto, sender, item, qty, customer: who.customer || (match && match.id) || null, forWhom: who.forWhom, claimHash: who.customer || match ? null : who.claimHash,
+        const d = { type, name, payload, cname, phone, email, note, wantsPhoto: !!body.wantsPhoto, sender, item, qty, cartId: Number(body.cartId) || 0, customer: who.customer || (match && match.id) || null, forWhom: who.forWhom, claimHash: who.customer || match ? null : who.claimHash,
           quoted, cover, faces, founder, styled, shipTo, shipCents, chk, bulk, credit: credit ? { id: credit.id, with_plus: credit.with_plus } : null, local: localAsk ? localAsk.id : null };
         // Florida tax on a tag, when we're registered: worked out the same way whichever way they pay
         if (this.taxOn() && !founder && item && !NOT_FREE.has(item)) d.tax = this.storeTotal(d).tax;
@@ -966,4 +969,5 @@ Object.assign(Store.prototype, accountMixin);
 Object.assign(Store.prototype, mcpMixin);
 Object.assign(Store.prototype, siteMixin({ safeUrl, randomCode, isPlus, coverFor, bulkOffFor, TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
 Object.assign(Store.prototype, storeMixin({ randomCode, NOT_FREE, bulkOffFor }));
+Object.assign(Store.prototype, cartMixin({ TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
 Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));
