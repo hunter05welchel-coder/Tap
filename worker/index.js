@@ -51,6 +51,14 @@ function livePrice(p, now) { return onSale(p, now) ? p.sale : p.price; }
 const dollars = c => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 // Printed covers for card-shaped products (c/covers.js has the same ids, names and defaults).
 const COVER_GROUPS = { card: ['onyx', 'ivory', 'slate', 'sunset'], shop: ['counter', 'cafe', 'neonsign'], emergency: ['alert', 'hivis', 'discreet'], fun: ['holo', 'donttap', 'synth'] };
+// A counter stand says Review?, Menu? or Wi-Fi? above "Tap here": one face per stand, and each stand's tag opens with that
+// thing first. A set starts as one of each.
+const FACES = ['review', 'menu', 'wifi'], FACE_NAMES = { review: 'Review?', menu: 'Menu?', wifi: 'Wi-Fi?' };
+function facesFor(item, qty, wanted) {
+  if (item !== 'stand') return '';
+  const w = Array.isArray(wanted) ? wanted : [];
+  return Array.from({ length: Math.max(1, Math.min(qty || 1, 200)) }, (_, i) => FACES.includes(w[i]) ? w[i] : FACES[i % 3]).join(',');
+}
 const COVER_NAMES = { founder: 'Founder', onyx: 'Onyx', ivory: 'Ivory', slate: 'Slate', sunset: 'Sunset', counter: 'Counter', cafe: 'Café', neonsign: 'Neon sign', alert: 'Alert red', hivis: 'High-vis', discreet: 'Discreet', holo: 'Holographic', donttap: 'Do not tap', synth: 'Synthwave' };
 const COVER_DEFAULT = { b: 'onyx', s: 'sunset', r: 'counter', m: 'alert', u: 'holo' }, COVER_TYPE = { b: 'card', s: 'card', r: 'shop', m: 'emergency', u: 'fun' }, CARDS_PER = { card: 1, counterset: 5, lifeline: 1 };
 const COVER_STATUS = ['', 'ordered', 'arrived', 'on'];
@@ -197,7 +205,7 @@ export class Store extends DurableObject {
     for (const col of ['delivered_at INTEGER', 'delivered_how TEXT']) try { this.sql.exec('ALTER TABLE sales ADD COLUMN ' + col); } catch (e) { /* already there: when (and how) it reached the customer */ }
     // every morning: the owner's summary, and review asks a few days after delivery
     ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(nextMorning(Date.now())); });
-    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+    for (const col of ["item TEXT NOT NULL DEFAULT ''", 'qty INTEGER NOT NULL DEFAULT 1', 'price INTEGER', 'free INTEGER NOT NULL DEFAULT 0', 'credit INTEGER', 'credit_off INTEGER', 'credit_plus INTEGER NOT NULL DEFAULT 0', 'cover TEXT', "cover_status TEXT NOT NULL DEFAULT ''", 'cover_cost INTEGER', 'cover_at INTEGER', "faces TEXT NOT NULL DEFAULT ''"]) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
     this.sql.exec("UPDATE requests SET cover = 'sunset' WHERE cover = 'aurora'");   // the Aurora sticker is called Sunset now
     this.initAccounts();
     this.initStock();
@@ -280,6 +288,7 @@ export class Store extends DurableObject {
     if (d.tax) this.sql.exec('UPDATE requests SET tax_cents = ? WHERE id = ?', d.tax, id);
     if (d.local) this.sql.exec('UPDATE requests SET local = ? WHERE id = ?', d.local, id);
     if (d.store) this.sql.exec('UPDATE requests SET store = 1 WHERE id = ?', id);
+    if (d.faces) this.sql.exec('UPDATE requests SET faces = ? WHERE id = ?', d.faces, id);
     const paidByGift = !d.paid && !!(d.chk && d.chk.kind === 'gift' && !d.founder && d.quoted && (d.qty === 1 || d.item === 'card') && !this.orderDue(this.row('SELECT * FROM requests WHERE id = ?', id)));
     if (paidByGift) this.paidSale(this.row('SELECT * FROM requests WHERE id = ?', id), 0, 'gift-' + id, 'Paid with a gift card (' + d.chk.code + ')', 'gift');
     if (d.credit) {
@@ -344,6 +353,7 @@ export class Store extends DurableObject {
     const by = r.status_by ? (this.row('SELECT name FROM people WHERE id = ?', r.status_by) || {}).name || '' : '';
     return { id: r.id, ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, contact: { name: r.contact_name, phone: r.contact_phone, email: r.contact_email }, note: r.note, wantsPhoto: !!r.wants_photo, createdAt: r.created_at, status: r.status, statusAt: r.status_at, statusBy: by, cardCode: r.card_code || '', item: r.item || '', itemName: r.item ? this.productName(r.item) : '', qty: r.qty || 1, plus: isPlus(r.type, r.payload),
       account: this.requestCustomer(r), forWhom: r.for_whom || 'me', price: r.price == null ? null : r.price, free: !!r.free, creditOff: r.credit_off || 0, code: r.code || '', codeOff: r.code_off || 0, bulkOff: r.bulk_off || 0, freePlus: !!r.credit_plus, toApply: ['change', 'plus'].includes(r.item) && !!r.card_code && r.price != null && r.status !== 'done' && !!this.row('SELECT code FROM cards WHERE code = ?', r.card_code),
+      faces: r.faces ? r.faces.split(',') : [], facesText: r.faces ? r.faces.split(',').map(x => FACE_NAMES[x] || x).join(', ') : '',
       cover: r.cover || '', coverName: r.cover ? COVER_NAMES[r.cover] || r.cover : '', covers: r.cover ? (r.qty || 1) * (CARDS_PER[r.item] || 1) : 0, coverStatus: r.cover_status || '', coverCost: r.cover_cost == null ? null : r.cover_cost, coverAt: r.cover_at || null,
       ship: r.ship_to ? (a => ({ to: a, cents: r.ship_cents || 0, shippedAt: r.shipped_at || null, carrier: r.carrier || '', tracking: r.tracking || '', trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null,
       paidClaim: r.paid_claim_at ? { at: r.paid_claim_at, method: r.paid_claim_method || 'cashapp' } : null,
@@ -437,6 +447,7 @@ export class Store extends DurableObject {
         if (!cname) return fail(400, 'Add your name so we know who to ask for.');
         const item = str(body.item, 30), qty = body.qty === undefined ? 1 : Number(body.qty);
         if (item && !this.settings().products.some(x => x.id === item && !x.hidden)) return fail(400, 'Choose what you would like to order.');
+        if (item === 'stand' && type !== 'r') return fail(400, 'Counter stands open a shop page (reviews, menu, Wi-Fi). Pick Shop as the kind of page to order one.');   // every face asks about one of those
         if (!(Number.isInteger(qty) && qty >= 1 && qty <= 99)) return fail(400, 'Choose how many, from 1 to 99.');
         if (phone.replace(/[^0-9]/g, '').length < 7 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(400, 'Add a phone number or email so we can reach you.');
         // A few requests an hour from one connection, and a cap a day, so nobody can flood the inbox.
@@ -469,6 +480,7 @@ export class Store extends DurableObject {
           if (left < qty) return json({ error: left ? 'Only ' + left + ' left right now. Choose ' + left + ' or fewer.' : prod.name + ' is sold out right now. Leave your email and we\'ll tell you when it\'s back, or pick something else.', soldOut: !left, left }, 409);
         }
         const cover = coverFor(type, item, type === 'u' ? funFields(payload).on : '', str(body.cover, 20), founder);
+        const faces = facesFor(item, qty, body.faces);
         const styled = isPlus(type, payload);
         // shipped to them (only when shipping is switched on): the address, and the shipping price
         let shipTo = null, shipCents = null;
@@ -492,7 +504,7 @@ export class Store extends DurableObject {
           else if (bulk) bulk = 0;
         }
         const d = { type, name, payload, cname, phone, email, note, wantsPhoto: !!body.wantsPhoto, sender, item, qty, customer: who.customer || (match && match.id) || null, forWhom: who.forWhom, claimHash: who.customer || match ? null : who.claimHash,
-          quoted, cover, founder, styled, shipTo, shipCents, chk, bulk, credit: credit ? { id: credit.id, with_plus: credit.with_plus } : null, local: localAsk ? localAsk.id : null };
+          quoted, cover, faces, founder, styled, shipTo, shipCents, chk, bulk, credit: credit ? { id: credit.id, with_plus: credit.with_plus } : null, local: localAsk ? localAsk.id : null };
         // Florida tax on a tag, when we're registered: worked out the same way whichever way they pay
         if (this.taxOn() && !founder && item && !NOT_FREE.has(item)) d.tax = this.storeTotal(d).tax;
         // the online store, switched on: card orders are paid at checkout, and only reach us once they're paid
@@ -685,7 +697,7 @@ export class Store extends DurableObject {
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
         if (code && r.item !== 'change' && r.item !== 'plus') this.saleGetsCard(r.id, code);   // paid before it was made (online, or confirmed): that sale now has its tag
         if (code && !['change', 'plus'].includes(r.item)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // every style is included
-        if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
+        if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', (r.ship_to ? 'It\'s made and tested. We\'ll let you know when it ships.' : 'It\'s made and tested. We\'ll be in touch to get it to you.'), '/account/');
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });
       }

@@ -154,6 +154,19 @@ if (require.main === module) (async () => {
   assert.strictEqual((await call('GET', '/api/card/' + made.code)).data.payload, rexFancy);
   r = await call('POST', '/api/account/cards/' + made.code + '/request', { kind: 'plus', name: 'Rex', payload: rexFancy }, null, lee.cookie);
   assert.deepStrictEqual([r.status, /Every style is included/.test(r.data.error)], [400, true]);
+  // the Shop plan: changes to shop tags (stands, stickers, shop cards) whenever they like; their other tags keep the usual rules
+  const cafe = (await call('POST', '/api/cards', { type: 'r', name: 'Lee Cafe', payload: '~r~Lee_Cafe~~g.page/lee' }, owner)).data.card;
+  await call('POST', '/api/cards/' + cafe.code + '/owner', { customer: leeId, role: 'owner' }, owner);
+  if ((await call('POST', '/api/test/age', { code: cafe.code, days: 40 })).status !== 404) {
+    await call('POST', '/api/test/age', { code: made.code, days: 40 });
+    const why = async code => (await call('GET', '/api/account/cards/' + code, null, null, lee.cookie)).data.card.rules.why;
+    assert.strictEqual(await why(cafe.code), 'late');
+    await call('POST', '/api/customers/' + leeId + '/plans', { kind: 'shop', months: 12 }, owner);
+    assert.strictEqual(await why(cafe.code), 'shop');
+    r = await call('PUT', '/api/account/cards/' + cafe.code, { name: 'Lee Cafe', payload: '~r~Lee_Cafe~New_menu~g.page/lee' }, null, lee.cookie); assert.deepStrictEqual([r.status, r.data.was], [200, 'shop']);
+    assert.strictEqual(await why(made.code), 'late', 'a pet tag isn\'t a shop tag');
+    console.log('shop plan ok');
+  }
   // a shared tag can't be changed by the person it's shared with
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: (await call('GET', '/api/account/me', null, null, kim.cookie)).data.me.id, role: 'shared' }, owner);
   assert.strictEqual((await call('GET', '/api/account/cards/' + made.code, null, null, kim.cookie)).status, 404);

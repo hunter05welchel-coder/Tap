@@ -172,6 +172,7 @@ export function stockMixin(h) {
       if (!c.payload) return Object.assign(base, { free: true, why: 'setup' });
       if (now - start < DAY) return Object.assign(base, { free: true, why: 'firstday', until: start + DAY });
       if (plusPlan) return Object.assign(base, { free: true, why: 'plus' });
+      if (c.type === 'r' && this.activePlan(customerId, 'shop')) return Object.assign(base, { free: true, why: 'shop' });   // the Shop plan: every shop tag, changed whenever they like
       if (!c.free_change_at && now - start < 30 * DAY) return Object.assign(base, { free: true, why: 'freechange', until: start + 30 * DAY });
       return Object.assign(base, { free: false, why: c.free_change_at ? 'used' : 'late' });
     },

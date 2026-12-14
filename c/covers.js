@@ -15,7 +15,7 @@
     onyx: 'Black with fine gold lines', ivory: 'Warm ivory, black ink', slate: 'Brushed slate and silver', sunset: 'Bright and social',
     counter: 'Bold, easy to spot on a counter', cafe: 'Warm and friendly', neonsign: 'A neon sign look',
     alert: 'Red and white, seen in a second', hivis: 'High-visibility yellow', discreet: 'Dark, with a red edge',
-    holo: 'Holographic colours', donttap: 'Reverse psychology', synth: 'Retro neon'
+    holo: 'Holographic colors', donttap: 'Reverse psychology', synth: 'Retro neon'
   };
   // the cover a card gets when nobody picks one
   var DEFAULT = { b: 'onyx', s: 'sunset', r: 'counter', m: 'alert', u: 'holo' };

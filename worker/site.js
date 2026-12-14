@@ -9,16 +9,19 @@ const sha256 = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-
 
 // What the Q&A starts with: what the site already says, as questions. [topic, question, answer, product]
 // what each kind can be ordered as (the same list as build/kinds.js)
-const KIND_ITEMS = { b: ['card', 'bizfob', 'sticker', 'stand'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
+const KIND_ITEMS = { b: ['card', 'bizfob', 'sticker'], s: ['card', 'socialband', 'sticker'], r: ['counterset', 'card', 'sticker', 'stand'], m: ['lifeline', 'bracelet'], p: ['pettag'], f: ['iffound'], t: ['tipband'], g: ['gift'], u: ['fun'] };
 const REVIEW_CARD = { b: 'Business card', s: 'Social card', r: 'Shop card' };
-export const PAY_CASH = 'Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
-export const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.';
+export const PAY_CASH = 'Cash, or Cash App to $sadrider07. You pay once we\'ve confirmed your order, and we start making it when it\'s paid.';
+export const PAY_CARD = 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or with Cash App to $sadrider07. You pay once we\'ve confirmed your order, and we start making it when it\'s paid.';
+// earlier wordings of answers we've since made clearer: a row still saying one of these was never edited by hand
+const PAY_WAS = ['Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.', 'By card online (Apple Pay, Google Pay and Cash App Pay work there too), in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in.'];
+const CHANGE_WAS = 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don\'t count.';
 const FAQ_START = [
   ['Ordering and paying', 'How do I pay?', PAY_CASH],
   ['Ordering and paying', 'Can I get a refund?', 'Changed your mind before we\'ve made it? You get all of your money back. Once it\'s made it\'s yours alone, so it can\'t be refunded, unless it\'s faulty.'],
   ['Ordering and paying', 'I bought one in person. How do I set it up?', 'Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.'],
   ['Your tag', 'What if it stops working?', 'If it stops working within a year, we replace it free.'],
-  ['Your tag', 'Can I change my details later?', 'Yes, from your account, any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don\'t count.'],
+  ['Your tag', 'Can I change my details later?', 'Yes, from your account, any time. Changes are free for a day after you set it up, and one more is free in its first 30 days. After that each change is $5, or free with Etchwell Unlimited (or, for shop tags, the Shop plan).'],
   ['Your tag', 'Who can see my page?', 'Anyone you tap or share the link with can see what\'s on your page, so only include what you\'re happy to hand out.'],
   ['Your tag', 'Which phones does it work with?', 'iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.'],
   ['Looks', 'What can I pick for the look?', 'Everything you see when you build it: themes, layouts, photo looks, button styles, banners (moving ones and your own photo too), frames, type for your name, a status line or ring, nameplates, a logo, opening effects and a song that plays when your page opens. Every style is included on every tag.'],
@@ -75,6 +78,10 @@ export function siteMixin(h) {
       for (const was of ['Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus is $5 once per tag, stays on that tag for good, and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.', 'Themes, layouts, photo looks, button styles, colour banners, frames, type for your name, a status line, a logo and a few opening effects are free. Profile Plus comes free with every new tag (for a tag you already have, it\'s $5 once and stays for good) and adds moving banners, your own banner photo, the poster layout, metal and stone frames, a status ring, nameplates, the bigger effects, and a song that plays when your page opens.'])
         this.sql.exec('UPDATE faqs SET q = ?, a = ?, updated_at = ? WHERE q = ? AND a = ?', 'What can I pick for the look?', 'Everything you see when you build it: themes, layouts, photo looks, button styles, banners (moving ones and your own photo too), frames, type for your name, a status line or ring, nameplates, a logo, opening effects and a song that plays when your page opens. Every style is included on every tag.', Date.now(), 'What\'s free, and what\'s Profile Plus?', was);
       for (const was of ['No. Profile Plus is $5 once per tag and stays on that tag for good, with or without a plan.', 'It doesn\'t need to: every new tag comes with Profile Plus. For an older tag without it, it\'s $5 once and stays on that tag for good, with or without a plan.']) this.sql.exec('DELETE FROM faqs WHERE q = ? AND a = ?', 'Does a plan include Profile Plus?', was);
+      // clearer wording for two starting answers, only where they haven't been edited
+      this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', PAY_CASH, Date.now(), 'How do I pay?', PAY_WAS[0]);
+      this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', PAY_CARD, Date.now(), 'How do I pay?', PAY_WAS[1]);
+      this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', FAQ_START.find(x => x[1] === 'Can I change my details later?')[2], Date.now(), 'Can I change my details later?', CHANGE_WAS);
       // once card payments are switched on, the starting "How do I pay?" answer says so (only if it hasn't been edited)
       if (this.payOnline() && !this.setting('faqPayCard', false)) {
         this.sql.exec('UPDATE faqs SET a = ?, updated_at = ? WHERE q = ? AND a = ?', PAY_CARD, Date.now(), 'How do I pay?', FAQ_START[0][2]);

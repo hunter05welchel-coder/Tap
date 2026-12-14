@@ -50,7 +50,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next');   // to save
   await p.waitForFunction(() => /Ready to go live/.test(document.getElementById('panel').innerText));
   const saveFirst = await p.innerText('#panel');
-  assert.match(saveFirst, /You can keep changing it for the rest of today/);
+  assert.match(saveFirst, /You can keep changing it for a day after you set it up/);
   assert.ok(!/\$\d|paid|Cash App|free/i.test(saveFirst.replace(/Your card.s page is public[^\n]*/, '')), 'nothing about paying when setting it up: ' + saveFirst);
   assert.strictEqual(await p.textContent('#next'), 'Save and go live');
   await p.screenshot({ path: '/tmp/wr/stock-save.png' });

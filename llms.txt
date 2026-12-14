@@ -1,16 +1,16 @@
 # Etchwell
 
-> Etchwell makes cards, tags, bands and counter stands with an NFC chip inside. Someone holds their phone to one and a page opens: a person's contact details and socials, a pet's info for whoever finds it, or a shop's reviews, menu or Wi-Fi. No app is needed, on iPhone or Android. Based in Daytona Beach, Florida.
+> Etchwell makes cards, tags, bands and counter stands with an NFC chip inside. Someone holds their phone to one and a page opens: a person's contact details and socials, a pet's info for whoever finds it, or a shop's reviews, menu or Wi-Fi. No app is needed on iPhones from the XS on or on most Android phones. Based in Daytona Beach, Florida.
 
 ## Products
-- [The Card](https://etchwelltap.com/shop/#card): a business or social card. Contact details, every social and a Save contact button on one page. $25. Team deal: $3 off each at 5 or more, $5 off each at 10 or more.
-- [Pet tag](https://etchwelltap.com/shop/#pettag): whoever finds the pet taps it; the owner gets an alert, and a map if the finder shares where they are. $15.
-- [Counter stand](https://etchwelltap.com/shop/#stand): opens a shop's reviews, menu or Wi-Fi with one tap. $20.
+- [The Card](https://etchwelltap.com/shop/#card): a business or social card. Contact details, every social and a Save contact button on one page. $25. Five or more of the same card are $15 each. Team orders (everyone their own card): $3 off each at 5 or more, $5 off each at 10 or more.
+- [Pet tag](https://etchwelltap.com/shop/#pettag): whoever finds the pet taps it and can call or text the owner. With an Etchwell account, the owner gets an alert, and a map if the finder shares where they are. $15.
+- [Counter stand](https://etchwelltap.com/shop/#stand): a low black stand whose face asks Review?, Menu? or Wi-Fi?, and opens the shop's page with that first. $20, or three for $50.
 - [All products and prices](https://etchwelltap.com/shop/)
 
 ## Ordering
-- [Build your card](https://etchwelltap.com/build/): fill in what goes on it, pick a look, see it before ordering.
+- [Build your card](https://etchwelltap.com/build/): fill in what goes on it, pick a look, see it before ordering. No account needed.
 - [Deals](https://etchwelltap.com/deals/)
-- [Plans](https://etchwelltap.com/plans/): Etchwell Plus for unlimited changes; shop plans.
+- [Plans](https://etchwelltap.com/plans/): Etchwell Unlimited for unlimited changes, the Shop plan for counter stands and stickers, and Tag care for lost or broken tags. Every tag works without a plan.
 - [Help and questions](https://etchwelltap.com/help/)
 - [Contact](https://etchwelltap.com/contact/)

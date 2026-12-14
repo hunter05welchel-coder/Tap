@@ -2,45 +2,45 @@
 const fs = require('fs');
 const PHONE = '3866314592';
 const groups = [
-  { id: 'cards', title: 'Cards', intro: 'A black card for your wallet. One tap on any phone opens your own page.', items: [
+  { id: 'cards', title: 'Cards', intro: 'A black card for your wallet. One tap opens your own page.', items: [
     { name: 'The Card', id: 'card', build: '', price: '$25', unit: 'one card', what: 'Your business or social card. Contact details, every social, and a Save contact button, on a page in the look you choose.',
       uses: ['Hand it over in place of a paper card that gets thrown away', 'One tap saves you to their contacts', 'All your socials in one place for whoever you meet', 'Five or more of the same card: $15 each, the Counter Set price', 'Team deal, everyone their own card: $3 off each at 5 or more, $5 off each at 10'] },
     { name: 'The Counter Set', id: 'counterset', build: 'r', price: '$75', unit: 'five cards', what: 'Five cards for a shop, salon or cafe, each opening the same page for your customers.',
-      uses: ['Customers tap to leave a Google review while they are still happy', 'Menu, price list, Wi-Fi and directions without printing anything', 'One at the till, one on each table'] },
+      uses: ['Customers tap to leave a Google review while they are still happy', 'Menu, price list, Wi-Fi and directions without printing anything', 'One by the register, one on each table'] },
     { name: 'The Lifeline', id: 'lifeline', build: 'm', price: '$15', unit: 'one card', what: 'An emergency card. Allergies, conditions, medication and the people to call, readable in seconds by anyone who taps it.',
       uses: ['In a wallet for anyone with an allergy or a condition', 'For an older relative who lives alone', 'In a child\'s school bag, with a parent\'s number'] }
   ] },
   { id: 'tags', title: 'Fobs, bands and keychains', intro: 'The same idea in something you already carry or wear.', items: [
     { name: 'Pet tag', id: 'pettag', build: 'p', price: '$15', unit: 'one tag', what: 'A fob for the collar. Whoever finds your pet taps it and can call or text you straight away.',
       uses: ['Shows your pet\'s name and photo, so a stranger can calm them', 'Room for what a finder should know, like medication', 'Change your number later without buying a new tag'] },
-    { name: 'Tip band', id: 'tipband', build: 't', price: '$20', unit: 'one band', what: 'A wristband that opens your Cash App, Venmo or PayPal when a customer taps it.',
+    { name: 'Tip band', id: 'tipband', build: 't', price: '$20', unit: 'one band', what: 'A wristband that opens your tip page. They pick an amount, then pay it with your Cash App, Venmo or PayPal.',
       uses: ['Bartenders and servers, for customers who carry no cash', 'Barbers, stylists and nail techs at the chair', 'Musicians and street performers between songs'] },
     { name: 'If-found fob', id: 'iffound', build: 'f', price: '$12', unit: 'or three for $30', what: 'A fob for keys, bags and luggage. A finder taps it and can reach you, with no name or address printed on it.',
       uses: ['Keys, where an address on the ring would be a risk', 'Suitcases and travel bags', 'A laptop bag, camera bag or instrument case'] },
     { name: 'Emergency bracelet', id: 'bracelet', build: 'm', price: '$15', unit: 'one bracelet', what: 'The Lifeline card as a wristband, for when you have no wallet on you.',
       uses: ['Runners, cyclists and hikers out alone', 'Anyone with an allergy, diabetes, epilepsy or a heart condition', 'An older relative who might not be able to explain'] },
     { name: 'Business fob', id: 'bizfob', build: 'b', price: '$20', unit: 'one fob', what: 'Your business card on your keys, so you always have it with you.',
-      uses: ['Tradespeople who are never at a desk', 'Estate agents, car sales and anyone who meets people on the move', 'A back-up for the day you forget your cards'] },
+      uses: ['Tradespeople who are never at a desk', 'Real estate agents, car sales and anyone who meets people on the move', 'A backup for the day you forget your cards'] },
     { name: 'Social band', id: 'socialband', build: 's', price: '$15', unit: 'one band', what: 'A wristband that shares your Instagram, TikTok or any link with a tap.',
       uses: ['Festivals and nights out, where typing a username is a pain', 'Creators and DJs meeting followers in person', 'Team bands for a club, gym or event'] },
-    { name: 'Gift keychain', id: 'gift', build: 'g', price: '$20', unit: 'one keychain', what: 'A keepsake that opens a message, a photo and a song or video when it is tapped.',
+    { name: 'Gift keychain', id: 'gift', build: 'g', price: '$20', unit: 'one keychain', what: 'A keepsake that opens a message, a photo and a song or video. Their first tap shows a wrapped gift to open.',
       uses: ['Birthdays, anniversaries and Valentine\'s Day', 'Mother\'s Day or Father\'s Day, with a photo of the kids', 'A message for someone moving away'] }
   ] },
   { id: 'fun', title: 'Just for fun', intro: 'Any link you like, on whatever you carry. Pick a fob, bracelet, sticker or card.', items: [
     { name: 'Fun tag', id: 'fun', build: 'u', price: '$15', unit: 'fob, bracelet, sticker or card', what: 'Paste a share link and a tap opens it: your song, a playlist, a video, anything. Or pick a Rickroll, a random prank, or a surprise message.',
-      uses: ['Rickroll your friends: the link looks like Etchwell until it plays', 'Your favourite song or playlist on your keys', 'A surprise message stuck under a desk or inside a gift'] }
+      uses: ['Rickroll your friends: their phone shows an Etchwell link, so they won\'t see it coming', 'Your favorite song or playlist on your keys', 'A surprise message stuck under a desk or inside a gift'] }
   ] },
   { id: 'counter', title: 'For the counter', intro: 'For shops that want customers to tap without being handed anything.', items: [
-    { name: 'Tap sticker', id: 'sticker', build: 'r', price: '$10', unit: 'or three for $25', what: 'A small sticker for a counter, door or table that opens your page.',
-      uses: ['By the till for reviews', 'On each table for the menu', 'By the door for the Wi-Fi'] },
-    { name: 'Counter stand', id: 'stand', build: 'r', price: '$20', unit: 'or three for $50', what: 'A black and gold stand with the chip sealed inside, made for the counter. Choose Review, Menu or Wi-Fi on the face.',
+    { name: 'Tap sticker', id: 'sticker', build: 'r', price: '$10', unit: 'or three for $25', what: 'A small sticker for a counter, door or table. It opens your shop page: reviews first, then your menu, Wi-Fi and more.',
+      uses: ['By the register, on tables or by the door', 'Sticks flat, so it fits where a stand won\'t', 'Three for $25 covers a small shop'] },
+    { name: 'Counter stand', id: 'stand', build: 'r', price: '$20', unit: 'or three for $50', what: 'A low black stand with gold lettering and the chip sealed under resin. Each one asks Review?, Menu? or Wi-Fi? on its face, and opens your page with that first.',
       uses: ['Looks like part of the shop, not a sticker', 'Wipes clean and cannot be peeled off', 'A set of three covers reviews, menu and Wi-Fi'] }
   ] }
 ];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // A few words on each tile, so the grid can be read at a glance. The full story is one tap away.
 const SHORT = { card: 'Your page, in your wallet', counterset: 'Five cards for a shop', lifeline: 'Emergency info in one tap', pettag: 'Finders can call you', tipband: 'Tips with one tap', iffound: 'Lost keys find their way home',
-  bracelet: 'The Lifeline on your wrist', bizfob: 'Your card on your keys', socialband: 'Share your socials', gift: 'A message, photo and song', fun: 'Your link, a Rickroll or a prank', sticker: 'Reviews, menu or Wi-Fi', stand: 'Made for the counter' };
+  bracelet: 'The Lifeline on your wrist', bizfob: 'Your card on your keys', socialband: 'Share your socials', gift: 'A message, photo and song', fun: 'Your link, a Rickroll or a prank', sticker: 'Reviews, menu or Wi-Fi', stand: 'Review?, Menu? or Wi-Fi?' };
 // The printed sticker that comes on each card-shaped product: its looks show in the product's sheet (c/stickers.js).
 const STICKERS = { card: ['card', 'Every card comes with a sticker in one of these looks.'], counterset: ['shop', 'All five cards come with a sticker in one of these looks.'], lifeline: ['emergency', 'Every Lifeline comes with a sticker in one of these looks.'], fun: ['fun', 'On a card, it comes with a sticker in one of these looks.'] };
 const stickers = id => STICKERS[id] ? `<div class="stkbox"><h3>Sticker looks</h3><p>${STICKERS[id][1]} Tap one to see it up close, then build yours with it.</p><div data-stickers="${STICKERS[id][0]}"></div></div>` : '';
@@ -64,12 +64,12 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0c">
 <title>Etchwell: tap cards, tags and stands</title>
-<meta name="description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap on any phone opens your own page.">
+<meta name="description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap opens your own page.">
 <link rel="canonical" href="https://etchwelltap.com/shop/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Etchwell">
 <meta property="og:title" content="Etchwell: tap cards, tags and stands">
-<meta property="og:description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap on any phone opens your own page.">
+<meta property="og:description" content="Tap cards, pet tags, tip bands, key fobs and counter stands, made for you. One tap opens your own page.">
 <meta property="og:url" content="https://etchwelltap.com/shop/">
 <meta property="og:image" content="https://etchwelltap.com/c/img/share.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -231,7 +231,7 @@ a:focus-visible, button:focus-visible, .btn:focus-visible { outline: 2px solid v
 <section class="hero wrap">
 <div>
 <h1>What we make</h1>
-<p class="lede">Cards, tags, bands and stands with a chip inside. Every price includes making it, testing it on your phone with you, and a free replacement if it stops working within a year. You don't need an app, or an account to order.</p>
+<p class="lede">Cards, tags, bands and stands with a chip inside. Every price includes making it, testing it, and a free replacement if it stops working within a year. No app needed, and no account needed to order.</p>
 <div class="cta"><a class="btn gold" href="../build/">Build your card</a><a class="btn line" href="../s/">Try a sample card</a></div>
 </div>
 </section>
@@ -241,18 +241,18 @@ ${groups.map(g => `<section id="${g.id}" class="group"><div class="gh"><h2>${esc
 </div>
 <section id="details" class="wrap more"><h2>The details</h2>
 <dl class="details">
-<div><dt>Paying</dt><dd data-online="By card online, in cash, or by Cash App to $sadrider07. You pay when you order, and we make it once payment is in." data-store="By card when you order, shipped or picked up in Daytona Beach. Apple Pay and Google Pay work too. To pay cash or Cash App, &lt;a href=&quot;/local/&quot;&gt;ask for a local order&lt;/a&gt;: we bring it to you and you pay when you get it.">Cash, or Cash App to $sadrider07. You pay when you order, and we make it once payment is in.</dd></div>
+<div><dt>Paying</dt><dd data-online="By card online, in cash, or with Cash App to $sadrider07. You pay once we've confirmed your order, and we start making it when it's paid." data-store="By card when you order, shipped or picked up in Daytona Beach. Apple Pay and Google Pay work too. To pay cash or Cash App, &lt;a href=&quot;/local/&quot;&gt;ask for a local order&lt;/a&gt;: we bring it to you and you pay when you get it.">Cash, or Cash App to $sadrider07. You pay once we've confirmed your order, and we start making it when it's paid.</dd></div>
 <div><dt>Refunds</dt><dd>Changed your mind before we've made it? You get all of your money back. Once it is made it is yours alone, so it can't be refunded, unless it is faulty.</dd></div>
 <div><dt>Replacements</dt><dd>If it stops working within a year, we replace it free.</dd></div>
-<div><dt>Changing your details</dt><dd>Change your page yourself from your account, any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don't count.</dd></div>
-<div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look, and it goes live as soon as you save.</dd></div>
+<div><dt>Changing your details</dt><dd>Edit your page from your account any time. One change is free in the first 30 days. After that each change is $5, or free with Etchwell Unlimited. Changes on the day you first set it up don't count.</dd></div>
+<div><dt>Bought one in person</dt><dd>Tap it with your phone. It walks you through making your account, adding your details and picking a look. It goes live as soon as you save.</dd></div>
 <div><dt>Your page is public</dt><dd>Anyone you tap or share the link with can see what is on your page, so only include what you are happy to hand out.</dd></div>
 <div><dt>Styling your page</dt><dd>Everything you see when you build it is included: themes, layouts, photo looks, button styles, banners (moving ones and your own photo too), frames, type for your name, a status line or ring, nameplates, a logo, opening effects and a song that plays when your page opens.</dd></div>
 <div><dt>Stickers</dt><dd>Every card comes with a matte vinyl sticker in a look made for what it does: elegant for business, bold for shops, high-visibility for emergency cards, loud for fun ones. Tap a card above to see its stickers, then pick one when you order or keep ours.</dd></div>
 <div><dt>Which phones</dt><dd>iPhones and Android phones made in the last several years. iPhones read at the top edge, most Android phones at the middle of the back.</dd></div>
 </dl></section>
 </main>
-<footer><div class="wrap"><b>Etchwell</b><p><a href="tel:${PHONE}">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>Questions? Call, text or email. To order, use Build your card so we get every detail in one place.</p><p class="credits">Fonts used under the SIL Open Font License. Opening effects: canvas-confetti. Song clips: Apple Music.</p></div></footer>
+<footer><div class="wrap"><b>Etchwell</b><p><a href="tel:${PHONE}">386 631 4592</a><br><a href="mailto:Hunter05welchel@gmail.com">Hunter05welchel@gmail.com</a></p><p>Questions? Call, text or email. To order, use Build your card, so every detail reaches us in one place.</p><p class="credits">Fonts used under the SIL Open Font License. Opening effects: canvas-confetti. Song clips: Apple Music.</p></div></footer>
 <div class="scrim" id="scrim"></div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab"></div><button class="close" type="button" data-close aria-label="Close">×</button><div id="sh-in"></div></div>
 <script>

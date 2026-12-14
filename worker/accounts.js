@@ -431,7 +431,7 @@ export const accountMixin = {
     if (ag && method === 'GET') {
       const r = this.row('SELECT * FROM requests WHERE id = ? AND customer = ?', parseInt(ag[1], 10), me.id);
       if (!r || !this.canReorder(r)) return F(404, 'We couldn\'t find that order in your account.');
-      return J({ again: { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, item: r.item || '', qty: r.qty || 1, cover: r.cover || '', forWhom: r.for_whom === 'gift' ? 'gift' : 'me' } });
+      return J({ again: { ref: 'R-' + String(r.id).padStart(4, '0'), type: r.type, name: r.name, payload: r.payload, item: r.item || '', qty: r.qty || 1, cover: r.cover || '', faces: r.faces ? r.faces.split(',') : [], forWhom: r.for_whom === 'gift' ? 'gift' : 'me' } });
     }
     // phone notifications
     if (method === 'POST' && path === '/api/account/push') {
@@ -541,7 +541,7 @@ export const accountMixin = {
       const sale = this.row('SELECT paid, status FROM sales WHERE request_id = ? ORDER BY id DESC', r.id);
       const card = r.card_code ? this.row('SELECT num FROM cards WHERE code = ?', r.card_code) : null;
       return { ref: 'R-' + String(r.id).padStart(4, '0'), team: r.team ? this.teamRef(r.team) : '', claimed: !!r.paid_claim_at,
-        ship: r.ship_to ? (a => ({ city: a.city, state: a.state, shippedAt: r.shipped_at || null, trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null, type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
+        ship: r.ship_to ? (a => ({ city: a.city, state: a.state, shippedAt: r.shipped_at || null, trackUrl: r.tracking ? this.trackUrl(r.carrier, r.tracking) : '' }))(JSON.parse(r.ship_to)) : null, type: r.type, name: r.name, item: r.item ? this.productName(r.item) : '', faces: r.faces ? r.faces.split(',') : [], change: r.item === 'change', qty: r.qty || 1, forWhom: r.for_whom || 'me', createdAt: r.created_at, status: r.status,
         logged: !!sale, paid: !!(sale && sale.paid), freeCard: !!r.credit_off, canCancel: r.status === 'new' && !r.card_code && !r.team && !['change', 'plus'].includes(r.item) && !(sale && sale.paid && !/^stripe-cs_/.test(sale.pay_id || '')), local: !!r.local, due: sale && sale.paid ? null : this.orderDue(r), made: r.status === 'done' || !!(sale && (sale.status === 'made' || sale.status === 'done')), delivered: !!(sale && sale.status === 'done'), num: card ? card.num : '', note: r.item === 'change' ? r.note : '', again: this.canReorder(r) };
     });
     const plans = this.rows('SELECT * FROM plans WHERE customer = ? ORDER BY ends DESC', me.id).map(p => ({ id: p.id, kind: p.kind, name: PLAN_NAMES[p.kind] || p.kind, starts: p.starts, ends: p.ends, active: p.starts <= now && p.ends > now, note: p.note }));

@@ -85,7 +85,7 @@ const products = async () => Object.fromEntries((await call('GET', '/api/product
   await p.goto(BASE + '/');
   assert.strictEqual(new URL(p.url()).pathname, '/');
   const home = await p.innerText('main');
-  for (const h of ['What an NFC tag is', 'From practical to just for fun', 'How ordering works', 'An account for everything you own']) assert.ok(home.includes(h), 'homepage has ' + h);
+  for (const h of ['What\'s an NFC tag?', 'From useful to just for fun', 'How ordering works', 'One account for all your tags']) assert.ok(home.includes(h), 'homepage has ' + h);
   await p.waitForFunction(() => /If-found fob is on sale/.test(document.getElementById('dealtxt').textContent));
   // the E opens the menu; every page is in it; Escape and tapping outside close it
   await p.click('#sn-brand');

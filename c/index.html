@@ -470,6 +470,7 @@ body.demo-top #app { margin-top: 46px; }
     wifi: '<path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 12.500a7.500 7.500 0 0 1 11 0M9.500 15.500a3 3 0 0 1 5 0"/><circle cx="12" cy="18.500" r=".9"/>',
     menu: '<path d="M6 3.500h12v17H6z"/><path d="M9 8h6M9 11.500h6M9 15h4"/>',
     tip: '<circle cx="12" cy="12" r="8.500"/><path d="M14.500 9.200c-.5-.9-1.500-1.400-2.600-1.400-1.500 0-2.600.8-2.600 2s1.100 1.700 2.600 2.100 2.700.9 2.700 2.200-1.200 2.100-2.700 2.100c-1.200 0-2.300-.6-2.800-1.600M12 6.300v1.500M12 16.300v1.400"/>',
+    star: '<path d="M12 3.8l2.5 5.2 5.6.8-4.1 3.9 1 5.6-5-2.7-5 2.7 1-5.6-4.1-3.9 5.6-.8z"/>',
     ig: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><circle cx="12" cy="12" r="3.800"/><circle cx="17" cy="7" r=".9"/>',
     web: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 2.600 14.600 0 17M12 3.500c-2.600 2.400-2.600 14.600 0 17"/>'
   };
@@ -695,11 +696,26 @@ body.demo-top #app { margin-top: 46px; }
       rest.appendChild(hub);
     }
     if (shop) {
-      // The counter page: reviews first (what a shop wants most), then one tap for everything else
-      if (webUrl(d.review)) {
-        var rv = el('a', 'save foil reviewbig'); rv.href = webUrl(d.review); rv.rel = 'noopener';
-        rv.appendChild(el('i', null, '\u2605\u2605\u2605\u2605\u2605')); rv.appendChild(el('b', null, 'Leave us a review')); rv.appendChild(el('span', null, 'It takes a minute and helps a lot'));
-        rest.appendChild(rv);
+      // The counter page: reviews first (what a shop wants most), then one tap for everything else. A counter stand that
+      // asks "Menu?" or "Wi-Fi?" carries f=menu or f=wifi in its link, and opens with that instead.
+      var face = (/[?&]f=(review|menu|wifi)(?:&|$)/.exec(location.search) || [])[1] || 'review';
+      if (face === 'wifi' && !d.wifi || face === 'menu' && !webUrl(d.menu)) face = 'review';
+      var copyWifi = function (sub) {
+        if (!d.wifipass) return;
+        var show = function () { sub.textContent = d.wifi + ' · password: ' + d.wifipass; };
+        if (navigator.clipboard) navigator.clipboard.writeText(d.wifipass).then(function () { sub.textContent = 'Password copied: ' + d.wifipass; }, show); else show();
+      };
+      var big = function (tag, top, title, sub) {
+        var a = el(tag, 'save foil reviewbig' + (face !== 'review' ? ' facebig' : '')); if (tag === 'button') a.type = 'button';
+        a.appendChild(el('i', null, top)); a.appendChild(el('b', null, title)); var sp = el('span', null, sub); a.appendChild(sp); rest.appendChild(a); return { a: a, sub: sp };
+      };
+      if (face === 'wifi') {
+        var wb = big('button', 'Wi-Fi', d.wifi, d.wifipass ? 'Tap to copy the password' : 'No password needed');
+        wb.a.onclick = function () { copyWifi(wb.sub); };
+      } else if (face === 'menu') {
+        var mb = big('a', 'Menu', 'See the menu', 'Opens in your browser'); mb.a.href = webUrl(d.menu); mb.a.rel = 'noopener';
+      } else if (webUrl(d.review)) {
+        var rv = big('a', '\u2605\u2605\u2605\u2605\u2605', 'Leave us a review', 'It takes a minute and helps a lot'); rv.a.href = webUrl(d.review); rv.a.rel = 'noopener';
       }
       var ct = el('div', 'ctiles');
       var ctile = function (label, sub, href, icon) {
@@ -707,16 +723,13 @@ body.demo-top #app { margin-top: 46px; }
         var sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('aria-hidden', 'true'); sv.innerHTML = ICON[icon] || ICON.web;
         a.appendChild(sv); a.appendChild(el('b', null, label)); var sp = el('span', null, sub || ''); a.appendChild(sp); ct.appendChild(a); return { a: a, sub: sp };
       };
-      if (d.wifi) {
+      if (face !== 'review' && webUrl(d.review)) ctile('Leave a review', 'It helps a lot', webUrl(d.review), 'star');
+      if (d.wifi && face !== 'wifi') {
         // not a link: shows the network, and one tap copies the password
         var wf = ctile('Wi-Fi', d.wifi + (d.wifipass ? ' · tap to copy the password' : ' · no password'), '', 'wifi');
-        wf.a.onclick = function () {
-          if (!d.wifipass) return;
-          var show = function () { wf.sub.textContent = d.wifi + ' · password: ' + d.wifipass; };
-          if (navigator.clipboard) navigator.clipboard.writeText(d.wifipass).then(function () { wf.sub.textContent = 'Password copied: ' + d.wifipass; }, show); else show();
-        };
+        wf.a.onclick = function () { copyWifi(wf.sub); };
       }
-      if (webUrl(d.menu)) ctile('Menu', '', webUrl(d.menu), 'menu');
+      if (webUrl(d.menu) && face !== 'menu') ctile('Menu', '', webUrl(d.menu), 'menu');
       if (d.place) ctile('Directions', d.place, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.place), 'map');
       if (tel(d.phone)) ctile('Call', d.phone, 'tel:' + tel(d.phone), 'call');
       if (webUrl(d.web)) ctile('Website', d.web.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''), webUrl(d.web), 'web');
@@ -943,18 +956,18 @@ body.demo-top #app { margin-top: 46px; }
       if (res.status === 200 && res.j.blank) blank(res.j, code);
       else if (res.status === 200 && res.j.payload) { FOUND = res.j.found ? code : null; NOSOUND = !!res.j.noSound; SAVE = res.j.save || null; LOST = res.j.lost || null; draw(res.j.payload); }
       else if (res.status === 410 && res.j.gone) notice('This card no longer works', 'It has been deleted, so there\'s nothing to show here.');
-      else if (res.status === 410) notice('This card is switched off', 'Its owner or Etchwell has turned this card off for now. If it is yours, text Etchwell to turn it back on.');
+      else if (res.status === 410) notice('This card is switched off', 'Its owner, or we at Etchwell, turned it off for now. If it\'s yours, text us and we\'ll turn it back on.');
       else if (res.status >= 500) notice('This card could not open', 'Something went wrong on our side. Try again in a minute.', function () { loadCard(code); });
-      else notice('This card has not been set up yet', 'If you just bought it, it may still be on its way. Text Etchwell and it will be sorted.');
+      else notice('This card has not been set up yet', 'If you just bought it, we may still be setting it up. Text us and we\'ll sort it out.');
     }).catch(function () {
       notice('This card could not open', 'Check that your phone has signal or Wi-Fi, then try again.', function () { loadCard(code); });
     });
   }
   var cardCode = (/[?&]k=([^&#]*)/.exec(location.search) || [])[1];
-  if (cardCode !== undefined && /[?&]wait=1/.test(location.search)) notice('This fun tag is almost ready', 'Etchwell is still setting up what it opens. Try again a little later.');
+  if (cardCode !== undefined && /[?&]wait=1/.test(location.search)) notice('This fun tag is almost ready', 'We\'re still setting up what it opens. Try again a little later.');
   else if (cardCode !== undefined) {
     if (/^[A-Z0-9]{10}$/.test(cardCode)) loadCard(cardCode);
-    else notice('This card has not been set up yet', 'The link on this card looks incomplete. Text Etchwell and it will be sorted.');
+    else notice('This card has not been set up yet', 'The link on this card looks incomplete. Text us and we\'ll fix it.');
   } else {
     window.addEventListener('hashchange', draw);
     draw();

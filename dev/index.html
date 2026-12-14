@@ -609,7 +609,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     else acts = '<button class="btn line" type="button" data-req="new" data-id="' + r.id + '">Reopen</button>';
     return head('<span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i>' + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + '</span>' : ''))
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
-      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + '</b></div>' : '')
+      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + '</b>' + (r.facesText ? '<br>' + (r.faces.length > 1 ? 'Faces, in order: ' : 'Face: ') + esc(r.facesText) + '. Print each plate with its face; Tagsmith writes each stand\'s link in this order.' : '') + '</div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
       + (r.bulkOff ? '<div class="small">' + (r.team ? 'Team deal: ' : 'Five or more of the same card: ') + money(r.bulkOff) + ' off each card' + ((r.qty || 1) > 1 ? ', ' + money(r.bulkOff * r.qty) + ' in all' : '') + '</div>' : '')
       + claimBanner(r)

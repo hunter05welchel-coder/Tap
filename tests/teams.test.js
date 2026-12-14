@@ -28,11 +28,11 @@ const mails = async () => (await (await fetch(MOCK + '/log')).json()).filter(x =
     await kp.goto(BASE + '/build/'); await kp.waitForSelector('.teamlink');
     await Promise.all([kp.waitForURL(/\/account\/#teams/), kp.click('.teamlink a')]);
     await kp.waitForSelector('[data-act="teamform"]'); await kp.click('[data-act="teamform"]'); await kp.waitForSelector('#f-team');
-    assert.deepStrictEqual(await kp.$$eval('#tm-item option', o => o.map(x => x.value)), ['card', 'bizfob', 'sticker', 'stand']);
+    assert.deepStrictEqual(await kp.$$eval('#tm-item option', o => o.map(x => x.value)), ['card', 'bizfob', 'sticker']);
     await kp.fill('#tm-name', 'Acme Realty'); await kp.selectOption('#tm-type', 's');   // changing the kind keeps what's typed
     await kp.waitForFunction(() => document.querySelectorAll('#tm-item option').length === 3);
     assert.strictEqual(await kp.inputValue('#tm-name'), 'Acme Realty');
-    await kp.selectOption('#tm-type', 'b'); await kp.waitForFunction(() => document.querySelectorAll('#tm-item option').length === 4);
+    await kp.selectOption('#tm-type', 'b'); await kp.waitForFunction(() => document.querySelectorAll('#tm-item option').length === 3);
     await kp.fill('#tm-size', '3'); await kp.fill('#tm-labels', 'Sam\nLee');
     await kp.click('#f-team [type=submit]'); await kp.waitForSelector('.team .slot');
     let box = await kp.innerText('.team');

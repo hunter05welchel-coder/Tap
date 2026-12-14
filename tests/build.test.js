@@ -34,7 +34,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   for (const h of await p.locator('.col, .fam').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().height))) assert.ok(h >= 44, 'tap target ' + h);
   await noOverflow('look');
   // step 4: who to reach; the hidden robot trap is not shown
-  await p.click('#next'); assert.match(await panel(), /Where can we reach you/); assert.match(await panel(), /page is public/); assert.match(await panel(), /pay when you order/);
+  await p.click('#next'); assert.match(await panel(), /Where can we reach you/); assert.match(await panel(), /page is public/); assert.match(await panel(), /pay once we've confirmed it/);
   assert.ok((await p.locator('#f-website').boundingBox()).x < -1000, 'the robot trap sits off-screen');
   await p.click('#next'); assert.match(await panel(), /Add your name/);
   await p.fill('#f-cname', 'Zoe'); await p.click('#next'); assert.match(await panel(), /phone number or email/);
