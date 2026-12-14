@@ -137,6 +137,35 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 .plan b { display: block; font-weight: 500; }
 .plan small { color: var(--mute); font-size: 14.5px; }
 .empty { padding: 22px 18px; border: 1px dashed var(--hair); border-radius: 18px; color: var(--mute); font-size: 15.5px; }
+/* signed in: a tab bar at the bottom, like an app */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: rgba(11, 11, 12, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--hair); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar[hidden] { display: none; }
+.tabbar .in { display: flex; max-width: 560px; margin: 0 auto; }
+.tabbar button { position: relative; flex: 1; display: grid; justify-items: center; gap: 4px; min-height: 62px; padding: 9px 4px 8px; border: 0; background: none; color: var(--mute); font: 500 12.5px/1 var(--sans); cursor: pointer; }
+.tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button[aria-current="page"] { color: var(--gold-2); }
+.tabbar button[aria-current="page"]::before { content: ""; position: absolute; top: -1px; left: 30%; right: 30%; height: 2px; border-radius: 2px; background: var(--gold); }
+.tabbar button:focus-visible { outline: 2px solid var(--gold); outline-offset: -4px; border-radius: 12px; }
+.tabbar .dot { position: absolute; top: 6px; left: calc(50% + 7px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #17130a; font: 600 11.5px/18px var(--sans); }
+body.tabbed main.wrap { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+.alertask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; padding: 11px 13px; border-radius: 13px; background: rgba(207, 169, 83, .08); font-size: 15px; }
+.alertask span { flex: 1 1 180px; }
+/* a tag: its real page, shrunk, beside how it's doing */
+.tg { display: flex; gap: 16px; align-items: flex-start; }
+.pv { position: relative; flex: none; display: block; width: 116px; height: 207px; overflow: hidden; border-radius: 18px; border: 1px solid var(--line); background: #000; box-shadow: 0 14px 30px -18px rgba(0, 0, 0, .9); }
+.pv iframe { position: absolute; top: 0; left: 0; width: 390px; height: 696px; border: 0; transform: scale(.2974); transform-origin: 0 0; pointer-events: none; }
+.pv.none { display: grid; place-items: center; padding: 12px; border-style: dashed; border-color: var(--hair); background: var(--panel2); text-align: center; color: var(--mute); font-size: 13.5px; }
+.tinfo { flex: 1; min-width: 0; }
+.tinfo .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tag .tinfo h3 { margin: 6px 0 10px; font-size: 27px; }
+.wk { margin: 0 0 6px; font-size: 15px; color: var(--mute); }
+.wk b { color: var(--ink); font: 500 30px/1 var(--serif); margin-right: 2px; }
+.tinfo .bars { height: 30px; gap: 2px; }
+.tinfo .bars i { width: 5px; }
+.tsum { margin-top: 6px; font-size: 13.5px; }
+.tag .acts.more { margin-top: 4px; gap: 2px 6px; }
+.box code { font-size: 14px; }
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 50; max-width: calc(100% - 40px); padding: 12px 18px; border-radius: 14px; background: #f3ebda; color: #17130a; font-size: 15.5px; opacity: 0; pointer-events: none; transform: translate(-50%, 16px); transition: transform .35s var(--ease), opacity .25s; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -150,6 +179,12 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 <body data-back="/">
 <header class="bar"><div class="wrap"><a class="brand" href="/" data-brand><img src="/c/img/etchwell.svg" alt=""><b>ETCHWELL</b></a><a class="btn line sm" href="/build/">Order</a></div></header>
 <main class="wrap" id="app" aria-live="polite"><div class="skel"></div><div class="skel"></div></main>
+<nav class="tabbar" id="tabbar" aria-label="Your account" hidden><div class="in">
+<button type="button" data-view="tags"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.4 1.4 0 0 1 0 2l-7.1 7.1a1.4 1.4 0 0 1-2 0z"/><circle cx="8.2" cy="8.2" r="1.6"/></svg>My tags</button>
+<button type="button" data-view="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4.2-6.5 4.2v-16a1 1 0 0 1 1-1z"/></svg>Saved</button>
+<button type="button" data-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>Orders</button>
+<button type="button" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+</div></nav>
 <div class="toast" id="toast" role="status"></div>
 <script src="/build/kinds.js"></script>
 <script src="/c/nav.js"></script>
@@ -160,7 +195,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   var S = { data: null, tab: 'login', msg: '', err: '', open: {}, link: null, push: 'unknown', forgot: false };
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
-  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : h === 'saved' || h === 'teams' || h === 'review' || h === 'messages' ? h : '' }; })();
+  var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : /^(saved|teams|review|messages|orders|settings|codes|gift)$/.test(h) ? h : '' }; })();
   var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -190,6 +225,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
 
   // ---------------------------------------------------------------- signed out
   function signedOut() {
+    document.getElementById('tabbar').hidden = true; document.body.classList.remove('tabbed');
     var pending = H.kind === 'claim' || H.kind === 'share';
     var h = '<h1>Your Etchwell account</h1><p class="lede">Keep track of the tags you own, your orders and plans, and get an alert when someone taps a lost pet tag or if-found tag.</p>';
     if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
@@ -279,19 +315,28 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   }
   function tagHtml(t) {
     var max = Math.max.apply(null, t.taps.days.concat([1])), role = { gift: '<i class="chip gold">A gift to hand over</i>', shared: '<i class="chip">Shared by ' + esc(t.owner || 'its owner') + '</i>' }[t.role] || '';
-    var h = '<article class="tag fade" id="tag-' + t.code + '"><div class="top"><span class="kind">' + esc(kindName(t.type)) + ' · ' + esc(t.num) + '</span>' + role + (t.off ? '<i class="chip mute">Switched off</i>' : '') + '</div><h3>' + esc(t.name) + '</h3>';
-    h += '<div class="stats"><div class="bars" aria-hidden="true">' + t.taps.days.map(function (n, i) { return '<i' + (i === 13 ? ' class="today"' : '') + ' style="height:' + Math.max(2, Math.round(n / max * 38)) + 'px"></i>'; }).join('') + '</div>'
-      + '<p><b>' + t.taps.total + '</b> ' + (t.taps.total === 1 ? 'tap' : 'taps') + ' · <b>' + t.taps.week + '</b> this week' + (t.saves ? '<br>Saved by <b>' + t.saves + '</b> ' + (t.saves === 1 ? 'person' : 'people') : '') + (t.taps.last ? '<br>Last tapped ' + esc(ago(t.taps.last)) : '<br>Not tapped yet') + '</p></div>';
+    var openUrl = (t.type === 'u' ? '/go/' : '/c/?k=') + t.code, canEdit = t.role !== 'shared' && !t.off;
+    // a still, shrunk copy of their real page (not counted as a tap); a tag with nothing on it yet says so
+    var pv = t.page && t.type !== 'u' ? '<a class="pv" href="' + openUrl + '" target="_blank" rel="noopener" aria-label="Open the page for ' + esc(t.name) + '"><iframe src="/c/?pv=1&amp;still=1#' + esc(t.page) + '" loading="lazy" tabindex="-1" aria-hidden="true" title="Preview of ' + esc(t.name) + '"></iframe></a>'
+      : '<div class="pv none"><span>' + (t.settingUp ? 'Not set up yet' : t.type === 'u' ? 'A fun tag' : 'No page yet') + '</span></div>';
+    var h = '<article class="tag fade" id="tag-' + t.code + '"><div class="tg">' + pv + '<div class="tinfo"><div class="top"><span class="kind">' + esc(kindName(t.type)) + ' · ' + esc(t.num) + '</span></div>'
+      + (role || t.off ? '<div class="chips">' + role + (t.off ? '<i class="chip mute">Switched off</i>' : '') + '</div>' : '') + '<h3>' + esc(t.name) + '</h3>';
+    h += '<p class="wk"><b>' + t.taps.week + '</b> ' + (t.taps.week === 1 ? 'tap' : 'taps') + ' this week</p><div class="bars" aria-hidden="true">' + t.taps.days.map(function (n, i) { return '<i' + (i === 13 ? ' class="today"' : '') + ' style="height:' + Math.max(2, Math.round(n / max * 30)) + 'px"></i>'; }).join('') + '</div>'
+      + '<p class="hint tsum">' + t.taps.total + ' in all' + (t.taps.last ? ' · last ' + esc(ago(t.taps.last)) : ' · not tapped yet') + (t.saves ? ' · saved by ' + t.saves + (t.saves === 1 ? ' person' : ' people') : '') + '</p></div></div>';
     if (t.location) h += '<div class="where"><span>Whoever found it shared where they were, ' + esc(ago(t.location.at)) + '.</span><a href="https://www.google.com/maps?q=' + t.location.lat + ',' + t.location.lng + '" target="_blank" rel="noopener">Open map</a></div>';
     if (t.opens) h += '<p class="hint">This tag opens the same page as ' + esc(t.opens.name) + ' (' + esc(t.opens.num) + '). Its taps count there.</p>';
     if (t.lost) h += '<div class="lostbox"><b>Lost mode is on</b><p class="hint">Its page shows LOST' + (t.lost.note ? ' with your note:</p><p class="lostnote">' + esc(t.lost.note) + '</p><p class="hint">' : '. ') + 'You\'re told every time someone taps it.</p><div class="acts"><button class="btn gold sm" type="button" data-found="' + t.code + '">Found it</button><button class="btn line sm" type="button" data-lostask="' + t.code + '">Change the note</button></div></div>';
-    if (t.alerts) h += '<p class="hint">' + (S.push === 'on' || S.data.phones ? 'You\'ll get an alert when someone else taps it.' : 'Turn on alerts at the top to hear when someone taps it.') + '</p>';
-    h += '<div class="acts"><a class="btn line sm" href="' + (t.type === 'u' ? '/go/' : '/c/?k=') + t.code + '" target="_blank" rel="noopener">Open page</a>' + devChip('open=card:' + t.code, 'Open in dev')
-      + (t.role !== 'shared' && !t.off ? '<a class="btn gold sm" href="/build/?own=' + (t.opens ? t.opens.code : t.code) + '">' + (t.settingUp ? 'Finish setting up' : 'Edit page') + '</a>' : '')
-      + (t.opens && t.role !== 'shared' ? '<button class="btn line sm" type="button" data-ownpage="' + t.code + '">Give it its own page</button>' : '')
-      + (t.alerts && !t.lost && !t.opens ? '<button class="btn line sm" type="button" data-lostask="' + t.code + '">Mark as lost</button>' : '')
+    if (t.alerts && !t.lost) h += S.push === 'on' || S.data.phones ? '<p class="hint">You\'ll get an alert when someone else taps it.</p>'
+      : S.push === 'off' || S.push === 'unknown' ? '<div class="alertask"><span>Get an alert on this phone when someone finds it and taps it.</span><button class="btn line sm" type="button" data-act="pushon">Turn on alerts</button></div>'
+      : '<p class="hint">Lost alerts can\'t be turned on in this browser. See Settings for other ways.</p>';
+    h += '<div class="acts">' + (canEdit ? '<a class="btn gold sm" href="/build/?own=' + (t.opens ? t.opens.code : t.code) + '">' + (t.settingUp ? 'Finish setting up' : 'Edit page') + '</a>' : '')
       + (t.role === 'owner' ? '<button class="btn line sm" type="button" data-share="' + t.code + '">Share</button>' : '')
-      + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>') + '</div>';
+      + (t.role !== 'shared' ? '<a class="btn line sm" href="/build/?' + (t.again ? 'again=' + esc(t.again) : 'type=' + esc(t.type)) + '">Order another</a>' : '')
+      + (t.role === 'gift' ? '<button class="btn gold sm" type="button" data-give="' + t.code + '">Give it to them</button>' : '') + '</div>'
+      + '<div class="acts more"><a class="btn quiet sm" href="' + openUrl + '" target="_blank" rel="noopener">Open page</a>' + devChip('open=card:' + t.code, 'Open in dev')
+      + (t.opens && t.role !== 'shared' ? '<button class="btn quiet sm" type="button" data-ownpage="' + t.code + '">Give it its own page</button>' : '')
+      + (t.alerts && !t.lost && !t.opens ? '<button class="btn quiet sm" type="button" data-lostask="' + t.code + '">Mark as lost</button>' : '')
+      + (t.role === 'owner' ? '<button class="btn quiet sm" type="button" data-give="' + t.code + '">Hand it over</button>' : t.role === 'shared' ? '<button class="btn quiet sm" type="button" data-leave="' + t.code + '">Remove from my account</button>' : '') + '</div>';
     if (t.people.length) h += '<div class="people"><div style="min-height:0">Shared with</div>' + t.people.map(function (p) { return '<div><span>' + esc(p.name) + '</span><button class="btn quiet sm" type="button" data-unshare="' + p.id + '" data-code="' + t.code + '">Remove</button></div>'; }).join('') + '</div>';
     var open = S.open[t.code];
     if (open === 'lost') h += '<form class="panel" data-lostform="' + t.code + '"><label for="lo-' + t.code + '">A note for whoever finds it <span style="opacity:.7">(optional)</span></label><input type="text" id="lo-' + t.code + '" maxlength="200" value="' + esc(t.lost ? t.lost.note : '') + '" placeholder="Like: reward offered, please call any time"><div class="acts"><button class="btn gold sm" type="submit">' + (t.lost ? 'Save the note' : 'Turn on lost mode') + '</button><button class="btn quiet sm" type="button" data-lostcancel="' + t.code + '">Cancel</button></div><p class="hint">Its page shows LOST at the top until you tap Found it.</p></form>';
@@ -319,7 +364,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     return shown.length ? shown.map(savedItem).join('') : '<div class="empty">Nothing matches. Try another name, or All.</div>';
   }
   function savedHtml(list) {
-    var h = '<h2 id="saved">Saved cards</h2>';
+    var h = '';
     if (!list.length) return h + '<div class="empty">Tap Save on someone\'s Etchwell card and it waits here with a note of your own, so a card you were handed is never lost.</div>';
     var kinds = Object.keys(SAVE_KINDS).filter(function (k) { return list.some(function (x) { return x.type === k; }); });
     if (S.skind && kinds.indexOf(S.skind) < 0) S.skind = '';
@@ -342,51 +387,94 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
       + (S.askRef === o.ref ? '<form class="askbox" id="f-ask" data-ref="' + esc(o.ref) + '" novalidate><label for="ask-text">Your question about ' + esc(o.ref) + '</label><textarea id="ask-text" rows="3" maxlength="2000"></textarea><div class="acts"><button class="btn gold sm" type="submit">Send</button><button class="btn quiet sm" type="button" data-act="askclose">Cancel</button></div></form>'
         : (o.again || o.status !== 'dismissed' ? '<div class="orderacts">' + (o.again ? '<a class="btn line sm" href="/build/?again=' + esc(o.ref) + '">Order again</a>' : '') + (o.status !== 'dismissed' ? '<button class="btn quiet sm" type="button" data-ask="' + esc(o.ref) + '">Ask about this order</button>' : '') + (o.canCancel ? '<button class="btn quiet sm" type="button" data-cancelorder="' + esc(o.ref) + '">' + (S.cancelAsk === o.ref ? (o.paid ? 'Tap again: cancel and refund to your card' : 'Tap again to cancel it') : 'Cancel this order') + '</button>' : '') + '</div>' : '')) + '</div>';
   }
-  function home() {
-    var d = S.data, me = d.me, pending = H.kind === 'tag' ? H.value : '', anyAlerts = d.tags.some(function (t) { return t.alerts; });
-    var h = '<h1 class="fade">Hi, ' + esc(me.name.split(/\s+/)[0]) + '</h1><p class="lede">' + esc(me.email) + '</p>';
-    if (S.msg) h += '<div class="msg">' + esc(S.msg) + '</div>';
-    if (S.err) h += '<div class="err" role="alert" style="margin:0 0 18px">' + esc(S.err) + '</div>';
-    if (d.mail && !me.verified) h += '<div class="box gold" style="margin-bottom:6px"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
-    // free cards Etchwell gave them
-    var free = d.credits || [];
+  // ---------------------------------------------------------------- signed in: four tabs, like an app
+  var VIEWS = ['tags', 'saved', 'orders', 'settings'];
+  var VIEW_OF = { saved: 'saved', teams: 'orders', messages: 'orders', orders: 'orders', review: 'tags', codes: 'tags', gift: 'tags', settings: 'settings' };
+  function toPay(d) { return (d.orders || []).filter(function (o) { return o.due && !o.paid && !o.claimed && !o.team && o.status !== 'dismissed'; }).length + (d.teams || []).filter(function (t) { return t.due && !t.paid && !t.claimed; }).length; }
+  function tabbar() {
+    var bar = document.getElementById('tabbar'), d = S.data;
+    document.body.classList.toggle('tabbed', !!d); bar.hidden = !d; if (!d) return;
+    var n = toPay(d);
+    [].forEach.call(bar.querySelectorAll('[data-view]'), function (b) {
+      var on = b.dataset.view === S.view; b.setAttribute('aria-current', on ? 'page' : 'false');
+      var dot = b.querySelector('.dot'); if (dot) dot.remove();
+      if (b.dataset.view === 'orders' && n) { dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = n; dot.setAttribute('aria-label', n + ' to pay'); b.appendChild(dot); }
+      if (b.dataset.view === 'settings' && d.mail && !d.me.verified) { dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = '1'; dot.setAttribute('aria-label', 'email to confirm'); b.appendChild(dot); }
+    });
+  }
+  function banners() {
+    return (S.msg ? '<div class="msg">' + esc(S.msg) + '</div>' : '') + (S.err ? '<div class="err" role="alert" style="margin:0 0 18px">' + esc(S.err) + '</div>' : '');
+  }
+  // free cards and gift card money, at the top of their tags so it's never missed
+  function walletHtml(d) {
+    var h = '', free = d.credits || [];
     if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + '</p>'
       + free.filter(function (x) { return x.note; }).map(function (x) { return '<p class="note">' + esc(x.note) + '</p>'; }).join('') + '<div class="acts"><a class="btn gold sm" href="/build/">Use it</a></div></div>';
-    // gift cards: money to spend, already paid for
     (d.gifts || []).filter(function (g) { return g.left > 0; }).forEach(function (g) {
       h += '<div class="box gold gift" id="gift"><b>Gift card: ' + money(g.left) + ' to spend</b><p class="hint">It comes off your next order by itself' + (g.left < g.amount ? ' (it started at ' + money(g.amount) + ')' : '') + '. Its tag' + (g.num ? ', ' + esc(g.num) + ',' : '') + ' is yours too: set it up as your own card whenever you\'re ready.</p><div class="acts"><a class="btn gold sm" href="/shop/">Spend it</a></div></div>';
     });
-    // lost alerts
-    h += '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
+    var rw = ((d.codes && d.codes.rewards) || []).filter(function (x) { return !x.used; });
+    if (rw.length) h += '<div class="box gold"><b>' + (rw.length === 1 ? money(rw[0].off) + ' off your next order' : rw.length + ' codes for money off') + '</b><div class="rewards">' + rw.map(function (x) { return '<div class="reward"><b>' + money(x.off) + ' off</b><span>Code <code>' + esc(x.code) + '</code> · ' + esc(x.note) + '</span></div>'; }).join('') + '</div><p class="hint">Type the code in Build your card when you order, and it comes off.</p></div>';
+    return h;
+  }
+  function alertsHtml(d) {
+    var me = d.me, anyAlerts = d.tags.some(function (t) { return t.alerts; });
+    return '<div class="box' + (anyAlerts && S.push !== 'on' ? ' gold' : '') + '" id="alerts"><b>Lost alerts</b><p class="hint">For pet tags and if-found tags: when someone taps one, you\'re told straight away, and if they share where they are, you get a map. Your own taps don\'t count.</p>' + pushHtml()
       + (d.mail ? '<label class="check"><input type="checkbox" id="emailAlerts"' + (me.emailAlerts ? ' checked' : '') + '><span>Email me too</span></label>' : '') + '</div>';
+  }
+  function tagsView(d) {
+    var me = d.me, h = '<h1 class="fade">Hi, ' + esc(me.name.split(/\s+/)[0]) + '</h1>' + banners();
+    h += walletHtml(d);
     h += '<h2>My tags</h2>' + (d.tags.length ? d.tags.map(tagHtml).join('') : '<div class="empty">Tags you order while you\'re logged in show up here once they\'re made. A tag someone gives you or shares with you shows up here too.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>');
-    h += savedHtml(d.saved || []);
-    h += teamsHtml(d.teams || []);
-    h += messagesHtml(d.messages || []);
-    h += '<h2>Orders</h2>' + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.</div>');
-    var plans = d.plans;
-    h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
-      + (plans.some(function (p) { return p.active; }) ? '' : '<div class="plan"><div><b>Etchwell Unlimited</b><small>Unlimited changes to all your tags.</small></div></div><div class="plan"><div><b>Shop plan</b><small>For counter stands and stickers: change your menu, Wi-Fi or specials any time, and worn stickers replaced.</small></div></div><div class="plan"><div><b>Tag care</b><small>Replacements after the first year, and a new one if you lose it.</small></div></div>')
-      + '<p class="hint">Want a plan, or more time on one? Text us at <a href="sms:' + SMS + '">' + PHONE + '</a> and pay in cash or by Cash App.</p><div class="acts"><a class="btn line sm" href="/plans/">See plans and prices</a></div></div>';
     // invite a friend: they get money off their first order, and so do you once it's paid
     var cd = d.codes;
     if (cd && cd.referral) {
-      var off = money(cd.referral.off), link = location.origin + '/?ref=' + cd.referral.code, rw = (cd.rewards || []).filter(function (x) { return !x.used; });
+      var off = money(cd.referral.off), link = location.origin + '/?ref=' + cd.referral.code;
       h += '<h2 id="codes">Invite a friend</h2><div class="box"><p class="hint" style="margin-top:0">Send a friend your link. They get ' + off + ' off their first order, and once it\'s paid you get ' + off + ' off your next one.</p>'
         + '<div class="reflink"><code>' + esc(link.replace(/^https?:\/\//, '')) + '</code><button class="btn gold sm" type="button" data-refshare="' + esc(link) + '">Share my link</button></div>'
-        + (cd.referral.friends ? '<p class="hint">' + cd.referral.friends + (cd.referral.friends === 1 ? ' friend has' : ' friends have') + ' ordered with it so far.</p>' : '')
-        + (rw.length ? '<div class="rewards">' + rw.map(function (x) { return '<div class="reward"><b>' + money(x.off) + ' off</b><span>Code <code>' + esc(x.code) + '</code> · ' + esc(x.note) + '</span></div>'; }).join('') + '<p class="hint">Type the code in Build your card when you order, and it comes off.</p></div>' : '') + '</div>';
+        + (cd.referral.friends ? '<p class="hint">' + cd.referral.friends + (cd.referral.friends === 1 ? ' friend has' : ' friends have') + ' ordered with it so far.</p>' : '') + '</div>';
     }
-    h += reviewHtml(d.review);
-    // details
+    return h + reviewHtml(d.review);
+  }
+  function savedView(d) { return '<h1 class="fade" id="saved">Saved cards</h1>' + banners() + savedHtml(d.saved || []); }
+  function ordersView(d) {
+    return '<h1 class="fade" id="orders">Orders</h1>' + banners() + (d.orders.length ? '<div class="box" style="padding-top:4px;padding-bottom:4px">' + d.orders.map(orderHtml).join('') + '</div>' : '<div class="empty">Nothing ordered from this account yet.<div class="acts"><a class="btn gold sm" href="/build/">Order a tag</a></div></div>')
+      + messagesHtml(d.messages || []) + teamsHtml(d.teams || []);
+  }
+  function settingsView(d) {
+    var me = d.me, plans = d.plans;
+    var h = '<h1 class="fade" id="settings">Settings</h1><p class="lede">' + esc(me.email) + '</p>' + banners();
+    if (d.mail && !me.verified) h += '<div class="box gold"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
+    h += alertsHtml(d);
+    h += '<h2>Plans and care</h2><div class="box">' + (plans.length ? plans.map(function (p) { return '<div class="plan"><div><b>' + esc(p.name) + '</b><small>' + (p.active ? 'Paid through ' + esc(day(p.ends)) : 'Ended ' + esc(day(p.ends))) + '</small></div>' + (p.active ? '<i class="chip ok">Active</i>' : '<i class="chip mute">Ended</i>') + '</div>'; }).join('') : '')
+      + (plans.some(function (p) { return p.active; }) ? '' : '<div class="plan"><div><b>Etchwell Unlimited</b><small>Unlimited changes to all your tags.</small></div></div><div class="plan"><div><b>Shop plan</b><small>For counter stands and stickers: change your menu, Wi-Fi or specials any time, and worn stickers replaced.</small></div></div><div class="plan"><div><b>Tag care</b><small>Replacements after the first year, and a new one if you lose it.</small></div></div>')
+      + '<p class="hint">Want a plan, or more time on one? Text us at <a href="sms:' + SMS + '">' + PHONE + '</a> and pay in cash or by Cash App.</p><div class="acts"><a class="btn line sm" href="/plans/">See plans and prices</a></div></div>';
     h += '<h2>Your details</h2><form class="box" id="f-me"><label for="m-name" style="margin-top:0">Name</label><input type="text" id="m-name" value="' + esc(me.name) + '" autocomplete="name" required><label for="m-phone">Phone</label><input type="tel" id="m-phone" value="' + esc(me.phone) + '" autocomplete="tel"><p class="hint">To change your email, call or text us.</p><div class="acts"><button class="btn line sm" type="submit">Save</button></div></form>'
       + '<form class="box" id="f-pass"><label for="p-cur" style="margin-top:0">Current password</label><input type="password" id="p-cur" autocomplete="current-password" required><label for="p-new">New password</label><input type="password" id="p-new" autocomplete="new-password" minlength="8" required><div class="acts"><button class="btn line sm" type="submit">Change password</button></div></form>'
       + '<div class="acts" style="margin-top:22px"><button class="btn line" type="button" data-act="logout">Log out</button><button class="btn quiet" type="button" data-act="delete">Delete my account</button></div>'
       + (S.del ? '<form class="box" id="f-delete"><b>Delete your account?</b><p class="hint">Your tags keep working. They just leave your account, and you stop getting alerts. Your orders stay with us so we can still help with them.</p><label for="d-pass">Your password</label><input type="password" id="d-pass" autocomplete="current-password" required><div class="acts"><button class="btn danger sm" type="submit">Delete it</button><button class="btn quiet sm" type="button" data-act="nodelete">Keep it</button></div></form>' : '');
-    app.innerHTML = h;
-    if (H.kind === 'saved' || H.kind === 'teams' || H.kind === 'review' || H.kind === 'messages') { var jump = H.kind; H = { kind: '' }; var sv = document.getElementById(jump); if (sv) sv.scrollIntoView({ block: 'start' }); }
+    return h;
+  }
+  function home() {
+    var d = S.data, jump = '', pending = H.kind === 'tag' ? H.value : '';
+    if (VIEW_OF[H.kind]) { S.view = VIEW_OF[H.kind]; jump = H.kind === 'orders' || H.kind === 'settings' ? '' : H.kind; H = { kind: '' }; }
+    if (pending) S.view = 'tags';
+    // first look: their tags, or their orders while nothing's made yet
+    if (VIEWS.indexOf(S.view) < 0) S.view = !d.tags.length && (d.orders.length || (d.teams || []).length) ? 'orders' : 'tags';
+    app.innerHTML = S.view === 'saved' ? savedView(d) : S.view === 'orders' ? ordersView(d) : S.view === 'settings' ? settingsView(d) : tagsView(d);
+    setHash(S.view === 'tags' ? '' : S.view);
+    tabbar();
+    if (jump) { var sv = document.getElementById(jump); if (sv) sv.scrollIntoView({ block: 'start' }); }
     if (pending) { H = { kind: '' }; var el = document.getElementById('tag-' + pending); if (el) el.scrollIntoView({ block: 'start' }); }
   }
+  // a link to another part of the account while it's open (#messages, #tag=...) switches to it
+  window.addEventListener('hashchange', function () {
+    if (!S.data) return;
+    var h = location.hash.slice(1), m = /^tag=([A-Z0-9]+)$/.exec(h);
+    if (m) H = { kind: 'tag', value: m[1] }; else if (VIEW_OF[h]) H = { kind: h }; else return;
+    S.msg = ''; S.err = ''; home(); if (!m && (h === 'orders' || h === 'settings' || h === 'saved')) scrollTo(0, 0);
+  });
+  function go(view) { S.view = view; S.msg = ''; S.err = ''; S.del = false; home(); scrollTo(0, 0); }
 
   // ---------------------------------------------------------------- messages: your conversations with us, answered here
   function messagesHtml(list) {
@@ -561,6 +649,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
   document.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled || b.type === 'submit') return;
     var d = b.dataset, a = d.act;
+    if (d.view) return go(d.view);
     if (d.tab) { S.tab = d.tab; S.err = ''; formKeep('tab', d.tab); return signedOut(); }
     if (d.skind !== undefined) { S.skind = d.skind; return home(); }
     if (d.lostask) { S.open[d.lostask] = 'lost'; home(); var lo = document.getElementById('lo-' + d.lostask); if (lo) lo.focus(); return; }

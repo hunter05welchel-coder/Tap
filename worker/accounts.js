@@ -521,7 +521,7 @@ export const accountMixin = {
   // Everything the account page shows.
   accountOut(me) {
     const now = Date.now(), today = Math.floor(now / DAY);
-    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.off_at, c.created_at, c.state, c.lost_at, c.lost_note, c.alias_of FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
+    const tags = this.rows('SELECT o.role, o.since, c.code, c.num, c.type, c.name, c.payload, c.off_at, c.created_at, c.state, c.lost_at, c.lost_note, c.alias_of FROM owners o JOIN cards c ON c.code = o.code WHERE o.customer = ? ORDER BY c.created_at DESC', me.id).map(t => {
       if (t.alias_of && !this.checkAlias(this.row('SELECT * FROM cards WHERE code = ?', t.code)).alias_of) Object.assign(t, { alias_of: null, state: 'claimed' });
       const byDay = {}; for (const r of this.rows('SELECT day, n FROM taps WHERE code = ? AND day > ?', t.code, today - 14)) byDay[r.day] = r.n;
       const days = []; for (let d = today - 13; d <= today; d++) days.push(byDay[d] || 0);
@@ -530,6 +530,9 @@ export const accountMixin = {
         code: t.code, num: t.num, type: t.type, name: t.name, role: t.role, off: !!t.off_at, settingUp: t.state === 'claimed', opens: t.alias_of ? (this.row('SELECT code, num, name FROM cards WHERE code = ?', t.alias_of) || null) : null, lost: (x => x && x.lost_at ? { at: x.lost_at, note: x.lost_note } : null)(t.alias_of ? this.row('SELECT lost_at, lost_note FROM cards WHERE code = ?', t.alias_of) : t), saves: (this.row('SELECT COUNT(*) AS n FROM saves WHERE code = ?', t.code) || {}).n, since: t.since, alerts: !!ALERT_TYPES[t.type],
         taps: { total: (this.row('SELECT COALESCE(SUM(n), 0) AS n FROM taps WHERE code = ?', t.code) || {}).n, week: days.slice(7).reduce((a, b) => a + b, 0), days, last: (this.row('SELECT MAX(at) AS at FROM taplog WHERE code = ?', t.code) || {}).at || null },
         location: loc ? { at: loc.at, lat: loc.lat, lng: loc.lng } : null,
+        // what the page looks like (the preview in their account) and the order it came from (Order another)
+        page: t.state === 'claimed' ? '' : t.alias_of ? ((this.row('SELECT payload FROM cards WHERE code = ?', t.alias_of) || {}).payload || '') : (t.payload || ''),
+        again: (r => this.canReorder(r) ? 'R-' + String(r.id).padStart(4, '0') : '')(this.row('SELECT * FROM requests WHERE card_code = ? AND customer = ? ORDER BY id DESC', t.code, me.id)),
         people: t.role === 'owner' ? this.rows("SELECT c.id, c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role = 'shared'", t.code) : [],
         owner: t.role === 'shared' ? ((this.row("SELECT c.name FROM owners o JOIN customers c ON c.id = o.customer WHERE o.code = ? AND o.role IN ('owner', 'gift')", t.code) || {}).name || '') : ''
       };

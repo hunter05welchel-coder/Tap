@@ -23,7 +23,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787', MOCK = 'http://127.0.0.
   assert.strictEqual((await call('GET', '/api/account', null, null, kim.cookie)).data.review, null);
   assert.match((await call('POST', '/api/account/review', { stars: 5, text: 'Works great so far.', name: 'Kim P.' }, null, kim.cookie)).data.error, /once your tag is made/);
   const kp = await phone('10.40.0.1', kim.cookie);
-  await kp.goto(BASE + '/account/'); await kp.waitForSelector('#f-me');
+  await kp.goto(BASE + '/account/'); await kp.waitForSelector('.tabbar:not([hidden])');
   assert.strictEqual(await kp.locator('#review').count(), 0);
 
   // ---- her pet tag is made: she writes one

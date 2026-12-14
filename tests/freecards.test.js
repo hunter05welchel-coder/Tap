@@ -132,7 +132,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   p = await kctx.newPage(); watch(p);
   await p.goto(BASE + '/account/'); await p.waitForSelector('.free');
   assert.match(await p.innerText('.free'), /You have a free card[\s\S]*Happy birthday/);
-  assert.match(await p.innerText('#app'), /Free card/);   // the order it was used on
+  await p.click('.tabbar [data-view="orders"]'); await p.waitForSelector('h1#orders');
+  assert.match(await p.innerText('#app'), /Free card/);   // the order it was used on, under Orders
+  await p.click('.tabbar [data-view="tags"]'); await p.waitForSelector('.free');
   await p.screenshot({ path: '/tmp/wr/free-account.png' });
   await Promise.all([p.waitForNavigation(), p.click('.free a')]);
   assert.ok(/\/build\/$/.test(p.url()));
@@ -148,7 +150,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   q = await last(); assert.deepStrictEqual([q.creditOff, q.item], [1500, 'pettag']);
   assert.strictEqual((await me(kim.cookie)).freeCards, 0);
   // the account box is gone once it's used
-  await p.goto(BASE + '/account/'); await p.waitForSelector('#alerts');
+  await p.goto(BASE + '/account/'); await p.waitForSelector('.tabbar:not([hidden])'); await p.waitForSelector('h1');
   assert.strictEqual(await p.locator('.free').count(), 0);
   // the dev side tells whoever makes it
   await p.goto(BASE + '/dev/'); await p.evaluate(k => localStorage.setItem('ew.key', k), owner); await p.goto(BASE + '/dev/#open=req:' + q.id); await p.reload();

@@ -89,8 +89,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await zctx.addCookies([{ name: 'ew_s', value: zoe.cookie.split('=')[1], url: BASE }]);
   p = await zctx.newPage(); watch(p);
   await p.goto(BASE + '/account/'); await p.waitForSelector('#tag-' + biz.code);
-  assert.match(await p.innerText('#tag-' + biz.code), /Saved by 1 person/);
-  assert.match(await p.innerText('#saved + .empty, #app'), /Tap Save on someone's Etchwell card/);
+  assert.match(await p.innerText('#tag-' + biz.code), /saved by 1 person/i);
+  await p.click('.tabbar [data-view="saved"]'); await p.waitForSelector('h1#saved');
+  assert.match(await p.innerText('#app'), /Tap Save on someone's Etchwell card/);
   // and her own card page has no Save button
   await p.goto(BASE + '/c/?k=' + biz.code); await p.waitForSelector('button.share'); assert.strictEqual(await p.locator('.share:text-matches("Save")').count(), 0);
   // a deleted card leaves everyone's saved list

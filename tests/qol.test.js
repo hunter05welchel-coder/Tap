@@ -81,7 +81,8 @@ const until = async (fn, what) => { for (let i = 0; i < 40; i++) { const v = awa
 
   // ---- pay with one tap: her unpaid one-item order shows Cash App with the amount
   await call('POST', '/api/requests', { type: 'f', name: 'Bag', payload: K.encode('f', { name: 'Bag', phone: '5550104000' }), item: 'iffound', contact: { name: 'Kim', phone: '555 010 4000' } }, null, kim.cookie, '10.3.1.9');
-  await kp.reload(); await kp.waitForSelector('.paynow a');
+  await kp.reload(); await kp.click('.tabbar [data-view="orders"]'); await kp.waitForSelector('.paynow a');   // the Orders tab shows a dot for it
+  assert.ok(Number(await kp.textContent('.tabbar [data-view="orders"] .dot')) >= 1, 'the Orders tab shows how many are waiting to be paid');
   assert.strictEqual(await kp.getAttribute('.paynow a', 'href'), 'https://cash.app/$sadrider07/12');
   const card = (await call('GET', '/api/site')).data.payOnline;   // with card payments on, a card button comes first and Cash App sits beside it
   assert.match(await kp.innerText('.paynow'), card ? /Pay \$12 by card[\s\S]*Cash App[\s\S]*put R-\d{4} in the note/ : /Pay \$12 with Cash App[\s\S]*Put R-\d{4} in the note/);

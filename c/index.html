@@ -375,6 +375,7 @@ body.demo-top #app { margin-top: 46px; }
   // The card's details ride in the part of the link after "#". Browsers never send that part to a server.
   var FIELDS = ['name', 'title', 'company', 'phone', 'email', 'web', 'bio', 'ig', 'tt', 'li', 'theme', 'demo', 'img', 'links', 'nc', 'fx'];
   var FX = window.EtchwellFlair, PV = /[?&]pv=1(&|$)/.test(location.search);   // pv: the live preview inside the card builder
+  var STILL = PV && /[?&]still=1(&|$)/.test(location.search);   // still: the small previews in someone's account, no moving effects
   var FAMILY = { '': 'lux', m: 'min', i: 'ind', d: 'dark', c: 'cozy', b: 'bold', k: 'cute', h: 'creepy', n: 'neon', a: 'arcade', g: 'galaxy', y: 'y2k' };
   // For the picker on a sample card: [code, name, [[colour name, swatch half, swatch half], ...]]
   var CATALOG = [
@@ -771,7 +772,7 @@ body.demo-top #app { margin-top: 46px; }
       document.body.appendChild(bk); document.body.classList.add('demo-top');
     }
     app.appendChild(rest);
-    var begin = function (tapped) { if (FX && style) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' || kind === 't' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV, tapped: tapped }); };
+    var begin = function (tapped) { if (FX && style && !STILL) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' || kind === 't' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV, tapped: tapped }); };
     if (kind === 'g' && !PV && d.demo !== '1') giftWrap(d, function () { begin(true); }); else begin(false);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
   }
@@ -840,7 +841,7 @@ body.demo-top #app { margin-top: 46px; }
     app.appendChild(card);
     if (f.nc !== '1') { var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card'); credit.href = '../s/'; rest.appendChild(credit); }
     app.appendChild(rest);
-    if (FX && style) FX.start({ card: card, rest: rest, o: style, name: f.from || 'A message for you', first: '', initials: '\u2709', pv: PV });
+    if (FX && style && !STILL) FX.start({ card: card, rest: rest, o: style, name: f.from || 'A message for you', first: '', initials: '\u2709', pv: PV });
   }
   // Tilting the phone moves the light across the foil, like turning a real card in your hand.
   function onTilt(e) {

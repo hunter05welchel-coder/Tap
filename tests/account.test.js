@@ -256,7 +256,7 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   assert.match(await page.innerText('main'), /Your order is waiting/);
   await page.fill('#s-name', 'Kim Park'); await page.fill('#s-email', 'kim@example.com'); await page.fill('#s-pass', 'kim-park-2026');
   await page.click('#f-signup [type=submit]');
-  await page.waitForSelector('h1:has-text("Hi, Kim")');
+  await page.waitForSelector('h1#orders');   // nothing made yet: her account opens on the order
   let text = await page.innerText('main');
   assert.match(text, /Your order is in your account now/); assert.match(text, new RegExp(kimRef)); assert.match(text, /a gift/);
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('ew.claims')), null, 'the claim is used up');
@@ -281,10 +281,15 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   text = await page.innerText('#tag-' + petCard.code);
   assert.match(text, /Biscuit/); assert.match(text, /2\s*taps/); assert.match(text, /shared where they were/);
   assert.strictEqual(await page.getAttribute('#tag-' + petCard.code + ' .where a', 'href'), 'https://www.google.com/maps?q=29.21081,-81.02283');
+  // the pet tag itself offers to turn on alerts for this phone (headless Chrome has push, but no push service to reach)
+  assert.ok(await page.$('#tag-' + petCard.code + ' [data-act="pushon"]'));
+  // Settings: the plan, and the full alerts box with email alerts on
+  await page.click('.tabbar [data-view="settings"]'); await page.waitForSelector('h1#settings');
   assert.match(await page.innerText('main'), /Etchwell Unlimited/);
-  // alerts box offers to turn on this phone (headless Chrome has push, but no push service to reach)
-  assert.ok(await page.$('[data-act="pushon"], #alerts .hint'));
+  assert.ok(await page.$('#alerts [data-act="pushon"], #alerts .hint'));
   assert.ok(await page.isChecked('#emailAlerts'));
+  assert.strictEqual(await page.evaluate(() => location.hash), '#settings', 'the tab is in the address, so a refresh stays on it');
+  await page.click('.tabbar [data-view="tags"]'); await page.waitForSelector('#tag-' + petCard.code);
   // changes: one button, Edit page, which opens their tag in the editor
   assert.strictEqual(await page.locator('[data-change]').count(), 0);
   assert.strictEqual(await page.getAttribute('#tag-' + petCard.code + ' a.btn.gold', 'href'), '/build/?own=' + petCard.code);
@@ -309,7 +314,8 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   await page.reload(); await page.waitForSelector('[data-unshare]');
   await page.click('[data-unshare]'); await page.waitForSelector('#toast.on:has-text("Removed")');
   // log out from the page
-  await page.click('[data-act="logout"]'); await page.waitForSelector('#f-login');
+  await page.click('.tabbar [data-view="settings"]'); await page.click('[data-act="logout"]'); await page.waitForSelector('#f-login');
+  assert.ok(await page.$eval('#tabbar', n => n.hidden), 'no tabs once logged out');
   assert.match(await page.innerText('main'), /logged out/);
 
   // a stranger finds Biscuit: the page offers to share where they are, and the owner gets the map
@@ -337,7 +343,7 @@ const linkToken = (link, kind) => (new RegExp('#' + kind + '=([A-Z0-9]+)$').exec
   await kp.goto(resetLink); await kp.waitForSelector('#f-reset');
   await kp.fill('#r-pass', 'kim-new-pass-1'); await kp.click('#f-reset [type=submit]');
   await kp.waitForSelector('.msg:has-text("new password is saved")');
-  assert.strictEqual(new URL(kp.url()).hash, '', 'the token leaves the address bar');
+  assert.ok(!/reset=/.test(new URL(kp.url()).hash), 'the token leaves the address bar (only the tab name is left)');
 
   // the dev side: the Accounts view and a customer's page
   const dev = await browser.newContext({ viewport: { width: 1100, height: 900 } });
