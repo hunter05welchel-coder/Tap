@@ -196,7 +196,8 @@ body.tabbed .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   var PHONE = '386 631 4592', SMS = '3866314592';
   // what the link asked for: #claim= (a gift) #share= #reset= #verify= #tag= #new
   var H = (function () { var h = location.hash.slice(1), m = /^(claim|share|reset|verify|tag|setup|save|login)=([A-Z0-9]+)$/.exec(h); return m ? { kind: m[1], value: m[2] } : { kind: h === 'new' ? 'new' : /^(saved|teams|review|messages|orders|settings|codes|gift)$/.test(h) ? h : '' }; })();
-  var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : '';
+  // back to where they came from once they've logged in: Build your card, or connecting Claude (that page saved its own address)
+  var BACK = /[?&]back=build\b/.test(location.search) ? '/build/' : /[?&]back=connect\b/.test(location.search) ? (function () { try { var c = localStorage.getItem('ew.connect') || ''; return /^\/(oauth\/)?authorize\?/.test(c) ? c : ''; } catch (e) { return ''; } })() : '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function api(method, path, body) {

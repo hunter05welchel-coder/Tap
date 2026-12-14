@@ -7,6 +7,7 @@ import '../c/flair.js';   // profile styles: the same lists and rules the card p
 import { accountMixin } from './accounts.js';   // customer accounts, tap stats and lost alerts
 import { stockMixin } from './stock.js';
 import { siteMixin } from './site.js';
+import { mcpMixin, INTERNAL } from './mcp.js';   // the Etchwell connector for Claude: sign-in, and tools over this same API
 import { storeMixin, lineTotal } from './store.js';   // the online store: card checkout, Florida tax, stock from Tagsmith, local orders   // the website's extras run from the dev side: ordering switch, announcement, Q&A, codes, Stripe...   // stock tags set up by the customer, and customers changing their own pages
 const FLAIR = globalThis.EtchwellFlair;
 
@@ -165,7 +166,7 @@ export default {
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && (path === '/api/songs' || path.startsWith('/api/song/'))) return songApi(request, env, ctx, path);
     if (request.method === 'GET' && path === '/api/vcf') return vcfFile(request);
-    if (path.startsWith('/api/') || path.startsWith('/p/') || path.startsWith('/go/')) {
+    if (path.startsWith('/api/') || path.startsWith('/p/') || path.startsWith('/go/') || path === '/mcp' || path.startsWith('/.well-known/oauth-') || path.startsWith('/oauth/') || ['/authorize', '/token', '/register'].includes(path)) {
       const store = env.STORE.get(env.STORE.idFromName('main'));
       return store.fetch(request);
     }
@@ -211,6 +212,7 @@ export class Store extends DurableObject {
     this.initStock();
     this.initSite();
     this.initStore();
+    this.initMcp();
     try { this.sql.exec('ALTER TABLE customers ADD COLUMN review_asked_at INTEGER'); } catch (e) { /* already there: asked once for a review */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN with_plus INTEGER NOT NULL DEFAULT 0'); } catch (e) { /* already there */ }
     try { this.sql.exec('ALTER TABLE credits ADD COLUMN used_code TEXT'); } catch (e) { /* already there: a free card with Profile Plus used for Plus on a tag they have */ }
@@ -249,6 +251,7 @@ export class Store extends DurableObject {
   row(query, ...args) { return this.rows(query, ...args)[0] || null; }
 
   async whoIs(request) {
+    const inner = INTERNAL.get(request); if (inner) return inner;   // the connector, working for the owner
     const m = /^Bearer (ew_[A-Z0-9]{32})$/.exec(request.headers.get('authorization') || '');
     if (!m) return null;
     const person = this.row('SELECT id, name, role FROM people WHERE key_hash = ? AND off_at IS NULL', await sha256(m[1]));
@@ -406,6 +409,7 @@ export class Store extends DurableObject {
         const save = await this.saveState(request, m[1], c.type);
         return json(Object.assign({ type: c.type, payload: c.payload }, tap.found ? { found: true } : {}, c.sound_off ? { noSound: true } : {}, save ? { save } : {}, c.lost_at ? { lost: { note: c.lost_note } } : {}));
       }
+      if (path === '/mcp' || path.startsWith('/.well-known/') || path.startsWith('/oauth/') || ['/authorize', '/token', '/register'].includes(path)) return (await this.connectorApi(request, url, path, method)) || fail(404, 'not found');
       const shop = await this.storeApi(request, url, path, method);
       if (shop) return shop;
       const site = await this.siteApi(request, url, path, method);
@@ -558,6 +562,14 @@ export class Store extends DurableObject {
       if (!me) return fail(401, 'Sign in again: this key is not recognised or was switched off.');
       const owner = me.role === 'owner';
       if (method === 'GET' && path === '/api/me') return json({ me });
+      // the Claude connector: is it connected, and disconnect it (the owner, from the dev side; never through the connector itself)
+      if (path === '/api/connector' || path.startsWith('/api/connector/')) {
+        if (!owner || INTERNAL.get(request)) return fail(403, 'Only the owner can see or end Claude\'s connection');
+        if (method === 'GET') return json({ connections: this.connections() });
+        const g = /^\/api\/connector\/(g_[A-Za-z0-9_-]{16})$/.exec(path);
+        if (method === 'DELETE') { if (g) this.sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', g[1]); else this.sql.exec('DELETE FROM oauth_tokens'); this.log(me.id, 'settings', 'Disconnected Claude'); return json({ connections: this.connections() }); }
+        return fail(405, 'Not that');
+      }
       const staffAcc = await this.staffAccountApi(me, owner, request, url, path, method);
       if (staffAcc) return staffAcc;
       const stock = await this.stockApi(me, owner, request, url, path, method);
@@ -951,6 +963,7 @@ export class Store extends DurableObject {
   }
 }
 Object.assign(Store.prototype, accountMixin);
+Object.assign(Store.prototype, mcpMixin);
 Object.assign(Store.prototype, siteMixin({ safeUrl, randomCode, isPlus, coverFor, bulkOffFor, TYPE_DIGIT, MAX_PAYLOAD, MAX_NAME }));
 Object.assign(Store.prototype, storeMixin({ randomCode, NOT_FREE, bulkOffFor }));
 Object.assign(Store.prototype, stockMixin({ isPlus, TYPE_DIGIT, randomCode, livePrice, MAX_PAYLOAD, MAX_NAME, MAX_PHOTO, PHOTO_TYPES, NOT_FREE, dollars, photoKind }));

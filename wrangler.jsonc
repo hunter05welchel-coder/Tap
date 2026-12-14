@@ -7,7 +7,7 @@
     "directory": ".",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/p/*", "/go/*"]
+    "run_worker_first": ["/api/*", "/p/*", "/go/*", "/mcp", "/.well-known/*", "/oauth/*", "/authorize", "/token", "/register"]
   },
   // All cards, photos and sign-in keys live in one Durable Object with its own SQLite database.
   "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
