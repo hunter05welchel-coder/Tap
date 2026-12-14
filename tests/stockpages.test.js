@@ -45,7 +45,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8787';
   await p.click('#next');   // to the look
   await p.waitForFunction(() => /Style your page/.test(document.getElementById('panel').innerText));
   const lookText = await p.innerText('#panel');
-  assert.match(lookText, /Profile Plus is on for this tag/, 'a stock tag comes with Profile Plus');
+  assert.match(lookText, /Every style here is included/, 'every style is included');
   assert.ok(!/\$\d|paid|Cash App/i.test(lookText), 'nothing about paying on a stock tag: ' + lookText.slice(0, 200));
   await p.click('#next');   // to save
   await p.waitForFunction(() => /Ready to go live/.test(document.getElementById('panel').innerText));

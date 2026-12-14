@@ -350,7 +350,7 @@ input:focus, textarea:focus { outline: 2px solid var(--gold); outline-offset: 1p
     if (d.mail && !me.verified) h += '<div class="box gold" style="margin-bottom:6px"><b>Check your email</b><p class="hint">We sent you a link to confirm it\'s yours. Email alerts start once you do.</p><div class="acts"><button class="btn line sm" type="button" data-act="verify">Send it again</button></div></div>';
     // free cards Etchwell gave them
     var free = d.credits || [];
-    if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + ' Every new tag comes with Profile Plus.' + '</p>'
+    if (free.length) h += '<div class="box gold free"><b>' + (free.length === 1 ? 'You have a free card' : 'You have ' + free.length + ' free cards') + '</b><p class="hint">Order any one item while you\'re logged in, like a card, a pet tag or a band, and it\'s on us.' + (free.length > 1 ? ' Each one covers one item.' : '') + '</p>'
       + free.filter(function (x) { return x.note; }).map(function (x) { return '<p class="note">' + esc(x.note) + '</p>'; }).join('') + '<div class="acts"><a class="btn gold sm" href="/build/">Use it</a></div></div>';
     // gift cards: money to spend, already paid for
     (d.gifts || []).filter(function (g) { return g.left > 0; }).forEach(function (g) {

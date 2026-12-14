@@ -40,7 +40,7 @@ const DEFAULT_PRODUCTS = [
   { id: 'pettag', name: 'Pet tag', price: 1500 }, { id: 'tipband', name: 'Tip band', price: 2000 }, { id: 'iffound', name: 'If-found fob', price: 1200 },
   { id: 'bracelet', name: 'Emergency bracelet', price: 1500 }, { id: 'bizfob', name: 'Business fob', price: 2000 }, { id: 'socialband', name: 'Social band', price: 1500 },
   { id: 'gift', name: 'Gift keychain', price: 2000 }, { id: 'sticker', name: 'Tap sticker', price: 1000 }, { id: 'stand', name: 'Counter stand', price: 2000 },
-  { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 }, { id: 'plus', name: 'Profile Plus', price: 500 },
+  { id: 'change', name: 'Card change', price: 500 }, { id: 'fun', name: 'Fun tag', price: 1500 }, { id: 'plus', name: 'Page styles', price: 500, hidden: true },
   { id: 'plusyear', name: 'Etchwell Unlimited, a year', price: 2400 }, { id: 'plusmonth', name: 'Etchwell Unlimited, a month', price: 200 },
   { id: 'shopyear', name: 'Shop plan, a year', price: 6000 }, { id: 'shopmonth', name: 'Shop plan, a month', price: 500 },
   { id: 'careyear', name: 'Tag care, a year', price: 1200 }, { id: 'caremonth', name: 'Tag care, a month', price: 100 },
@@ -68,7 +68,7 @@ function nextMorning(now) {
   for (let i = 0; i < 30 && hourNY(t) !== 8; i++) t += 3600000;
   return t + 2 * 60000;   // a couple of minutes past, so it never runs twice in one hour
 }
-// Things a free card can't be: changes, Profile Plus and plans
+// Things a free card can't be: changes, styles for a page (from before every style was included) and plans
 // Team deal: money off each Card when a team orders everyone their own card. Five or more copies of the same card
 // in one order are cheaper still (the Counter Set's price per card), since it's one design made several times.
 const BULK = [[10, 500], [5, 300]];
@@ -249,7 +249,7 @@ export class Store extends DurableObject {
   }
 
   // What an order costs them: any number of anything, with three-for deals, the team deal, a free card, a code,
-  // shipping and (store orders) Florida tax. Profile Plus is free on every new tag, so it's only paid for on its own.
+  // shipping and Florida tax.
   orderDue(r) {
     const qty = r ? r.qty || 1 : 1;
     if (!r || r.free || r.price == null || r.status === 'dismissed') return null;
@@ -373,7 +373,6 @@ export class Store extends DurableObject {
         body = await readJson(); const d = Math.round(Number(body.days) * 86400000);
         if (body.sale) this.sql.exec('UPDATE sales SET made_at = made_at - ?, delivered_at = delivered_at - ? WHERE id = ?', d, d, Number(body.sale));
         else this.sql.exec('UPDATE cards SET created_at = created_at - ?, setup_at = setup_at - ? WHERE code = ?', d, d, String(body.code));
-        if (body.noPlus) this.sql.exec('UPDATE cards SET plus_at = NULL WHERE code = ?', String(body.code));   // a tag from before every new tag came with Profile Plus
         return json({ ok: true });
       }
       let m = /^\/api\/card\/(.*)$/.exec(path);
@@ -685,7 +684,7 @@ export class Store extends DurableObject {
         }
         if (code && r.customer && r.item !== 'change' && this.row('SELECT code FROM cards WHERE code = ?', code)) this.linkCard(code, r.customer, r.for_whom === 'gift' ? 'gift' : 'owner');
         if (code && r.item !== 'change' && r.item !== 'plus') this.saleGetsCard(r.id, code);   // paid before it was made (online, or confirmed): that sale now has its tag
-        if (code && !['change', 'plus'].includes(r.item)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // every new tag comes with Profile Plus
+        if (code && !['change', 'plus'].includes(r.item)) this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, ?) WHERE code = ?', Date.now(), code);   // every style is included
         if (status === 'done' && r.status !== 'done' && !['change', 'plus'].includes(r.item)) this.notifyCustomer(r.customer, 'Your ' + (r.item ? this.productName(r.item).replace(/^The /, '') : 'tag') + ' is made', 'It\'s made and tested. We\'ll be in touch to hand it over.', '/account/');
         if (status !== r.status) this.log(me.id, 'request', { new: 'Reopened', doing: 'Started', done: 'Finished', dismissed: 'Dismissed' }[status] + ' request R-' + String(r.id).padStart(4, '0') + ' (' + r.name + ')', 'R' + r.id);
         return json({ request: this.requestOut(this.row('SELECT * FROM requests WHERE id = ?', r.id)) });

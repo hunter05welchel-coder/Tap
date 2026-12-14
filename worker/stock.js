@@ -7,8 +7,7 @@
 //   - setting up a new stock tag is free, and so is every change on the day it was set up (to get it right);
 //   - after that, one free change in the first 30 days, then $5 a change (sent to us as an order);
 //   - Etchwell Unlimited: change any page, any time;
-//   - Profile Plus styles need Profile Plus for that page: paid once, kept for good. It's never part of a plan.
-//   - a stock tag comes with Profile Plus: it's on from the first tap, since the tag was paid for in person.
+//   - every style is included on every tag (there used to be a paid "Profile Plus" for some of them).
 //
 // Added to the Store (index.js) as methods. A card's state: '' (a normal card), 'stock' (written, asleep),
 // 'sold' (waiting for its first tap), 'claimed' (in someone's account, not set up yet).
@@ -145,8 +144,8 @@ export function stockMixin(h) {
       this.sql.exec('UPDATE cards SET name = ?, payload = ?, updated_at = ?, updated_by = ?' + (r.item === 'plus' ? ', plus_at = ' + now : '') + ' WHERE code = ?', r.name || c.name, r.payload, now, me.id, c.code);
       this.sql.exec('INSERT INTO changes (code, at, by, kind) VALUES (?, ?, ?, ?)', c.code, now, me.id, 'edit');
       this.sql.exec("UPDATE requests SET status = 'done', status_at = ?, status_by = ? WHERE id = ?", now, me.id, r.id);
-      this.log(me.id, 'card', (r.item === 'plus' ? 'Turned on Profile Plus for ' : 'Put the change from ' + ref(r.id) + ' on ') + c.num + ' (' + (r.name || c.name) + ')', c.code);
-      this.notifyCustomer(r.customer, r.item === 'plus' ? 'Profile Plus is on' : 'Your change is on your tag', r.item === 'plus' ? 'Your Plus styles are on ' + (r.name || c.name) + ' now.' : (r.name || c.name) + ' shows your change now.', (c.type === 'u' ? '/go/' : '/c/?k=') + c.code);
+      this.log(me.id, 'card', (r.item === 'plus' ? 'Put the styles from ' + ref(r.id) + ' on ' : 'Put the change from ' + ref(r.id) + ' on ') + c.num + ' (' + (r.name || c.name) + ')', c.code);
+      this.notifyCustomer(r.customer, r.item === 'plus' ? 'Your new look is on' : 'Your change is on your tag', r.item === 'plus' ? 'Your styles are on ' + (r.name || c.name) + ' now.' : (r.name || c.name) + ' shows your change now.', (c.type === 'u' ? '/go/' : '/c/?k=') + c.code);
     },
     // A tag that opens another of their pages stays linked only while that page is still theirs (it may have been given
     // away, taken out of the account or the account closed): otherwise it goes back to blank for its owner to set up.
@@ -166,10 +165,10 @@ export function stockMixin(h) {
 
     // What changing this page costs right now, for this customer.
     editRules(c, customerId) {
-      const now = Date.now(), plusPlan = !!this.activePlan(customerId, 'plus'), plusOk = !!c.plus_at;
+      const now = Date.now(), plusPlan = !!this.activePlan(customerId, 'plus'), plusOk = true;   // every style is included on every tag
       const change = (this.settings().products.find(p => p.id === 'change') || {}), price = change.price != null ? livePrice(change) : 500;
       const plusProd = this.settings().products.find(p => p.id === 'plus'), plusPrice = plusProd ? livePrice(plusProd) : 500;
-      const start = c.setup_at || c.created_at, base = { plusOk, plusPlan, changePrice: price, plusPrice, freePlus: !plusOk && customerId ? this.freePlusCards(customerId) > 0 : false };
+      const start = c.setup_at || c.created_at, base = { plusOk, plusPlan, changePrice: price, plusPrice, freePlus: false };
       if (!c.payload) return Object.assign(base, { free: true, why: 'setup' });
       if (now - start < DAY) return Object.assign(base, { free: true, why: 'firstday', until: start + DAY });
       if (plusPlan) return Object.assign(base, { free: true, why: 'plus' });
@@ -271,9 +270,10 @@ export function stockMixin(h) {
         if (c.type === 'b' ? /^~[a-z]~/.test(payload) : !payload.startsWith('~' + c.type + '~')) return 'This tag is a different kind. Start again from your account.';   // the kind stays what the tag is
         return '';
       };
-      // a change they pay $5 for, or Profile Plus for this page: an order for us, with what they want attached
+      // a change they pay $5 for: an order for us, with what they want attached
       if (method === 'POST' && m[3] === 'request') {
         const kind = b.kind === 'plus' ? 'plus' : 'change', bad = check();
+        if (kind === 'plus') return F(400, 'Every style is included now. Save your page and it goes live with them.');
         if (bad) return F(400, bad);
         // the same change sent again (Save tapped twice, or a retry on a bad connection) is the one already waiting
         const same = this.row("SELECT id, price FROM requests WHERE card_code = ? AND customer = ? AND item = ? AND payload = ? AND status IN ('new', 'doing') ORDER BY id DESC LIMIT 1", c.code, me.id, kind, payload);

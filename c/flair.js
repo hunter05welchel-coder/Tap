@@ -8,7 +8,7 @@
      ly:left|bn:m-aurora|fr:gold|sr:Booking now|nf:gallery|np:marble|ef:dust|au:s.j-royal
    Unknown values are dropped when read, so nothing typed into this field can reach the page as code. Older
    values that have been retired are read as the nearest current one, so pages made before keep a look.
-   Options marked plus belong to Profile Plus: one price for the whole page.
+   Options marked plus were once a paid extra; every style is included now, so the mark only groups them.
    Effects drawn here; the two confetti ones use canvas-confetti (ISC). */
 (function (root) {
   'use strict';
@@ -190,11 +190,11 @@
   function isPlus(fx) { return plusItems(fx).length > 0; }
   // Everything chosen, as [label, value] pairs, for the dev side and Tagsmith.
   function describe(fx) {
-    var o = parse(fx), out = [], x, tag = function (name, plus) { return name + (plus ? ' (Plus)' : ''); };
+    var o = parse(fx), out = [], x, tag = function (name) { return name; };
     var one = function (label, list, k) { var it = o[k] && find(list, o[k]); if (it) out.push([label, tag(it[1], it[2])]); };
     one('Layout', LAYOUTS, 'ly'); one('Photo look', LOOKS, 'ph'); one('Buttons', BUTTONS, 'bt');
     if (o.bn) { var c = CUSTOM.exec(o.bn); x = banner(o.bn); out.push(['Banner', c ? 'Own colours #' + c[1] + ' and #' + c[2] : tag(x.name + (x.video ? ', moving' : ''), x.plus)]); }
-    if (o.cv) out.push(['Own banner photo', o.cv === 'ask' ? 'Yes (Plus). Ask them to send it.' : 'Added (Plus)']);
+    if (o.cv) out.push(['Own banner photo', o.cv === 'ask' ? 'Yes. Ask them to send it.' : 'Added']);
     if (o.lg) out.push(['Logo', o.lg === 'ask' ? 'Yes. Ask them to send it.' : 'Added']);
     one('Photo frame', FRAMES, 'fr');
     if (o.sr) out.push(['Status ring', tag(o.sr, true)]);
@@ -633,7 +633,7 @@
     }
     if (opts.pv) { root.__ewEffect = function (id) { effect(id || o.ef, c); }; return; }
     var sound = a && playable(o.au);
-    if (!sound) { if (o.ef) setTimeout(function () { effect(o.ef, c); }, 650); return; }
+    if (!sound) { if (o.ef) setTimeout(function () { effect(o.ef, c); }, opts.tapped ? 200 : 650); return; }
     var audio = playing = new Audio(); audio.preload = 'auto';
     var song = null, ready = a.kind === 's';
     if (a.kind === 's') audio.src = BASE + 'snd/' + a.id + '.mp3';
@@ -658,6 +658,7 @@
       document.documentElement.classList.remove('gated');   // the card's entrance plays as the screen lifts
       if (o.ef) setTimeout(function () { effect(o.ef, c); }, 120);
     }
+    if (opts.tapped) { opened = true; if (ready) go(); else want = true; if (o.ef) setTimeout(function () { effect(o.ef, c); }, 120); return; }   // already opened with a tap (a gift): play now, no second screen
     g.addEventListener('click', open);
     g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
     document.documentElement.classList.add('gated');

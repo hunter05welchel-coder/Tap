@@ -512,7 +512,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   // ---------------------------------------------------------------- rows
   function reqRow(r) {
     return '<button class="row" type="button" data-open="req:' + r.id + '"' + cur('req:' + r.id) + '><span class="av' + (r.status === 'new' ? ' new' : r.status === 'done' ? ' ok' : r.status === 'dismissed' ? ' mute' : '') + '">' + esc(initials(r.name)) + '</span>'
-      + '<span class="rt"><b>' + esc(r.name) + '</b><small>' + esc(r.ref + ' · ' + (r.item ? (r.qty > 1 ? r.qty + ' × ' : '') + r.itemName : kindName(r.type)) + (r.plus ? ' + Plus' : '') + ' · ' + ago(r.createdAt)) + '</small></span>'
+      + '<span class="rt"><b>' + esc(r.name) + '</b><small>' + esc(r.ref + ' · ' + (r.item ? (r.qty > 1 ? r.qty + ' × ' : '') + r.itemName : kindName(r.type)) + ' · ' + ago(r.createdAt)) + '</small></span>'
       + '<span class="rr"><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i></span></button>';
   }
   function orderRow(x) {
@@ -609,16 +609,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     else acts = '<button class="btn line" type="button" data-req="new" data-id="' + r.id + '">Reopen</button>';
     return head('<span>' + esc(r.ref) + '</span><span>' + esc(ago(r.createdAt)) + '</span><i class="chip ' + (r.status === 'new' ? 'gold' : r.status === 'done' ? 'ok' : r.status === 'dismissed' ? 'mute' : '') + '">' + esc(RSTATUS[r.status]) + '</i>' + (r.statusBy && r.status !== 'new' ? '<span>by ' + esc(r.statusBy) + '</span>' : ''))
       + '<h2>' + esc(r.name) + '</h2><div class="line2">' + esc(kindName(r.type)) + (look ? ' · ' + esc(look) : '') + '</div>'
-      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + (r.plus ? ' + Profile Plus' : '') + '</b></div>' : '')
+      + (r.item ? '<div class="small"><b>Ordering ' + (r.qty > 1 ? r.qty + ' × ' : '') + esc(r.itemName) + '</b></div>' : '')
       + (r.code ? '<div class="small">Code <b>' + esc(r.code) + '</b>: ' + money(r.codeOff) + ' off</div>' : '')
       + (r.bulkOff ? '<div class="small">' + (r.team ? 'Team deal: ' : 'Five or more of the same card: ') + money(r.bulkOff) + ' off each card' + ((r.qty || 1) > 1 ? ', ' + money(r.bulkOff * r.qty) + ' in all' : '') + '</div>' : '')
       + claimBanner(r)
       + shipBox(r)
       + (function () { var ms = (S.d.messages || []).filter(function (m) { return m.requestId === r.id; }); return ms.length ? '<h3>QUESTIONS ABOUT THIS ORDER</h3>' + ms.map(function (m) { return threadHtml(m) + '<div class="acts" style="margin:-4px 0 12px"><button class="btn line" type="button" data-open="msg:' + m.id + '">' + (m.doneAt ? 'Open' : 'Answer') + '</button></div>'; }).join('') : ''; })()
       + (r.team ? '<div class="small">Part of team order <b>' + esc(r.team.ref) + '</b> for ' + esc(r.team.name) + ': ' + r.team.size + (r.team.size === 1 ? ' card' : ' cards') + ', paid together. <button class="inl" type="button" data-teamreqs="' + esc(r.team.ref) + '">See them all</button></div>' : '')
-      + (r.plus && window.EtchwellFlair ? '<div class="small">Profile Plus covers: ' + esc(window.EtchwellFlair.plusItems((K.decode(r.type, r.payload) || {}).fx || '').join(', ')) + '</div>' : '')
       + '<div class="acts">' + acts + '</div>'
-      + (r.toApply ? '<div class="box"><b>' + (r.item === 'plus' ? 'Profile Plus for their page' : 'A change they made themselves') + '</b><div class="small">' + (r.item === 'plus' ? 'The styles they picked are attached. ' : 'What they want is attached, ready to go. ') + 'Once they\'ve paid ' + money(r.price || 0) + ', put it on their tag.</div><div class="acts"><button class="btn gold" type="button" data-apply="' + r.id + '">Put it on their tag</button></div></div>' : '')
+      + (r.toApply ? '<div class="box"><b>' + (r.item === 'plus' ? 'New styles for their page' : 'A change they made themselves') + '</b><div class="small">' + (r.item === 'plus' ? 'The styles they picked are attached. ' : 'What they want is attached, ready to go. ') + 'Once they\'ve paid ' + money(r.price || 0) + ', put it on their tag.</div><div class="acts"><button class="btn gold" type="button" data-apply="' + r.id + '">Put it on their tag</button></div></div>' : '')
       + '<div class="box"><b>' + esc(r.contact.name) + '</b><div class="acts" style="margin-top:10px">'
       + (digits ? '<a class="btn line" href="tel:' + esc(digits) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(digits) + '">' + ic('text') + 'Text</a>' : '')
       + (/^[^\s@]+@[^\s@]+$/.test(r.contact.email) ? '<a class="btn line" href="mailto:' + esc(encodeURIComponent(r.contact.email).replace(/%40/, '@')) + '">' + ic('mail') + 'Email</a>' : '') + '</div>'
@@ -842,10 +841,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     if (list.length) h += '<div class="box xbox">' + waiting.map(function (x) {
       return '<div class="xrow"><div><b>Free card, not used yet</b><span>' + esc('Given ' + day(x.createdAt) + (x.by ? ' by ' + x.by : '') + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (owner() ? '<button class="btn line" type="button" data-takecredit="' + x.id + '" data-cust="' + c.id + '">Take back</button>' : '') + '</div>';
     }).join('') + used.map(function (x) {
-      return '<div class="xrow"><div><b>' + 'Used' + (x.request ? ' on ' + esc(x.request.ref) + (x.request.itemName ? ' · ' + esc(x.request.itemName) : '') : x.usedOn ? ' for Profile Plus on ' + esc(x.usedOn.num || x.usedOn.code) + (x.usedOn.name ? ' · ' + esc(x.usedOn.name) : '') : '') + '</b><span>' + esc('Given ' + day(x.createdAt) + ', used ' + day(x.usedAt) + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (x.request ? '<button class="btn line" type="button" data-open="req:' + x.request.id + '">Open</button>' : '') + '</div>';
+      return '<div class="xrow"><div><b>' + 'Used' + (x.request ? ' on ' + esc(x.request.ref) + (x.request.itemName ? ' · ' + esc(x.request.itemName) : '') : x.usedOn ? ' on ' + esc(x.usedOn.num || x.usedOn.code) + (x.usedOn.name ? ' · ' + esc(x.usedOn.name) : '') : '') + '</b><span>' + esc('Given ' + day(x.createdAt) + ', used ' + day(x.usedAt) + (x.note ? ' · ' + x.note : '')) + '</span></div>' + (x.request ? '<button class="btn line" type="button" data-open="req:' + x.request.id + '">Open</button>' : '') + '</div>';
     }).join('') + '</div>';
     if (!owner()) return h + (list.length ? '' : '<div class="small">No free cards in this account.</div>');
-    return h + '<form class="box" data-form="givecredit" data-cust="' + c.id + '" novalidate><label for="gc-note" style="margin-top:0">Give a free card</label><div class="small" style="margin-top:4px">They pick any one item the next time they order while logged in, and it\'s free, with Profile Plus like every new tag. We\'ll tell them on their phone, and by email once their email is checked.</div>'
+    return h + '<form class="box" data-form="givecredit" data-cust="' + c.id + '" novalidate><label for="gc-note" style="margin-top:0">Give a free card</label><div class="small" style="margin-top:4px">They pick any one item the next time they order while logged in, and it\'s free, with every style included like any tag. We\'ll tell them on their phone, and by email once their email is checked.</div>'
       + '<input type="text" id="gc-note" name="note" maxlength="140" placeholder="A note for them (optional), like Thanks for the referral" autocomplete="off" style="margin-top:10px"><div class="acts" style="margin-top:10px"><button class="btn gold" type="submit" name="plus" value="0">Give a free card</button></div><div class="err" id="gc-err" role="alert" hidden style="margin-top:10px"></div></form>';
   }
   // Stock: tags written ahead in Tagsmith, already the right kind and stickered, set up by whoever buys them.
@@ -1384,7 +1383,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     }
     if (kind === 'givecredit') {
       form.querySelector('[type=submit]').disabled = true;
-      var withPlus = false;   // every new tag comes with Profile Plus, so a free card does too
+      var withPlus = false;   // every style is included on every tag, so a free card is just a free card
       return api('POST', '/api/customers/' + form.dataset.cust + '/credits', { note: form.elements.note.value.trim(), plus: withPlus }).then(function () { return act(Promise.resolve(), withPlus ? 'Free card with Profile Plus given' : 'Free card given'); }).catch(function (e) { if (e.status === 401) return fail(e); form.querySelector('[type=submit]').disabled = false; formErr('gc-err', e.message); });
     }
     if (kind === 'orderhere') {

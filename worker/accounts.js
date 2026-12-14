@@ -74,7 +74,7 @@ export const accountMixin = {
     } catch (e) { return false; }
   },
   // Counts tries for a key; true when the limit for the window is reached. Old tries are cleared as we go.
-  // an order they can open again in Build your card: a tag of their own, not a change, Profile Plus, a gift card or one card of a team order
+  // an order they can open again in Build your card: a tag of their own, not a change, a gift card or one card of a team order
   canReorder(r) { return !!(r && r.payload && r.type && !r.team && !['change', 'plus', 'giftcard'].includes(r.item || '')); },
   limited(k, max, ms, add = true) {
     const now = Date.now();
@@ -611,10 +611,10 @@ export const accountMixin = {
         return J({ customer: out(c) });
       }
       if (this.freeCards(c.id) >= 20) return F(400, 'This account already has 20 free cards waiting');
-      const note = str(b.note, 140), now = Date.now(), plus = b.plus === true ? 1 : 0;   // with Profile Plus: its styles are free on that tag too
+      const note = str(b.note, 140), now = Date.now(), plus = 0;   // every style is included on every tag, so a free card is just a free card
       this.sql.exec('INSERT INTO credits (customer, note, created_at, created_by, with_plus) VALUES (?, ?, ?, ?, ?)', c.id, note, now, me.id, plus);
-      this.log(me.id, 'account', 'Gave ' + c.name + ' a free card' + (plus ? ' with Profile Plus' : '') + (note ? ': ' + note : ''));
-      this.later(this.tell(c, 'You have a free card from Etchwell', 'Order any one item while you\'re logged in to your account, and it\'s on us' + (plus ? ', Profile Plus styles included' : '') + '.' + (note ? '\n\n' + note : ''), '/build/'));
+      this.log(me.id, 'account', 'Gave ' + c.name + ' a free card' + (note ? ': ' + note : ''));
+      this.later(this.tell(c, 'You have a free card from Etchwell', 'Order any one item while you\'re logged in to your account, and it\'s on us' + '.' + (note ? '\n\n' + note : ''), '/build/'));
       return J({ customer: out(c) });
     }
     m = /^\/api\/customers\/(\d+)\/orders$/.exec(path);

@@ -145,21 +145,15 @@ if (require.main === module) (async () => {
 
   // ---- a card we made the usual way can be changed by its owner too, by the same rules
   const made = (await call('POST', '/api/cards', { type: 'p', name: 'Rex', payload: '~p~Rex~' }, owner)).data.card;
-  await call('POST', '/api/test/age', { code: made.code, days: 0, noPlus: true });   // a tag from before every new tag came with Profile Plus
   const leeId = (await call('GET', '/api/account/me', null, null, lee.cookie)).data.me.id;
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: leeId, role: 'owner' }, owner);
-  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.deepStrictEqual([mine.rules.why, mine.rules.plusOk], ['firstday', false]);
-  // Profile Plus for a page that doesn't have it: an order with the styles attached; once it's paid the team puts it on in one tap
+  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.deepStrictEqual([mine.rules.why, mine.rules.plusOk], ['firstday', true]);
+  // every style is included: a page with the fancy ones just saves, and nobody can be asked to pay for styles
   const rexFancy = K.encode('p', { name: 'Rex', fx: 'ef:dust|np:marble' });
-  r = await call('PUT', '/api/account/cards/' + made.code, { name: 'Rex', payload: rexFancy }, null, lee.cookie); assert.deepStrictEqual([r.status, r.data.need], [402, 'plus']);
-  r = await call('POST', '/api/account/cards/' + made.code + '/request', { kind: 'plus', name: 'Rex', payload: rexFancy }, null, lee.cookie);
-  assert.deepStrictEqual([r.status, r.data.price], [201, 500]);
-  q = (await call('GET', '/api/requests', null, owner)).data.requests[0];
-  assert.deepStrictEqual([q.item, q.toApply, q.payload, q.account.name], ['plus', true, rexFancy, 'Lee Ray']);
-  r = await call('POST', '/api/requests/' + q.id + '/apply', {}, dana); assert.strictEqual(r.data.request.status, 'done');
+  r = await call('PUT', '/api/account/cards/' + made.code, { name: 'Rex', payload: rexFancy }, null, lee.cookie); assert.strictEqual(r.status, 200, JSON.stringify(r.data));
   assert.strictEqual((await call('GET', '/api/card/' + made.code)).data.payload, rexFancy);
-  assert.strictEqual((await call('POST', '/api/requests/' + q.id + '/apply', {}, dana)).status, 400, 'only once');
-  mine = (await call('GET', '/api/account/cards/' + made.code, null, null, lee.cookie)).data.card; assert.strictEqual(mine.rules.plusOk, true, 'Plus styles are his on this page now');
+  r = await call('POST', '/api/account/cards/' + made.code + '/request', { kind: 'plus', name: 'Rex', payload: rexFancy }, null, lee.cookie);
+  assert.deepStrictEqual([r.status, /Every style is included/.test(r.data.error)], [400, true]);
   // a shared tag can't be changed by the person it's shared with
   await call('POST', '/api/cards/' + made.code + '/owner', { customer: (await call('GET', '/api/account/me', null, null, kim.cookie)).data.me.id, role: 'shared' }, owner);
   assert.strictEqual((await call('GET', '/api/account/cards/' + made.code, null, null, kim.cookie)).status, 404);

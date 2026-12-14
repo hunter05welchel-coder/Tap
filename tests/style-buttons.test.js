@@ -84,7 +84,7 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   assert.strictEqual(await pv.locator('.bn').evaluate(e => e.style.getPropertyValue('--b2')), '#ff8800');
   for (const x of F.BANNERS) assert.strictEqual(await p.locator('.sw[data-v="' + x[0] + '"]').count(), 1);
   for (const id of F.MOVING) assert.strictEqual(await p.locator('.sw[data-v="m-' + id + '"]').count(), 1);
-  await p.check('#f-cv'); await settle(); assert.match(await fx(), /cv:ask/); assert.match(await p.locator('.plusbar').innerText(), /Own banner photo/);
+  await p.check('#f-cv'); await settle(); assert.match(await fx(), /cv:ask/); assert.strictEqual(await p.locator('.plusbar').count(), 0);
   await p.uncheck('#f-cv'); await settle(); assert.doesNotMatch(await fx(), /cv:/);
 
   // ---- frames: around the photo, the status ring (typed and from an idea), around the card
@@ -92,7 +92,7 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   for (const x of F.FRAMES) { await p.click('[data-fx="fr"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).fr, 'fr-' + x[0]); }
   await p.click('[data-fx="fr"][data-v=""]'); await settle(); assert.strictEqual((await pvLook()).fr, '');
   assert.strictEqual(await p.locator('.fsw .mav[class*="fr-"]').count(), F.FRAMES.length, 'every frame drawn on its swatch');
-  await p.fill('#f-sr', 'Back in March'); await p.waitForTimeout(500); assert.strictEqual((await pvLook()).ring, 'BACK IN MARCH'); assert.match(await p.locator('.plusbar').innerText(), /Status ring/, 'the Plus note updates as they type');
+  await p.fill('#f-sr', 'Back in March'); await p.waitForTimeout(500); assert.strictEqual((await pvLook()).ring, 'BACK IN MARCH');
   await p.click('[data-ring="Hiring"]'); await settle(); assert.strictEqual((await pvLook()).ring, 'HIRING'); assert.strictEqual(await p.inputValue('#f-sr'), 'Hiring');
   await p.click('[data-ring=""]'); await settle(); assert.strictEqual((await pvLook()).ring, ''); assert.doesNotMatch(await fx(), /sr:/);
   for (const x of F.CARD_FRAMES) { await p.click('[data-fx="cf"][data-v="' + x[0] + '"]'); await settle(); assert.strictEqual((await pvLook()).cf, 'cfr cfr-' + x[0]); }
@@ -126,9 +126,9 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   assert.deepStrictEqual(await p.evaluate(() => window.__plays), [BASE + '/c/snd/j-royal.mp3']); assert.strictEqual(await p.locator('[data-play="/c/snd/j-royal.mp3"]').innerText(), '❚❚');
   await p.click('[data-play="/c/snd/j-royal.mp3"]'); assert.strictEqual(await p.locator('[data-play="/c/snd/j-royal.mp3"]').innerText(), '▶', 'tapping again stops it');
   await p.click('[data-fx="au"][data-v="s.j-royal"]'); await settle(); assert.match(await fx(), /au:s\.j-royal/);
-  assert.match(await p.locator('.song.chosen').innerText(), /Royal fanfare[\s\S]*Remove/); assert.match(await p.locator('.plusbar').innerText(), /Royal fanfare jingle/);
+  assert.match(await p.locator('.song.chosen').innerText(), /Royal fanfare[\s\S]*Remove/);
   await p.click('.song.chosen [data-fx="au"]'); await settle(); assert.doesNotMatch(await fx(), /au:/); assert.strictEqual(await p.locator('.song.chosen').count(), 0);
-  await p.click('[data-fx="au"][data-v="s.s-tada"]'); await settle(); assert.strictEqual(await p.locator('.plusbar').count(), 0, 'sound effects are free');
+  await p.click('[data-fx="au"][data-v="s.s-tada"]'); await settle(); assert.strictEqual(await p.locator('.plusbar').count(), 0);
   await p.fill('#songq', 'night'); await p.waitForSelector('#songres [data-song="202"]'); await p.click('[data-song="202"]'); await p.waitForSelector('#songpick .song.chosen');
   assert.match(await fx(), /au:a\.202/); assert.match(await p.locator('#songpick').innerText(), /Night Drive[\s\S]*Listen on Apple Music/);
   await p.click('#songpick [data-fx="au"]'); await settle(); assert.strictEqual(await p.locator('#songpick').count(), 0); assert.doesNotMatch(await fx(), /au:/);
@@ -136,12 +136,9 @@ const SONGS = [[201, 'Golden Hour', 'Test Artist'], [202, 'Night Drive', 'Synth 
   assert.match(await fx(), /au:l\.youtu\.be\/dQw4w9WgXcQ/); assert.strictEqual(await pv.locator('.songlink').getAttribute('href'), 'https://youtu.be/dQw4w9WgXcQ');
   await p.click('.chips [data-fx="au"][data-v=""]'); await settle(); assert.doesNotMatch(await fx(), /au:/); assert.strictEqual(await pv.locator('.songlink').count(), 0);
 
-  // ---- Plus extras on a new card: included free, and one tap still takes them off (leaving the free parts)
+  // ---- every style is included: a pack with the fancy parts shows no price and nothing to take off
   await p.click('[data-tab="packs"]'); await p.click('[data-pack="royal"]'); await settle();
-  assert.match(await p.locator('.plusbar').innerText(), /Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Golden dust effect|Black and gold moving banner, Gold leaf frame, Gilded card frame, Gold leaf nameplate, Royal fanfare jingle/);
-  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, free with every new tag/);
-  await p.click('[data-act="free"]'); await settle();
-  assert.strictEqual(await fx(), 'nf:elegant|ef:dust'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
+  assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await p.locator('#panel').innerText(), /Profile Plus|\$5/);
   const kept = await fx();
 
   // ---- back and next keep everything

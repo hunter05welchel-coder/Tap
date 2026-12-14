@@ -291,6 +291,48 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--f3); outline-of
 .qr-box p { margin: 14px 0 0; font-weight: 600; }
 .qr-box button { margin-top: 14px; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #15171c; color: #fff; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 .share + .share { margin-top: 4px; }
+/* lost and found: the call first */
+.found { max-width: 520px; margin: 14px auto 0; padding: 0 4px; }
+.callbig { margin-top: 0; padding: 20px 18px; border-radius: 16px; letter-spacing: 0; text-transform: none; }
+.callbig small { display: block; font: 500 13px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; opacity: .75; }
+.callbig b { display: block; margin-top: 6px; font: 700 28px/1.1 var(--sans); }
+.callbig span { display: block; margin-top: 6px; font: 500 17px/1.2 var(--sans); opacity: .85; }
+.found-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.found-row .ghost { margin: 0; border-radius: 12px; letter-spacing: .04em; }
+/* the counter page: review first, then tiles */
+.reviewbig { padding: 18px; border-radius: 16px; letter-spacing: 0; text-transform: none; }
+.reviewbig i { display: block; font-style: normal; font-size: 22px; letter-spacing: .18em; }
+.reviewbig b { display: block; margin-top: 6px; font: 700 22px/1.15 var(--sans); }
+.reviewbig span { display: block; margin-top: 5px; font: 400 15px/1.3 var(--sans); opacity: .8; }
+.ctiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.ctile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 104px; padding: 14px 14px 12px; border: 1px solid var(--pline); border-radius: 14px; background: none; color: var(--pink); text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
+.ctile svg { width: 26px; height: 26px; margin-bottom: 4px; fill: none; stroke: var(--icon); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ctile b { font: 600 17px/1.2 var(--sans); }
+.ctile span { font: 400 13.5px/1.3 var(--sans); color: var(--pmute); overflow-wrap: anywhere; }
+.ctile:active { opacity: .7; }
+/* the tip jar */
+.tiph { margin: 26px 0 10px; text-align: center; font: 600 15px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--pmute); }
+.amts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.amt { min-height: 56px; border: 1px solid var(--pline); border-radius: 12px; background: none; color: var(--pink); font: 600 20px/1 var(--sans); text-align: center; cursor: pointer; }
+.amt[aria-pressed="true"] { border-color: var(--f2); background: rgba(201, 162, 74, .14); }
+input.amt { width: 100%; padding: 0 6px; font-size: 17px; }
+input.amt::placeholder { color: var(--pmute); }
+.tipapps .save { margin-top: 14px; }
+/* the gift: wrapped until it's opened */
+html.wrapped #app { visibility: hidden; }
+.giftwrap { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; background: var(--page); color: var(--ink); text-align: center; cursor: pointer; transition: opacity .6s ease, transform .6s ease; }
+.giftwrap.out { opacity: 0; transform: scale(1.06); pointer-events: none; }
+.giftwrap small { font: 500 13px/1 var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--mute); margin-top: 18px; }
+.giftwrap h2 { margin: 4px 0 0; font: 600 44px/1.05 var(--serif); }
+.giftwrap p { margin: 2px 0 0; font: italic 400 20px/1.3 var(--serif); color: var(--mute); }
+.gtap { margin-top: 22px; padding: 15px 34px; border-radius: 999px; color: var(--on-foil); font: 600 14px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; }
+.gbox { position: relative; width: 132px; height: 120px; animation: gwob 2.4s ease-in-out infinite; }
+.gbox i { position: absolute; display: block; }
+.gbody { left: 10px; right: 10px; bottom: 0; height: 78px; border-radius: 6px; background: linear-gradient(90deg, transparent 43%, var(--f2) 43%, var(--f3) 50%, var(--f2) 57%, transparent 57%), linear-gradient(160deg, var(--stock-hi), var(--stock)); box-shadow: 0 18px 40px -18px rgba(0,0,0,.8), inset 0 0 0 1px var(--line); }
+.glid { left: 2px; right: 2px; top: 22px; height: 26px; border-radius: 6px; z-index: 2; background: linear-gradient(90deg, transparent 43%, var(--f2) 43%, var(--f4) 50%, var(--f2) 57%, transparent 57%), linear-gradient(160deg, var(--stock-hi), var(--stock)); box-shadow: inset 0 0 0 1px var(--line); }
+.gbow { left: 50%; top: 2px; width: 46px; height: 26px; margin-left: -23px; z-index: 3; border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 30% 60%, transparent 7px, var(--f2) 8px, var(--f3) 12px, transparent 13px), radial-gradient(circle at 70% 60%, transparent 7px, var(--f2) 8px, var(--f3) 12px, transparent 13px); }
+@keyframes gwob { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-5deg); } 90% { transform: rotate(4deg); } 94% { transform: rotate(-2deg); } }
+@media (prefers-reduced-motion: reduce) { .gbox { animation: none; } .giftwrap { transition: none; } }
 .lostbar { max-width: 520px; margin: 14px auto 0; padding: 16px 18px; border-radius: 16px; background: #b3261e; color: #fff; text-align: center; font: 500 16px/1.45 var(--sans); }
 .lostbar b { display: block; margin-bottom: 4px; font: 700 22px/1.2 var(--sans); letter-spacing: .02em; text-transform: uppercase; }
 .lostbar span { display: block; overflow-wrap: anywhere; }
@@ -424,6 +466,10 @@ body.demo-top #app { margin-top: 46px; }
     text: '<path d="M4 5.500h16v11H10l-4.500 3.500v-3.500H4z"/>',
     email: '<rect x="3.500" y="5.500" width="17" height="13" rx="1"/><path d="M4 6.500l8 6.500 8-6.500"/>',
     map: '<path d="M12 21s6.500-5.800 6.500-11a6.500 6.500 0 0 0-13 0c0 5.200 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>',
+    wifi: '<path d="M3.500 9.500a12 12 0 0 1 17 0M6.500 12.500a7.500 7.500 0 0 1 11 0M9.500 15.500a3 3 0 0 1 5 0"/><circle cx="12" cy="18.500" r=".9"/>',
+    menu: '<path d="M6 3.500h12v17H6z"/><path d="M9 8h6M9 11.500h6M9 15h4"/>',
+    tip: '<circle cx="12" cy="12" r="8.500"/><path d="M14.500 9.200c-.5-.9-1.500-1.400-2.600-1.400-1.500 0-2.600.8-2.600 2s1.100 1.700 2.600 2.100 2.700.9 2.700 2.200-1.200 2.100-2.700 2.100c-1.200 0-2.300-.6-2.800-1.600M12 6.300v1.500M12 16.300v1.400"/>',
+    ig: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><circle cx="12" cy="12" r="3.800"/><circle cx="17" cy="7" r=".9"/>',
     web: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.600 2.400 2.600 14.600 0 17M12 3.500c-2.600 2.400-2.600 14.600 0 17"/>'
   };
   var app = document.getElementById('app');
@@ -499,8 +545,8 @@ body.demo-top #app { margin-top: 46px; }
     var KINDS = { p: ['name', 'bio', 'owner', 'phone', 'phone2', 'notes'], f: ['name', 'bio', 'owner', 'phone', 'email'], t: ['name', 'bio', 'links'], g: ['name', 'from', 'msg', 'link', 'linklabel'] };
     var kind = (/^~([pftg])~/.exec(raw) || [])[1] || '';
     if (kind) { FIELDS.forEach(function (k) { d[k] = ''; }); KINDS[kind].concat(['theme', 'demo', 'img', 'nc', 'fx']).forEach(function (k, i) { d[k] = dec(parts[i + 2] || ''); }); }
-    if (kind === 't') social = true;                      // a tip band is a links page with a thank-you line
-    var simple = kind === 'p' || kind === 'f' || kind === 'g';
+    // Pet tags, if-found tags, tip bands and gifts each get a page made for what they're for (not a contact profile)
+    var simple = kind === 'p' || kind === 'f' || kind === 'g' || kind === 't';
     if (!raw || (!d.name && raw.indexOf('~m~') !== 0)) { if (picker) { picker.remove(); picker = null; } app.appendChild(el('div', 'empty', 'This card has not been set up yet.')); return; }
     var th = /^([a-z]?)(\d)$/.exec(d.theme) || ['', '', '0'];
     if (!FAMILY[th[1]]) th = ['', '', '0'];
@@ -559,7 +605,7 @@ body.demo-top #app { margin-top: 46px; }
     if (kind === 'g') d.bio = d.from ? 'From ' + d.from : '';
     if (kind === 'f') d.sub = 'Lost and found';
     if (kind === 'f' && d.sub) { var fo = el('div', 'orn'); fo.appendChild(el('span', 'foil')); fo.appendChild(el('em', 'foil')); fo.appendChild(el('span', 'foil')); card.appendChild(fo); card.appendChild(el('div', 'firm', d.sub)); }
-    if ((social || shop || kind === 'p' || kind === 'g') && d.bio) {
+    if ((social || shop || kind === 'p' || kind === 'g' || kind === 't') && d.bio) {
       var so = el('div', 'orn'); so.appendChild(el('span', 'foil')); so.appendChild(el('em', 'foil')); so.appendChild(el('span', 'foil')); card.appendChild(so);
       card.appendChild(el('div', 'firm', d.bio));
     }
@@ -568,7 +614,7 @@ body.demo-top #app { margin-top: 46px; }
       if (d.title) card.appendChild(el('div', 'role', d.title));
       if (d.company) card.appendChild(el('div', 'firm', d.company));
     }
-    var lines = simple ? [] : shop ? [d.hours, d.place, d.phone].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
+    var lines = simple ? [] : shop ? [d.hours].filter(Boolean) : [d.phone, d.email, d.web.replace(/^https?:\/\//i, '').replace(/\/$/, '')].filter(Boolean);
     if (lines.length) { var ln = el('div', 'lines'); lines.forEach(function (t) { ln.appendChild(el('div', null, t)); }); card.appendChild(ln); }
     var style = FX ? FX.decorate(card, d.fx) : null;   // the layout, cover, frames, type, nameplate and status they picked
     if (style && NOSOUND) style.au = '';   // Etchwell turned the sound off on this tag
@@ -583,27 +629,61 @@ body.demo-top #app { margin-top: 46px; }
     }
     if (simple) {
       var say = function (t, cls) { if (t) rest.appendChild(el('p', 'bio' + (cls ? ' ' + cls : ''), t)); };
-      var btns = el('div', 'hub'), n = 0;
-      var btn = function (label, shown, href) { var a = el('a', n++ === 0 ? 'save foil' : 'ghost', label); a.href = href; a.rel = 'noopener'; if (shown) a.appendChild(el('span', null, shown)); btns.appendChild(a); };
-      if (kind === 'p') {
-        say('If you have found me, please call my family. They will be so glad to hear from you.');
-        var fam = d.owner ? d.owner.trim().split(/\s+/)[0] : 'my family';
-        if (tel(d.phone)) { btn('Call ' + fam, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I have found ' + d.name + '. ')); }
-        if (tel(d.phone2)) btn('Call a second number', d.phone2, 'tel:' + tel(d.phone2));
-        rest.appendChild(btns); shareSpot(rest, d.name);
-        if (d.notes) { rest.appendChild(el('p', 'bio note-h', 'Good to know')); say(d.notes, 'msg'); }
-      } else if (kind === 'f') {
-        say(d.bio || 'If you have found this, please get in touch so it can find its way home. Thank you.', 'msg');
-        var who = d.owner ? d.owner.trim().split(/\s+/)[0] : 'the owner';
-        if (tel(d.phone)) { btn('Call ' + who, d.phone, 'tel:' + tel(d.phone)); btn('Send a text', '', 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I found ' + d.name + '. ')); }
-        if (/^[^\s@]+@[^\s@]+$/.test(d.email)) btn('Send an email', d.email, 'mailto:' + d.email + '?subject=' + encodeURIComponent('Found: ' + d.name));
-        rest.appendChild(btns); shareSpot(rest, d.name);
+      if (kind === 'p' || kind === 'f') {
+        // Lost and found: whoever found it sees one big way to reach the owner first, then what it is
+        var who = d.owner ? d.owner.trim().split(/\s+/)[0] : kind === 'p' ? 'my family' : 'the owner';
+        var mail = /^[^\s@]+@[^\s@]+$/.test(d.email || '') ? d.email : '';
+        var top = el('div', 'found'), more = el('div', 'found-row');
+        var big = el('a', 'save foil callbig'); big.rel = 'noopener';
+        big.appendChild(el('small', null, kind === 'p' ? 'Found me? Please' : 'Found this? Please'));
+        if (tel(d.phone)) { big.href = 'tel:' + tel(d.phone); big.appendChild(el('b', null, 'Call ' + who)); big.appendChild(el('span', null, d.phone)); }
+        else if (mail) { big.href = 'mailto:' + mail + '?subject=' + encodeURIComponent('Found: ' + d.name); big.appendChild(el('b', null, 'Email ' + who)); big.appendChild(el('span', null, mail)); }
+        var small = function (label, href) { var a = el('a', 'ghost', label); a.href = href; a.rel = 'noopener'; more.appendChild(a); };
+        if (tel(d.phone)) small('Text ' + who, 'sms:' + tel(d.phone) + '?&body=' + encodeURIComponent('Hi, I found ' + d.name + '. '));
+        if (tel(d.phone2)) small('Call the other number', 'tel:' + tel(d.phone2));
+        if (mail && tel(d.phone)) small('Email ' + who, 'mailto:' + mail + '?subject=' + encodeURIComponent('Found: ' + d.name));
+        if (big.href) top.appendChild(big);
+        if (more.children.length) top.appendChild(more);
+        if (top.children.length) app.insertBefore(top, card);
+        say(kind === 'p' ? 'If you have found me, please call my family. They will be so glad to hear from you.' : d.bio || 'If you have found this, please get in touch so it can find its way home. Thank you.', kind === 'f' ? 'msg' : '');
+        shareSpot(rest, d.name);
+        if (kind === 'p' && d.notes) { rest.appendChild(el('p', 'bio note-h', 'Good to know')); say(d.notes, 'msg'); }
+      } else if (kind === 't') {
+        // A tip jar: pick an amount, then the app opens with it filled in (Cash App, Venmo and PayPal take it in the link)
+        rest.appendChild(el('h2', 'tiph', 'Leave a tip'));
+        var amts = el('div', 'amts'), apps = el('div', 'hub tipapps'), amt = 500;
+        var dollars = function (c) { return c % 100 ? (c / 100).toFixed(2) : String(c / 100); };
+        var paint = function () {
+          apps.textContent = '';
+          String(d.links || '').split('|').forEach(function (part, i) {
+            var k = part.indexOf(':'); if (k < 1) return;
+            var code = part.slice(0, k), val = part.slice(k + 1).trim(); if (!val) return;
+            var url = /^https?:\/\//i.test(val) || (val.indexOf('.') > 0 && val.indexOf('/') > 0), h = handle(val.replace(/^[@$]/, '')), href = '', label = '';
+            if (code === 'ca') { label = 'Cash App'; href = url ? webUrl(val) : 'https://cash.app/$' + h + (amt ? '/' + dollars(amt) : ''); }
+            else if (code === 'vm') { label = 'Venmo'; href = url ? webUrl(val) : 'https://venmo.com/u/' + h + '?txn=pay&note=' + encodeURIComponent('Tip') + (amt ? '&amount=' + dollars(amt) : ''); }
+            else if (code === 'pp') { label = 'PayPal'; href = url ? webUrl(val) : 'https://paypal.me/' + h + (amt ? '/' + dollars(amt) + 'USD' : ''); }
+            else if (code === 'w') { label = 'Tip online'; href = webUrl(val); }
+            if (!href) return;
+            var a = el('a', apps.children.length ? 'ghost' : 'save foil', (amt && code !== 'w' ? 'Tip $' + dollars(amt) + ' with ' : '') + label); a.href = href; a.rel = 'noopener';
+            apps.appendChild(a);
+          });
+        };
+        [300, 500, 1000].forEach(function (c) {
+          var b = el('button', 'amt', '$' + dollars(c)); b.type = 'button'; b.setAttribute('aria-pressed', String(c === amt));
+          b.onclick = function () { amt = c; other.value = ''; Array.prototype.forEach.call(amts.querySelectorAll('.amt'), function (x) { x.setAttribute('aria-pressed', String(x === b)); }); paint(); };
+          amts.appendChild(b);
+        });
+        var other = document.createElement('input'); other.className = 'amt other'; other.type = 'text'; other.inputMode = 'decimal'; other.placeholder = 'Other'; other.setAttribute('aria-label', 'Another amount in dollars');
+        other.oninput = function () { var v = Math.round(parseFloat(String(other.value).replace(/[^0-9.]/g, '')) * 100); amt = v > 0 && v <= 100000 ? v : 0; Array.prototype.forEach.call(amts.querySelectorAll('button.amt'), function (x) { x.setAttribute('aria-pressed', 'false'); }); paint(); };
+        amts.appendChild(other);
+        rest.appendChild(amts); paint(); rest.appendChild(apps);
+        say('Tips are never expected and always appreciated. Thank you.');
       } else {
+        // A gift: the message, then their song or link
         say(d.msg, 'msg');
-        if (webUrl(d.link)) { btn(d.linklabel || 'Open your surprise', '', webUrl(d.link)); rest.appendChild(btns); }
+        if (webUrl(d.link)) { var gl = el('div', 'hub'), ga = el('a', 'save foil', d.linklabel || 'Open your surprise'); ga.href = webUrl(d.link); ga.rel = 'noopener'; gl.appendChild(ga); rest.appendChild(gl); }
       }
     }
-    if (kind === 't') rest.appendChild(el('p', 'bio', 'Tips are never expected and always appreciated. Thank you.'));
     if (social) {
       var hub = el('div', 'hub');
       socialLinks(d.links).forEach(function (l, i) {
@@ -614,30 +694,34 @@ body.demo-top #app { margin-top: 46px; }
       rest.appendChild(hub);
     }
     if (shop) {
-      var sh = el('div', 'hub'), first = true;
-      var add = function (label, shown, href) {
-        var a = el('a', first ? 'save foil' : 'ghost', label); a.href = href; a.rel = 'noopener';
-        if (shown) a.appendChild(el('span', null, shown));
-        sh.appendChild(a); first = false; return a;
+      // The counter page: reviews first (what a shop wants most), then one tap for everything else
+      if (webUrl(d.review)) {
+        var rv = el('a', 'save foil reviewbig'); rv.href = webUrl(d.review); rv.rel = 'noopener';
+        rv.appendChild(el('i', null, '\u2605\u2605\u2605\u2605\u2605')); rv.appendChild(el('b', null, 'Leave us a review')); rv.appendChild(el('span', null, 'It takes a minute and helps a lot'));
+        rest.appendChild(rv);
+      }
+      var ct = el('div', 'ctiles');
+      var ctile = function (label, sub, href, icon) {
+        var a = el(href ? 'a' : 'button', 'ctile'); if (href) { a.href = href; a.rel = 'noopener'; } else a.type = 'button';
+        var sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('viewBox', '0 0 24 24'); sv.setAttribute('aria-hidden', 'true'); sv.innerHTML = ICON[icon] || ICON.web;
+        a.appendChild(sv); a.appendChild(el('b', null, label)); var sp = el('span', null, sub || ''); a.appendChild(sp); ct.appendChild(a); return { a: a, sub: sp };
       };
-      if (webUrl(d.review)) add('Leave us a review', 'It takes a minute and helps a lot', webUrl(d.review));
-      if (webUrl(d.menu)) add('See the menu', '', webUrl(d.menu));
-      if (webUrl(d.web)) add('Visit our website', d.web.replace(/^https?:\/\//i, '').replace(/\/$/, ''), webUrl(d.web));
       if (d.wifi) {
         // not a link: shows the network, and one tap copies the password
-        var wf = el('button', first ? 'save foil' : 'ghost', 'Guest Wi-Fi'); wf.type = 'button'; first = false;
-        var note = el('span', null, d.wifi + (d.wifipass ? '  ·  tap to copy the password' : '  ·  no password needed'));
-        wf.appendChild(note);
-        wf.onclick = function () {
+        var wf = ctile('Wi-Fi', d.wifi + (d.wifipass ? ' · tap to copy the password' : ' · no password'), '', 'wifi');
+        wf.a.onclick = function () {
           if (!d.wifipass) return;
-          var show = function () { note.textContent = d.wifi + '  ·  password: ' + d.wifipass; };
-          if (navigator.clipboard) navigator.clipboard.writeText(d.wifipass).then(function () { note.textContent = 'Password copied: ' + d.wifipass; }, show); else show();
+          var show = function () { wf.sub.textContent = d.wifi + ' · password: ' + d.wifipass; };
+          if (navigator.clipboard) navigator.clipboard.writeText(d.wifipass).then(function () { wf.sub.textContent = 'Password copied: ' + d.wifipass; }, show); else show();
         };
-        sh.appendChild(wf);
       }
-      if (webUrl(d.tip)) add('Leave a tip', '', webUrl(d.tip));
-      if (d.ig) add('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig));
-      rest.appendChild(sh);
+      if (webUrl(d.menu)) ctile('Menu', '', webUrl(d.menu), 'menu');
+      if (d.place) ctile('Directions', d.place, 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.place), 'map');
+      if (tel(d.phone)) ctile('Call', d.phone, 'tel:' + tel(d.phone), 'call');
+      if (webUrl(d.web)) ctile('Website', d.web.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''), webUrl(d.web), 'web');
+      if (webUrl(d.tip)) ctile('Leave a tip', '', webUrl(d.tip), 'tip');
+      if (d.ig) ctile('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig), 'ig');
+      if (ct.children.length) rest.appendChild(ct);
     }
     if (!social && !shop && !simple && d.bio) rest.appendChild(el('p', 'bio', d.bio));
     var save = el('a', 'save foil', 'Save contact');
@@ -651,7 +735,7 @@ body.demo-top #app { margin-top: 46px; }
     if (shop && d.place) tiles.appendChild(tile('Directions', 'map', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.place)));
     if (/^[^\s@]+@[^\s@]+$/.test(d.email)) tiles.appendChild(tile('Email', 'email', 'mailto:' + d.email));
     if (!shop && webUrl(d.web)) tiles.appendChild(tile('Website', 'web', webUrl(d.web)));
-    if (tiles.children.length && !simple) rest.appendChild(tiles);
+    if (tiles.children.length && !simple && !shop) rest.appendChild(tiles);
     // the two-way swap: the visitor texts their own details straight back to the card's owner
     if (tel(d.phone) && !shop && !simple) {
       var back = el('a', 'ghost', 'Send ' + words[0] + ' your details');
@@ -662,7 +746,7 @@ body.demo-top #app { margin-top: 46px; }
     if (d.ig && !shop) links.appendChild(row('Instagram', '@' + d.ig.replace(/^@/, ''), 'https://instagram.com/' + handle(d.ig)));
     if (d.tt) links.appendChild(row('TikTok', '@' + d.tt.replace(/^@/, ''), 'https://tiktok.com/@' + handle(d.tt)));
     if (d.li) links.appendChild(row('LinkedIn', d.li, 'https://linkedin.com/in/' + handle(d.li)));
-    if (!social) socialLinks(d.links).forEach(function (l) { links.appendChild(row(l.label, l.shown || l.label, l.href)); }); // every social they gave, each one opening their profile
+    if (!social && kind !== 't') socialLinks(d.links).forEach(function (l) { links.appendChild(row(l.label, l.shown || l.label, l.href)); });   // a tip jar has its own buttons // every social they gave, each one opening their profile
     if (links.children.length) rest.appendChild(links);
     var share = el('button', 'share', 'Share this card');
     share.type = 'button';
@@ -674,7 +758,7 @@ body.demo-top #app { margin-top: 46px; }
     if (!simple) rest.appendChild(share);
     var qrb = el('button', 'share', 'Show QR code'); qrb.type = 'button'; qrb.onclick = showQr;
     if (!simple) rest.appendChild(qrb);
-    if (!simple && SAVE && typeof fromServer === 'string' && d.demo !== '1') rest.appendChild(saveButton(cardCode));   // keep it in their Etchwell account
+    if ((!simple || kind === 't') && SAVE && typeof fromServer === 'string' && d.demo !== '1') rest.appendChild(saveButton(cardCode));   // keep it in their Etchwell account
     if (d.demo !== '1' && d.nc !== '1') { // every customer card quietly says where it came from; the sample card already is the pitch
       var credit = el('a', 'credit', 'Made by Etchwell. Get your own tap card');
       credit.href = '../s/'; rest.appendChild(credit);
@@ -687,8 +771,30 @@ body.demo-top #app { margin-top: 46px; }
       document.body.appendChild(bk); document.body.classList.add('demo-top');
     }
     app.appendChild(rest);
-    if (FX && style) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV });
+    var begin = function (tapped) { if (FX && style) FX.start({ card: card, rest: rest, o: style, name: d.name, first: kind === 'g' || kind === 'p' || kind === 'f' || kind === 't' ? '' : words[0], initials: inner.firstChild.textContent, img: picUrl(d.img), pv: PV, tapped: tapped }); };
+    if (kind === 'g' && !PV && d.demo !== '1') giftWrap(d, function () { begin(true); }); else begin(false);
     if (d.demo === '1') buildPicker(d, famIndex, colIndex); else if (picker) { picker.remove(); picker = null; }
+  }
+  // A gift keychain opens wrapped: who it's for and from, and one tap to open it. The page (and any song or effect) starts then.
+  function giftWrap(d, opened) {
+    var old = document.querySelector('.giftwrap'); if (old) old.remove();
+    var w = el('div', 'giftwrap'); w.setAttribute('role', 'button'); w.tabIndex = 0; w.setAttribute('aria-label', 'Open your gift');
+    var box = el('div', 'gbox'); box.appendChild(el('i', 'glid')); box.appendChild(el('i', 'gbody')); box.appendChild(el('i', 'gbow'));
+    w.appendChild(box);
+    w.appendChild(el('small', null, 'A gift for'));
+    w.appendChild(el('h2', 'foil foil-text', d.name));
+    if (d.from) w.appendChild(el('p', null, 'From ' + d.from));
+    w.appendChild(el('span', 'gtap foil', 'Open it'));
+    document.documentElement.classList.add('wrapped');
+    var open = function () {
+      if (w.classList.contains('out')) return;
+      w.classList.add('out'); document.documentElement.classList.remove('wrapped');
+      setTimeout(function () { w.remove(); }, 700);
+      opened();
+    };
+    w.addEventListener('click', open);
+    w.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    document.body.appendChild(w);
   }
   // A fun tag ("~u~"). The tag itself goes through /go/CODE, which sends the tap straight on to the link,
   // Rickroll or prank. This page is the surprise message, or says what the tag does when it is opened directly.

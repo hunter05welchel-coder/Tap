@@ -51,7 +51,7 @@ const apple = http.createServer((req, res) => {
   let r = await get('/api/songs?q=night'); assert.strictEqual(r.j.songs.length, 1); assert.strictEqual(r.j.songs[0].title, 'Night Drive'); assert.strictEqual(r.j.songs[0].explicit, true); assert.match(r.j.songs[0].art, /200x200bb/);
   assert.strictEqual((await get('/api/song/abc')).status, 404); assert.strictEqual((await get('/api/song/999')).status, 404);
   assert.strictEqual((await get('/api/song/101')).j.song.link, 'https://music.apple.com/us/song/101');
-  assert.ok((await get('/api/products')).j.products.some(x => x.id === 'plus' && x.price === 500));
+  assert.ok(!(await get('/api/products')).j.products.some(x => x.id === 'plus'), 'styles aren\'t sold on their own any more');
 
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
   const ctx = await b.newContext({ viewport: { width: 360, height: 760 } }); const errs = [];
@@ -178,9 +178,9 @@ const apple = http.createServer((req, res) => {
   const inPv = async (sel, test, what) => { for (let i = 0; i < 40; i++) { if (test(await p.frameLocator('#pv').locator(sel).count().catch(() => 0))) return; await p.waitForTimeout(100); } assert.fail(what + ' in the preview'); };
   await p.click('[data-pack="afterhours"]'); await p.waitForTimeout(300);
   assert.match(await pvHash(), /~n0~.*bn:m-rain\|fr:neon\|cf:neon\|nf:neon\|ne:flicker\|ef:fireworks\|au:s\.j-synthwave$/);
-  assert.match(await p.locator('.plusbar').innerText(), /Profile Plus, free with every new tag[\s\S]*Rainy night moving banner, Neon pulse frame, Neon tube card frame, Neon flicker name, Fireworks effect, Synthwave jingle/);
-  await p.click('[data-act="free"]'); await p.waitForTimeout(200); assert.strictEqual(await p.locator('.plusbar').count(), 0); assert.doesNotMatch(await pvHash(), /m-rain|fr:neon|fireworks|flicker|au:/);
-  await p.click('[data-tab="banner"]'); assert.strictEqual(await p.locator('.sw .mv').count(), F.MOVING.length); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 1);
+  assert.strictEqual(await p.locator('.plusbar').count(), 0, 'every style is included: nothing marked or priced');
+  await p.click('[data-act="plain"]'); await p.waitForTimeout(200); assert.doesNotMatch(await pvHash(), /m-rain|fr:neon|fireworks|flicker|au:/);
+  await p.click('[data-tab="banner"]'); assert.strictEqual(await p.locator('.sw .mv').count(), F.MOVING.length); await p.click('[data-fx="bn"][data-v="aurora"]'); assert.strictEqual(await p.locator('.plusbar').count(), 0);
   await p.click('[data-tab="layout"]'); await p.click('[data-fx="ly"][data-v="poster"]'); await inPv('.poster img', n => n === 1, 'a sample photo on the poster');
   await p.click('[data-fx="ph"][data-v="bw"]'); await p.click('[data-fx="bt"][data-v="pill"]'); await p.check('#f-lg'); await p.waitForTimeout(200);
   assert.match(await pvHash(), /ly:poster\|ph:bw\|bt:pill\|bn:aurora\|lg:ask/);
@@ -203,23 +203,22 @@ const apple = http.createServer((req, res) => {
   await p.click('[data-song="102"]'); await p.waitForSelector('#songpick .song.chosen');
   assert.match(await p.locator('#songpick').innerText(), /Night Drive[\s\S]*Listen on Apple Music/);
   const plusNow = 'Poster layout, Northern lights banner, Status ring, Marble nameplate, Song clip';
-  assert.match(await p.locator('.plusbar').innerText(), new RegExp(plusNow));
   await p.fill('#f-songlink', 'not a link'); await p.click('[data-act="songlink"]'); assert.match(await p.locator('.err').innerText(), /doesn't look right/);
   assert.strictEqual(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
   await p.click('#next');
-  assert.match(await p.locator('#panel').innerText(), new RegExp('Profile Plus is included, free with every new tag: ' + plusNow));
+  assert.doesNotMatch(await p.locator('#panel').innerText(), /Profile Plus|\bPlus\b/);
   await p.fill('#f-cname', 'Mia'); await p.fill('#f-cphone', '386 555 0123'); await p.click('#next'); await p.waitForSelector('.done');
   const reqs = (await (await fetch(BASE + '/api/requests', { headers: { authorization: 'Bearer ' + owner } })).json()).requests;
   assert.strictEqual(reqs.length, 1); assert.strictEqual(reqs[0].plus, true);
   assert.strictEqual(reqs[0].payload, '~s~Mia_Chen~~ig:miachen~n0~~~~ly:poster%7Cph:bw%7Cbt:pill%7Cbn:aurora%7Clg:ask%7Csr:Taking_orders%7Ccf:gallery%7Cnf:modern%7Cnw:b%7Cnp:marble%7Cst:New_mix_out_Friday%7Cef:confetti%7Cau:a.102', 'the sample photo stays in the preview');
-  // the dev side lists the style with the answers and says what Profile Plus covers
+  // the dev side lists the style with the answers
   await p.goto(BASE + '/dev/'); await p.evaluate(k => localStorage.setItem('ew.key', k), owner); await p.goto(BASE + '/dev/');
   await p.click('[data-view="requests"]:visible'); await p.waitForSelector('[data-open^="req:"]');
-  assert.match(await p.locator('[data-open^="req:"]').first().innerText(), /\+ Plus/);
+  assert.doesNotMatch(await p.locator('[data-open^="req:"]').first().innerText(), /Plus/);
   await p.click('[data-open^="req:"]'); await p.waitForTimeout(400);
   const det = await p.locator('#detail').innerText();
-  assert.match(det, new RegExp('Profile Plus covers: ' + plusNow)); assert.match(det, /Banner\s+Northern lights \(Plus\)/); assert.match(det, /Logo\s+Yes\. Ask them to send it\./);
-  assert.match(det, /Status ring\s+Taking orders \(Plus\)/); assert.match(det, /Type\s+Modern, bold/); assert.match(det, /Intro sound\s+Apple Music song 102 \(Plus\)/);
+  assert.doesNotMatch(det, /Profile Plus|\(Plus\)/); assert.match(det, /Banner\s+Northern lights\n/); assert.match(det, /Logo\s+Yes\. Ask them to send it\./);
+  assert.match(det, /Status ring\s+Taking orders\n/); assert.match(det, /Type\s+Modern, bold/); assert.match(det, /Intro sound\s+Apple Music song 102/);
   // once their card is made, the logo they send goes in from the dev side
   const made = (await (await fetch(BASE + '/api/cards', { method: 'POST', headers: { authorization: 'Bearer ' + owner, 'content-type': 'application/json' }, body: JSON.stringify({ type: 's', name: 'Mia Chen', payload: reqs[0].payload }) })).json()).card;
   await p.setViewportSize({ width: 1100, height: 820 }); await p.goto(BASE + '/dev/'); await p.click('[data-view="cards"]:visible'); await p.click('[data-open="card:' + made.code + '"]'); await p.waitForTimeout(300);

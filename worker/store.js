@@ -45,6 +45,14 @@ export function storeMixin(h) {
         created_at INTEGER NOT NULL, decided_at INTEGER, decided_by INTEGER, request_id INTEGER)`);
       for (const col of ['tax_cents INTEGER', 'local INTEGER', 'store INTEGER']) { try { this.sql.exec('ALTER TABLE requests ADD COLUMN ' + col); } catch (e) { /* already there */ } }
       for (const col of ['refunded_at INTEGER', 'tax INTEGER']) { try { this.sql.exec('ALTER TABLE sales ADD COLUMN ' + col); } catch (e) { /* already there */ } }
+      // Every style is included on every tag now (there was a paid "Profile Plus" for some): older tags get them too, and
+      // styles someone asked for that way go on their page now, paid for or not. Runs until none are left.
+      this.sql.exec('UPDATE cards SET plus_at = COALESCE(plus_at, created_at) WHERE plus_at IS NULL');
+      for (const r of this.rows("SELECT * FROM requests WHERE item = 'plus' AND status IN ('new', 'doing') AND card_code IS NOT NULL AND payload <> ''")) {
+        const c = this.row('SELECT * FROM cards WHERE code = ?', r.card_code);
+        if (c) this.applyChange(r, c, 0); else this.sql.exec("UPDATE requests SET status = 'dismissed' WHERE id = ?", r.id);
+      }
+      { const saved = this.setting('products', null); if (saved && saved.some(x => x.id === 'plus' && !x.hidden)) this.putSetting('products', saved.map(x => x.id === 'plus' ? Object.assign({}, x, { hidden: true }) : x)); }
     },
     storeSet() { const x = this.setting('store', null) || {}; return { on: !!x.on, tax: !!x.tax }; },
     storeNow() { return this.storeSet().on && this.payOnline(); },
