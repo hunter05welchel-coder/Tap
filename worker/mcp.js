@@ -118,8 +118,9 @@ function tools() {
       description: 'Customer accounts: name, email, phone, when they joined, how many tags and orders, plans and free cards.',
       run: async (a, x) => { const q = String(a.search || '').toLowerCase(); return (await x.api('GET', '/api/customers')).customers.filter(c => !q || JSON.stringify([c.name, c.email, c.phone]).toLowerCase().includes(q)).slice(0, a.limit || 25); } },
     { name: 'find_messages', title: 'Messages', annotations: READ, inputSchema: S({ include_done: { type: 'boolean', description: 'Also show answered or finished ones' } }),
-      description: 'Messages customers sent from the contact form or their account, with every reply so far.',
-      run: async (a, x) => (await x.api('GET', '/api/messages')).messages.filter(m => a.include_done || !m.done).slice(0, 60) },
+      description: 'Messages customers sent from the contact form or their account, with every reply so far and any draft waiting. needsDraft means they\'re waiting on us and there\'s no current draft (draftOld: they wrote again after it; draftDeleted: Hunter deleted the last one, so leave it until they write back).',
+      run: async (a, x) => (await x.api('GET', '/api/messages')).messages.filter(m => a.include_done || !m.doneAt).slice(0, 60)
+        .map(m => Object.assign(m, { needsDraft: !m.doneAt && m.lastWho === 'them' && (!m.draft || m.draftOld) && !m.draftDeleted && !!(m.email || m.account) })) },
     { name: 'money_glance', title: 'Money at a glance', annotations: READ, inputSchema: S({}),
       description: 'What sold today, this week and this month, what customers still owe, best sellers, free cards given, and the Florida tax to set aside.',
       run: async (a, x) => (await x.api('GET', '/api/glance')).glance },
@@ -161,9 +162,11 @@ function tools() {
     { name: 'cancel_order', title: 'Cancel an order', annotations: RISKY, inputSchema: S({ ref: REF }, ['ref']),
       description: 'Cancel an order that won\'t be made. A discount code or free card on it goes back to them. Doesn\'t refund a card payment (use refund_order).',
       run: async (a, x) => slimOrder((await x.api('POST', '/api/requests/' + refId(a.ref), { status: 'dismissed' })).request) },
-    { name: 'reply_to_message', title: 'Reply to a message', annotations: TELLS, inputSchema: S({ id: { type: 'integer', description: 'The message id' }, text: str('The reply, in Etchwell\'s voice: relaxed and plain, says "we", never names Hunter') }, ['id', 'text']),
-      description: 'Answer a customer\'s message. It shows in their account with a phone alert, or goes by email if they have no account.',
-      run: async (a, x) => (await x.api('POST', '/api/messages/' + a.id + '/reply', { text: a.text })).message },
+    { name: 'draft_replies', title: 'Draft replies to messages', annotations: SAFE,
+      inputSchema: S({ drafts: { type: 'array', minItems: 1, maxItems: 30, items: S({ id: { type: 'integer', description: 'The message id' }, text: str('The reply, in Etchwell\'s voice: relaxed and plain, says "we", never names Hunter. Put anything you don\'t know in double brackets, like [[pickup time]] or [[price]]') }, ['id', 'text']) },
+        email_hunter: { type: 'boolean', description: 'Email Hunter one note listing them (the default). Use false when he\'s in the chat with you.' } }, ['drafts']),
+      description: 'Write a reply draft for each customer message. Nothing reaches the customer: every draft waits in Hunter\'s Inbox, where he sends, edits or deletes it, and he can\'t send one until every [[blank]] is filled in. A new draft replaces the old one.',
+      run: async (a, x) => { const r = await x.api('POST', '/api/messages/drafts', { drafts: a.drafts, mail: a.email_hunter !== false }); return { saved: r.saved.map(m => ({ id: m.id, name: m.name, draft: m.draft })), skipped: r.skipped, emailedHunter: r.mailed }; } },
     { name: 'mark_message', title: 'Mark a message', annotations: SAFE, inputSchema: S({ id: { type: 'integer' }, read: { type: 'boolean' }, done: { type: 'boolean' } }, ['id']),
       description: 'Mark a message read or unread, finished or not.',
       run: async (a, x) => (await x.api('POST', '/api/messages/' + a.id, Object.assign({}, a.read === undefined ? {} : { read: a.read }, a.done === undefined ? {} : { done: a.done }))).message },
@@ -263,7 +266,8 @@ const INSTRUCTIONS = 'Etchwell (etchwelltap.com) is Hunter\'s NFC tag business: 
   + 'These tools work for Hunter, the owner. Start with whats_waiting when he asks what\'s going on. Order numbers look like R-0012; tag numbers like 1-0004 and codes are 10 letters and digits; money is in dollars. '
   + 'Anything a customer sees (replies, answers on the help page) speaks as "we", never names Hunter, and is relaxed and plain. Never invent facts, payments or reviews: confirm a payment only after Hunter says he saw it arrive. '
   + 'Use these tools for anything they can do, and look things up freely without asking. Make the changes Hunter asks for without checking back. '
-  + 'Ask him in the chat first only when he didn\'t ask for exactly that step and it could cost him money (refunds, cancelling a paid order, prices, sales, codes, free cards, plans, confirming a payment), sends words to a customer, or changes a customer\'s page or account. '
+  + 'Never write to a customer yourself: answer their messages with draft_replies, and Hunter sends each one from his Inbox. '
+  + 'Ask him in the chat first only when he didn\'t ask for exactly that step and it could cost him money (refunds, cancelling a paid order, prices, sales, codes, free cards, plans, confirming a payment) or changes a customer\'s page or account. '
   + 'Customers pay cash, Cash App ($sadrider07) or by card online; refunds: all back before it\'s made, none after unless faulty; free replacement within a year; one free change in the first 30 days, then $5.';
 
 // --------------------------------------------------------------------------------------------- the store's side
@@ -328,7 +332,7 @@ export const mcpMixin = {
       JSON.stringify({ client: client.id, redirect, state: q.get('state') || '', challenge: q.get('code_challenge') }), now + PENDING_MS);
     return page('Connect Claude', '<h1>Connect Claude to Etchwell?</h1><p>Claude will be able to work in your shop from any chat, as you:</p><ul>'
       + '<li><b>Look things up</b><span>Orders, customers, messages, money, stock, reviews</span></li>'
-      + '<li><b>Handle orders</b><span>Move orders along, reply to messages, mark things shipped</span></li>'
+      + '<li><b>Handle orders</b><span>Move orders along, draft replies to messages, mark things shipped</span></li>'
       + '<li><b>Run the shop</b><span>Prices, sales, the announcement bar, the questions page</span></li>'
       + '<li><b>Make tags</b><span>New pages, and fixes to existing ones</span></li></ul>'
       + '<p>Claude checks with you before anything that touches money, prices, ordering or someone\'s page. It can\'t see keys, staff or Stripe settings, and it can\'t delete accounts.</p>'

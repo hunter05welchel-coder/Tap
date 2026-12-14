@@ -265,6 +265,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
 .tn { max-width: 88%; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); }
 .tn.us { justify-self: end; background: rgba(207, 169, 83, .12); border-color: rgba(207, 169, 83, .35); }
 .tn small { display: block; margin-top: 4px; color: var(--mute); font-size: 12.5px; }
+.draftbox { border-color: rgba(207, 169, 83, .45); background: rgba(207, 169, 83, .07); } .draftbox .dh { color: var(--gold-2); font-weight: 600; }
+mark.blank { background: rgba(207, 169, 83, .38); color: inherit; border-radius: 4px; padding: 0 3px; }
+.dtag { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 9px; background: var(--gold); color: #17130a; font: 600 11.5px/18px var(--sans); vertical-align: 1px; } .dtag.old { background: rgba(255, 255, 255, .14); color: var(--ink, #eee); }
 .claimpop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: end center; padding: 16px; background: rgba(5, 5, 6, .72); backdrop-filter: blur(6px); animation: cpIn .25s ease both; }
 .claimpop .cp-in { width: min(100%, 460px); padding: 20px 18px 16px; border: 1px solid rgba(231, 198, 109, .45); border-radius: 18px; background: #17150f; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
 .claimpop h2 { margin: 0 0 8px; font-size: 22px; }
@@ -567,7 +570,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     // ordering paused: said first, with one tap to open it again
     if (S.d.settings.ordering === false) html = '<div class="box pausebox"><b>Ordering is paused</b><span class="small">People can build cards but can\'t send them.' + (S.d.live.waiting ? ' ' + S.d.live.waiting + (S.d.live.waiting === 1 ? ' person is' : ' people are') + ' waiting for an email when it opens.' : '') + '</span>' + (owner() ? '<div class="acts"><button class="btn gold" type="button" data-ordering="on">Open ordering</button></div>' : '') + '</div>' + html;
     var unread = (S.d.messages || []).filter(function (x) { return !x.doneAt; });
-    if (unread.length) html += '<button class="box msgbox" type="button" data-goto="inbox:"><b>' + unread.length + (unread.length === 1 ? ' message' : ' messages') + ' to answer</b><span class="small">' + esc(unread.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + ' · from the Contact page</span></button>';
+    var drafted = unread.filter(function (x) { return x.draft; }).length;
+    if (unread.length) html += '<button class="box msgbox" type="button" data-goto="inbox:"><b>' + unread.length + (unread.length === 1 ? ' message' : ' messages') + ' to answer</b><span class="small">' + esc(unread.slice(0, 3).map(function (x) { return x.name; }).join(', ')) + (drafted ? ' · ' + (drafted === 1 ? 'a reply is' : drafted + ' replies are') + ' drafted, ready to send' : ' · from the Contact page') + '</span></button>';
     var toShip = (S.d.requests || []).filter(function (r) { return r.ship && !r.ship.shippedAt && r.status === 'done'; });
     if (toShip.length) html += '<button class="box msgbox" type="button" data-open="req:' + toShip[0].id + '"><b>' + toShip.length + ' to ship</b><span class="small">' + esc(toShip.slice(0, 3).map(function (r) { return r.ref + ' to ' + r.ship.to.city; }).join(', ')) + '. Add the tracking number when it\'s in the mail.</span></button>';
     var cl = S.d.claims || [];
@@ -927,7 +931,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
   // ---------------------------------------------------------------- Inbox: messages from the Contact page
   function inboxView() {
     var list = S.d.messages || [], open = list.filter(function (x) { return !x.doneAt; }), done = list.filter(function (x) { return x.doneAt; });
-    var row = function (x) { return '<button class="row' + (x.readAt ? '' : ' unread') + '" type="button" data-open="msg:' + x.id + '"' + cur('msg:' + x.id) + '><span class="av">' + esc(initials(x.name)) + '</span><span class="rt"><b>' + esc(x.name) + (x.ref ? ' · ' + esc(x.ref) : x.topic ? ' · ' + esc(x.topic) : '') + '</b><small>' + (x.lastWho === 'them' && x.thread && x.thread.length > 1 ? 'Replied · ' : '') + esc(ago(x.lastAt || x.createdAt) + ' · ' + x.body.replace(/\s+/g, ' ').slice(0, 90)) + '</small></span></button>'; };
+    var row = function (x) { return '<button class="row' + (x.readAt ? '' : ' unread') + '" type="button" data-open="msg:' + x.id + '"' + cur('msg:' + x.id) + '><span class="av">' + esc(initials(x.name)) + '</span><span class="rt"><b>' + esc(x.name) + (x.ref ? ' · ' + esc(x.ref) : x.topic ? ' · ' + esc(x.topic) : '') + '</b><small>' + (x.draft ? '<span class="dtag' + (x.draftOld ? ' old' : '') + '">' + (x.draftOld ? 'Draft is old' : 'Draft ready') + '</span>' : '') + (x.lastWho === 'them' && x.thread && x.thread.length > 1 ? 'Replied · ' : '') + esc(ago(x.lastAt || x.createdAt) + ' · ' + x.body.replace(/\s+/g, ' ').slice(0, 90)) + '</small></span></button>'; };
     return '<p class="sub lead">Messages from the Contact page and from customers\' accounts, including questions about an order. Your reply goes to their account (with an alert) or by email.</p>'
       + '<h3>TO ANSWER</h3>' + (open.length ? '<div class="rows">' + open.map(row).join('') + '</div>' : '<div class="empty">' + ic('mail') + 'Nothing waiting. New messages show up here, with an alert.</div>')
       + (done.length ? '<h3>ANSWERED</h3><div class="rows">' + done.slice(0, 50).map(row).join('') + '</div>' : '');
@@ -939,9 +943,24 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       + (x.ref ? '<div class="small">About <button class="inl" type="button" data-open="req:' + x.requestId + '">' + esc(x.ref) + '</button></div>' : '')
       + threadHtml(x)
       + (tel ? '<div class="acts"><a class="btn line" href="tel:' + esc(tel) + '">' + ic('phone') + 'Call</a><a class="btn line" href="sms:' + esc(tel) + '">' + ic('text') + 'Text</a></div>' : '')
-      + (x.email || x.account ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : x.account ? 'Reply (it shows in their account)' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
+      + (x.draft && (x.email || x.account) ? draftHtml(x) : '')
+      + (x.email || x.account ? '<form class="box" data-form="reply" data-id="' + x.id + '" novalidate' + (x.draft ? ' hidden' : '') + '><label for="rp-text" style="margin-top:0">' + (x.repliedAt ? 'Reply again' : x.account ? 'Reply (it shows in their account)' : 'Reply by email') + '</label><textarea id="rp-text" name="text" rows="5" placeholder="Hi ' + esc(x.name.split(/\s+/)[0]) + ',"></textarea><div class="err" id="rp-err" role="alert" hidden></div><div class="acts"><button class="btn gold" type="submit">Send reply</button></div><div class="small">It goes to ' + esc(x.email) + ', with their message below it.</div></form>' : '<div class="small">They left no email, so call or text them.</div>')
       + '<div class="acts" style="margin-top:14px"><button class="btn line" type="button" data-msgdone="' + x.id + '" data-on="' + (x.doneAt ? '' : '1') + '">' + (x.doneAt ? 'Move back to To answer' : 'Mark as answered') + '</button></div>';
   }
+  // A reply Claude drafted: Send it as it is, Edit it in the reply box, or Delete it. Blanks like [[pickup time]] are
+  // highlighted, and Send stays off until they're filled in.
+  var BLANK = /\[\[[^\]\n]*\]\]/;
+  function draftHtml(x) {
+    var blanks = BLANK.test(x.draft);
+    return '<div class="box draftbox" id="draftbox"><div class="dh">Claude\'s draft</div>'
+      + (x.draftOld ? '<div class="small">They wrote again after this was drafted, so check it still fits.</div>' : '')
+      + '<div class="msgbody" style="margin-top:8px">' + esc(x.draft).replace(/\[\[([^\]\n]*)\]\]/g, function (_, t) { return '<mark class="blank">' + (t || 'fill this in') + '</mark>'; }) + '</div>'
+      + (blanks ? '<div class="small" style="margin-top:8px">Fill in the highlighted bits before it can go: tap Edit.</div>' : '')
+      + '<div class="err" id="dr-err" role="alert" hidden></div>'
+      + '<div class="acts"><button class="btn gold" type="button" data-draftsend="' + x.id + '"' + (blanks ? ' disabled' : '') + '>Send</button><button class="btn line" type="button" data-draftedit="' + x.id + '">Edit</button><button class="btn line" type="button" data-draftdel="' + x.id + '">Delete</button></div>'
+      + '<div class="small">' + (x.account ? 'Send puts it in their account, with an alert.' : 'Send emails it to ' + esc(x.email) + '.') + '</div></div>';
+  }
+  function msgById(id) { var f = null; (S.d.messages || []).forEach(function (m) { if (String(m.id) === String(id)) f = m; }); return f; }
   function threadHtml(x) {
     var t = x.thread || [{ who: 'them', body: x.body, at: x.createdAt }];
     return '<div class="thread">' + t.map(function (n) { return '<div class="tn ' + (n.who === 'us' ? 'us' : 'them') + '"><div class="msgbody">' + esc(n.body) + '</div><small>' + (n.who === 'us' ? 'You' : esc(x.name.split(/\s+/)[0])) + ' · ' + esc(ago(n.at)) + '</small></div>'; }).join('') + '</div>';
@@ -1417,6 +1436,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
     }
     if (kind === 'reply') {
       var rt = form.elements.text.value.trim(); if (!rt) return formErr('rp-err', 'Write your reply.');
+      if (BLANK.test(rt)) return formErr('rp-err', 'Fill in the blanks in [[double brackets]] first.');
       form.querySelector('[type=submit]').disabled = true;
       return api('POST', '/api/messages/' + form.dataset.id + '/reply', { text: rt }).then(function () { return act(Promise.resolve(), 'Reply sent'); }, function (er) { form.querySelector('[type=submit]').disabled = false; formErr('rp-err', er.message); });
     }
@@ -1571,6 +1591,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--gold-2); outlin
       if (ro === null) return; var rc = Math.round(parseFloat(ro) * 100);
       return act(api('PUT', '/api/codes-referral', { offCents: rc }), 'Friend links: ' + money(rc) + ' each');
     }
+    if (d.draftsend) { var dm = msgById(d.draftsend); if (!dm || !dm.draft) return; b.disabled = true; return api('POST', '/api/messages/' + dm.id + '/reply', { text: dm.draft }).then(function () { return act(Promise.resolve(), 'Reply sent'); }, function (er) { b.disabled = false; formErr('dr-err', er.message); }); }
+    if (d.draftedit) {
+      var em = msgById(d.draftedit), fm = document.querySelector('form[data-form="reply"]'); if (!em || !fm) return;
+      $('draftbox').hidden = true; fm.hidden = false;
+      var ta = fm.elements.text; ta.value = em.draft; ta.focus();
+      var bl = BLANK.exec(ta.value); if (bl) ta.setSelectionRange(bl.index, bl.index + bl[0].length); else ta.setSelectionRange(ta.value.length, ta.value.length);
+      return;
+    }
+    if (d.draftdel) { b.disabled = true; return act(api('DELETE', '/api/messages/' + d.draftdel + '/draft'), 'Draft deleted'); }
     if (d.msgdone) { b.disabled = true; return act(api('POST', '/api/messages/' + d.msgdone, { done: !!d.on }), d.on ? 'Marked as answered' : 'Back in To answer'); }
     if (d.storesave) {
       b.disabled = true;

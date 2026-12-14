@@ -91,7 +91,7 @@ const call = async (method, path, body, key, cookie, ip) => {
   assert.ok(list.length >= 30, list.length + ' tools');
   for (const t of ['whats_waiting', 'find_orders', 'money_glance', 'get_tag']) assert.strictEqual(byName[t].annotations.readOnlyHint, true, t + ' only looks');
   for (const t of ['set_price', 'set_sale', 'refund_order', 'confirm_payment', 'cancel_order', 'change_tag_page', 'set_ordering']) assert.strictEqual(byName[t].annotations.destructiveHint, true, t + ' asks first');
-  for (const t of ['reply_to_message', 'set_order_status', 'make_tag', 'set_announcement']) assert.strictEqual(byName[t].annotations.destructiveHint, false, t + ' goes ahead');
+  for (const t of ['draft_replies', 'set_order_status', 'make_tag', 'set_announcement']) assert.strictEqual(byName[t].annotations.destructiveHint, false, t + ' goes ahead');
   assert.ok(!list.some(t => /key|people|staff|stripe|delete_account|export/i.test(t.name)), 'no keys, staff, Stripe or account deletion');
   const call2 = async (name, args) => { const x = (await rpc('tools/call', { name, arguments: args })).data.result; return { err: x.isError, out: x.isError ? x.content[0].text : JSON.parse(x.content[0].text) }; };
 
@@ -117,7 +117,13 @@ const call = async (method, path, body, key, cookie, ip) => {
   // messages and the shop
   await call('POST', '/api/contact', { name: 'Kim Park', email: 'kim@example.com', topic: 'An order', message: 'When will my stands be ready?' }, undefined, kim.cookie, '10.90.1.2');
   const msg = (await call2('find_messages', {})).out[0]; assert.match(msg.body || msg.text || JSON.stringify(msg), /stands be ready/);
-  const rep = await call2('reply_to_message', { id: msg.id, text: 'They\'re made. We\'ll text you to set up a time.' }); assert.ok(!rep.err, rep.out);
+  assert.strictEqual(msg.needsDraft, true, 'waiting on us, no draft yet');
+  assert.ok(!list.some(t => t.name === 'reply_to_message'), 'Claude can\'t send to customers, only draft');
+  const rep = await call2('draft_replies', { drafts: [{ id: msg.id, text: 'They\'re made. We can meet [[pickup time]].' }], email_hunter: false }); assert.ok(!rep.err, rep.out);
+  assert.deepStrictEqual([rep.out.saved.length, rep.out.emailedHunter], [1, false]);
+  const msg2 = (await call2('find_messages', {})).out.find(x => x.id === msg.id);
+  assert.deepStrictEqual([msg2.needsDraft, /\[\[pickup time\]\]/.test(msg2.draft)], [false, true]);
+  assert.ok((await call2('recent_activity', { limit: 5 })).out.some(a => /^Claude: Draft replies to messages/.test(a.text)));
   assert.ok(!(await call2('set_sale', { product: 'stand', sale_price: 15, until: '2027-01-31', note: 'Holiday' })).err);
   const shop = (await call2('shop_settings', {})).out; const st = shop.products.find(x => x.id === 'stand'); assert.deepStrictEqual([st.price, st.was, st.note], ['$15', '$20', 'Holiday']);
   assert.ok(!(await call2('set_sale', { product: 'stand', sale_price: null })).err);
